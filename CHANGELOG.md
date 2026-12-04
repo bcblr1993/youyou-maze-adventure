@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [1.1.0] - 2026-12-04
+
+### Added
+- **绘本级美术全面升级**：新增首页全景插画（`home-bg.png`）及 4 座冒险岛横幅插画（`island-*.png`），重绘迷宫墙体上的景观小火山群、鹅卵石小黄鸭水池、开满小花的熄灭火山与童话星光城堡终点门地标。
+- **音频与中文配音保障**：升级 `SoundFX` 动态压缩响度总线，新增温柔八音盒背景音乐 `BgmPlayer`（顶部可独立开关）与首页 **测试声音与音乐** 按钮，内置 13 条中文配音 `.m4a` 作为浏览器 TTS 的自动兜底。
+- **双设备局域网房间联机**：新增 WebSocket 房间中继服务（`server/roomRelay.js`、`server/lanServer.js`、`npm run lan` 与 Vite 插件），支持 4 位数字房间号、局域网 IP 自动探测、扫码加入二维码、实时状态同步与快捷加油互动。
+- **自动化测试扩展**：新增 `tests/lanRoom.test.js` 验证双设备 WebSocket 房间配对与操作同步。
+
 ## [1.0.0] - 2026-12-04
 
 ### Added

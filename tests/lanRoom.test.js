@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { WebSocket } from 'ws';
+import { attachRoomRelay, getLanAddresses } from '../server/roomRelay.js';
+import { GameEngine } from '../src/core/gameEngine.js';
+import { LEVELS } from '../src/levels/levels.js';
+
+function waitForMessage(ws, predicate) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out waiting for WS message')), 4000);
+    function onMsg(raw) {
+      const msg = JSON.parse(String(raw));
+      if (predicate(msg)) {
+        clearTimeout(timer);
+        ws.off('message', onMsg);
+        resolve(msg);
+      }
+    }
+    ws.on('message', onMsg);
+  });
+}
+
+test('getLanAddresses returns an array of IPv4 strings', () => {
+  const ips = getLanAddresses();
+  assert.ok(Array.isArray(ips));
+  for (const ip of ips) {
+    assert.match(ip, /^\d+\.\d+\.\d+\.\d+$/);
+  }
+});
+
+test('LAN room relay pairs two devices and syncs level + guest moves cleanly', async () => {
+  const server = http.createServer();
+  attachRoomRelay(server);
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+  const hostWs = new WebSocket(wsUrl);
+  const guestWs = new WebSocket(wsUrl);
+
+  await Promise.all([
+    new Promise((r) => hostWs.once('open', r)),
+    new Promise((r) => guestWs.once('open', r))
+  ]);
+
+  // 1. Host creates room as Youyou
+  const createdPromise = waitForMessage(hostWs, (m) => m.type === 'room_created');
+  hostWs.send(JSON.stringify({ type: 'create_room', role: 'youyou', costume: 'dino' }));
+  const created = await createdPromise;
+  assert.match(created.code, /^\d{4}$/);
+  assert.equal(created.role, 'youyou');
+
+  // 2. Guest joins room -> automatically assigned complementary role 'baba'
+  const hostReadyPromise = waitForMessage(hostWs, (m) => m.type === 'room_ready');
+  const guestJoinedPromise = waitForMessage(guestWs, (m) => m.type === 'room_joined');
+  const guestReadyPromise = waitForMessage(guestWs, (m) => m.type === 'room_ready');
+
+  guestWs.send(JSON.stringify({ type: 'join_room', code: created.code, costume: 'chef' }));
+  const [guestJoined, hostReady, guestReady] = await Promise.all([
+    guestJoinedPromise,
+    hostReadyPromise,
+    guestReadyPromise
+  ]);
+
+  assert.equal(guestJoined.role, 'baba');
+  assert.equal(hostReady.code, created.code);
+  assert.equal(guestReady.costumes.youyou, 'dino');
+  assert.equal(guestReady.costumes.baba, 'chef');
+
+  // 3. Host loads Level 1 in 2p mode & relays snapshot to Guest
+  const hostEngine = new GameEngine();
+  const guestEngine = new GameEngine();
+  hostEngine.loadLevel(LEVELS[0], { mode: '2p', youyouCostume: 'dino', babaCostume: 'chef' });
+
+  const startRelayPromise = waitForMessage(guestWs, (m) => m.type === 'relay' && m.payload.kind === 'start_level');
+  hostWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'start_level', snap: hostEngine.serializeState() } }));
+  const startMsg = await startRelayPromise;
+  guestEngine.applySnapshot(startMsg.payload.snap);
+  assert.equal(guestEngine.state.baba.r, 3);
+  assert.equal(guestEngine.state.baba.c, 3);
+
+  // 4. Guest sends move left -> Host executes on Baba and syncs snapshot back to Guest
+  const guestInputPromise = waitForMessage(hostWs, (m) => m.type === 'relay' && m.payload.kind === 'guest_input');
+  guestWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'guest_input', action: 'move', dir: 'left' } }));
+  const inputMsg = await guestInputPromise;
+  assert.equal(inputMsg.fromRole, 'baba');
+  hostEngine.tryMovePlayer('baba', inputMsg.payload.dir);
+
+  const syncPromise = waitForMessage(guestWs, (m) => m.type === 'relay' && m.payload.kind === 'state_sync');
+  hostWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'state_sync', snap: hostEngine.serializeState() } }));
+  const syncMsg = await syncPromise;
+  guestEngine.applySnapshot(syncMsg.payload.snap);
+
+  assert.equal(guestEngine.state.baba.r, 3);
+  assert.equal(guestEngine.state.baba.c, 2);
+
+  hostWs.close();
+  guestWs.close();
+  await new Promise((resolve) => server.close(resolve));
+});

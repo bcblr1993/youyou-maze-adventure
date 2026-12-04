@@ -8,6 +8,7 @@ export function createDefaultSave() {
     babaCostume: 'classic',
     parentUnlock: false,
     muted: false,
+    bgmEnabled: true,
     seenChapters: {}
   };
 }

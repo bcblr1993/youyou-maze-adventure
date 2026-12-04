@@ -26,6 +26,15 @@ export function renderLevelMap(container, saveData, onSelectLevel) {
     island.style.setProperty('--island-bg', chap.islandColor);
     island.style.setProperty('--island-accent', chap.accentColor);
 
+    const bannerWrap = document.createElement('div');
+    bannerWrap.className = 'island-banner-wrap';
+    const bannerImg = document.createElement('img');
+    bannerImg.src = `./assets/island-${chap.theme}.png`;
+    bannerImg.alt = chap.shortTitle;
+    bannerImg.className = 'island-banner-img';
+    bannerWrap.appendChild(bannerImg);
+    island.appendChild(bannerWrap);
+
     const header = document.createElement('div');
     header.className = 'chapter-header';
     header.innerHTML = `

@@ -1,69 +1,78 @@
-import { roundRect, drawStarShape, cellNoise, drawMiniDrop } from './canvasUtils.js';
+import { roundRect, drawStarShape, cellNoise } from './canvasUtils.js';
 
 export const THEME_PALETTES = {
   volcano: {
-    floorA: '#fff6e8',
-    floorB: '#ffebd4',
-    floorSpeck: '#f6cfa9',
-    wallTop: '#d97757',
-    wallSide: '#a84f32',
-    wallHighlight: '#f7b297',
-    wallDecor: '#fde68a'
+    floorA: '#fff7e8',
+    floorB: '#ffeed9',
+    floorSpeck: '#f2c79d',
+    wallTopA: '#ea8c66',
+    wallTopB: '#c96240',
+    wallSide: '#8c3b23',
+    wallHighlight: '#ffd2ba',
+    wallOutline: '#702b18'
   },
   garden: {
-    floorA: '#f1fde9',
-    floorB: '#e3f9d8',
-    floorSpeck: '#b8e8a8',
-    wallTop: '#5ec270',
-    wallSide: '#3a944c',
-    wallHighlight: '#9ee8ac',
-    wallDecor: '#fbcfe8'
+    floorA: '#f2fdeb',
+    floorB: '#e3f9d6',
+    floorSpeck: '#b2e3a1',
+    wallTopA: '#70d47e',
+    wallTopB: '#47a657',
+    wallSide: '#2c783b',
+    wallHighlight: '#bdf5c4',
+    wallOutline: '#225e2e'
   },
   canyon: {
-    floorA: '#fff3e6',
-    floorB: '#fde4ce',
-    floorSpeck: '#efc09b',
-    wallTop: '#c98862',
-    wallSide: '#965d3b',
-    wallHighlight: '#ebba9a',
-    wallDecor: '#fef08a'
+    floorA: '#fff5ea',
+    floorB: '#fce5cf',
+    floorSpeck: '#ebb891',
+    wallTopA: '#e09d6e',
+    wallTopB: '#ba7347',
+    wallSide: '#824927',
+    wallHighlight: '#ffd9bd',
+    wallOutline: '#633419'
   },
   starlight: {
-    floorA: '#f0f4ff',
-    floorB: '#e4ebff',
-    floorSpeck: '#c2cffc',
-    wallTop: '#786fd8',
-    wallSide: '#534ba8',
-    wallHighlight: '#b7b0f7',
-    wallDecor: '#fde047'
+    floorA: '#f2f5ff',
+    floorB: '#e5ecff',
+    floorSpeck: '#becafa',
+    wallTopA: '#8e84e6',
+    wallTopB: '#665cc2',
+    wallSide: '#423991',
+    wallHighlight: '#cfc9ff',
+    wallOutline: '#312973'
   }
 };
 
 export function drawFloorDetail(ctx, x, y, ts, r, c, theme, palette) {
   const n = cellNoise(r, c, 1);
-  if (n > 0.78) {
+  if (n > 0.65) {
     ctx.fillStyle = palette.floorSpeck;
     if (theme === 'garden') {
-      // 小草叶
       ctx.beginPath();
       ctx.arc(x + ts * 0.28, y + ts * 0.72, ts * 0.04, 0, Math.PI * 2);
-      ctx.arc(x + ts * 0.36, y + ts * 0.74, ts * 0.035, 0, Math.PI * 2);
+      ctx.arc(x + ts * 0.36, y + ts * 0.74, ts * 0.032, 0, Math.PI * 2);
       ctx.fill();
+      if (n > 0.88) {
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(x + ts * 0.32, y + ts * 0.68, ts * 0.032, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (theme === 'starlight') {
-      drawStarShape(ctx, x + ts * 0.74, y + ts * 0.28, ts * 0.055, ts * 0.025);
+      drawStarShape(ctx, x + ts * 0.72, y + ts * 0.3, ts * 0.058, ts * 0.025);
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.ellipse(x + ts * 0.72, y + ts * 0.74, ts * 0.055, ts * 0.035, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(x + ts * 0.7, y + ts * 0.74, ts * 0.065, ts * 0.04, 0.25, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 }
 
 /**
- * 自动拼接 3D 绘本迷宫墙
+ * 绘本风 3D 自拼接地形墙 + 主题微型地标（火山群、花丛、晶石、星光）
  */
-export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme) {
+export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, time = 0) {
   const isWall = (rr, cc) => {
     if (rr < 0 || rr >= state.rows || cc < 0 || cc >= state.cols) return true;
     return state.grid[rr][cc] === '#';
@@ -79,90 +88,183 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme) {
   const ww = ts - (w ? 0 : margin) - (e ? 0 : margin);
   const wh = ts - (n ? 0 : margin) - (s ? 0 : margin);
 
-  // 底部地面阴影
+  // 投射到下方地面的柔和阴影
   if (!s) {
-    ctx.fillStyle = 'rgba(45, 35, 65, 0.14)';
-    roundRect(ctx, wx + 1, wy + wh - 4, ww - 2, 9, 5);
+    ctx.fillStyle = 'rgba(48, 32, 52, 0.16)';
+    roundRect(ctx, wx + 2, wy + wh - 3, ww - 2, 10, 6);
     ctx.fill();
   }
 
-  // 侧面立面
+  // 侧面岩壁 / 树丛底座
   ctx.fillStyle = palette.wallSide;
-  roundRect(ctx, wx, wy + 2, ww, wh - 2, ts * 0.18);
+  roundRect(ctx, wx, wy + 2, ww, wh - 2, ts * 0.2);
   ctx.fill();
 
-  // 顶面
-  const topH = s ? wh : wh - 7;
-  ctx.fillStyle = palette.wallTop;
-  roundRect(ctx, wx, wy, ww, topH, ts * 0.18);
+  // 顶面渐变
+  const topH = s ? wh : wh - 8;
+  const grad = ctx.createLinearGradient(wx, wy, wx, wy + topH);
+  grad.addColorStop(0, palette.wallTopA);
+  grad.addColorStop(1, palette.wallTopB);
+  ctx.fillStyle = grad;
+  roundRect(ctx, wx, wy, ww, topH, ts * 0.2);
   ctx.fill();
 
-  // 顶部柔和亮边
-  ctx.strokeStyle = palette.wallHighlight;
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(wx + ts * 0.15, wy + 3);
-  ctx.lineTo(wx + ww - ts * 0.15, wy + 3);
-  ctx.stroke();
+  // 柔和高光描边
+  if (!n) {
+    ctx.strokeStyle = palette.wallHighlight;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + ts * 0.18, wy + 3);
+    ctx.lineTo(wx + ww - ts * 0.18, wy + 3);
+    ctx.stroke();
+  }
 
-  // 随机墙顶小装饰（小花 / 星星晶石 / 石子）
-  const decorNoise = cellNoise(r, c, 9);
-  if (decorNoise > 0.72) {
-    ctx.fillStyle = palette.wallDecor;
-    const dx = x + ts * (0.35 + cellNoise(r, c, 3) * 0.3);
-    const dy = y + ts * (0.3 + cellNoise(r, c, 4) * 0.22);
-    if (theme === 'garden') {
+  // 主题生态细节
+  const seed = cellNoise(r, c, 9);
+  const cx = x + ts * 0.5;
+  const cy = y + ts * 0.44;
+
+  if (theme === 'volcano') {
+    if (seed > 0.78) {
+      // 迷宫墙上的景观小火山！
+      ctx.fillStyle = '#6b2919';
+      ctx.beginPath();
+      ctx.moveTo(cx - ts * 0.28, cy + ts * 0.24);
+      ctx.lineTo(cx - ts * 0.11, cy - ts * 0.14);
+      ctx.lineTo(cx + ts * 0.11, cy - ts * 0.14);
+      ctx.lineTo(cx + ts * 0.28, cy + ts * 0.24);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - ts * 0.14, ts * 0.11, ts * 0.045, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const puff = (time * 0.0012 + seed * 3) % 1;
+      ctx.fillStyle = `rgba(255, 250, 240, ${0.65 * (1 - puff)})`;
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(puff * 5) * 3, cy - ts * (0.22 + puff * 0.2), ts * (0.06 + puff * 0.05), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (seed < 0.24) {
+      // 温暖火山小石块与苔藓
+      ctx.fillStyle = '#8b422b';
+      ctx.beginPath();
+      ctx.ellipse(cx - ts * 0.12, cy + ts * 0.08, ts * 0.14, ts * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#92d36e';
+      ctx.beginPath();
+      ctx.arc(cx + ts * 0.14, cy - ts * 0.02, ts * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'garden') {
+    if (seed > 0.62) {
+      const petalCol = seed > 0.82 ? '#fbcfe8' : '#fef08a';
+      ctx.fillStyle = petalCol;
       for (let a = 0; a < 5; a++) {
         const ang = (a * Math.PI * 2) / 5;
         ctx.beginPath();
-        ctx.arc(dx + Math.cos(ang) * ts * 0.055, dy + Math.sin(ang) * ts * 0.055, ts * 0.04, 0, Math.PI * 2);
+        ctx.arc(cx + Math.cos(ang) * ts * 0.07, cy + Math.sin(ang) * ts * 0.07, ts * 0.048, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.036, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'canyon') {
+    if (seed > 0.72) {
+      // 闪亮黄金晶石
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(dx, dy, ts * 0.032, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy - ts * 0.16);
+      ctx.lineTo(cx + ts * 0.11, cy + ts * 0.04);
+      ctx.lineTo(cx, cy + ts * 0.16);
+      ctx.lineTo(cx - ts * 0.11, cy + ts * 0.04);
+      ctx.closePath();
       ctx.fill();
-    } else if (theme === 'starlight') {
-      drawStarShape(ctx, dx, dy, ts * 0.08, ts * 0.035);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(dx, dy, ts * 0.055, 0, Math.PI * 2);
+    }
+  } else if (theme === 'starlight') {
+    if (seed > 0.68) {
+      ctx.fillStyle = seed > 0.85 ? '#fde047' : '#f472b6';
+      drawStarShape(ctx, cx, cy, ts * 0.1, ts * 0.045);
       ctx.fill();
     }
   }
 }
 
+/**
+ * 精美绿洲水池（鹅卵石岸边 + 渐变清澈池水 + 小木桶 + 漂浮小黄鸭）
+ */
 export function drawWaterPool(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
 
-  // 浅沙鹅卵石岸边
-  ctx.fillStyle = '#bae6fd';
-  roundRect(ctx, x + 3, y + 3, ts - 6, ts - 6, ts * 0.28);
+  // 浅草鹅卵石边岸
+  ctx.fillStyle = '#d1fae5';
+  roundRect(ctx, x + 2, y + 2, ts - 4, ts - 4, ts * 0.32);
   ctx.fill();
 
-  const grad = ctx.createRadialGradient(cx - ts * 0.1, cy - ts * 0.1, ts * 0.05, cx, cy, ts * 0.42);
-  grad.addColorStop(0, '#7dd3fc');
-  grad.addColorStop(1, '#0ea5e9');
+  const pebbles = [
+    [-0.36, -0.32, 0.08],
+    [0.34, -0.34, 0.07],
+    [-0.36, 0.3, 0.075],
+    [0.36, 0.28, 0.085]
+  ];
+  ctx.fillStyle = '#cbd5e1';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  for (const [px, py, pr] of pebbles) {
+    ctx.beginPath();
+    ctx.ellipse(cx + px * ts, cy + py * ts, ts * pr, ts * pr * 0.72, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 清澈池水渐变
+  const grad = ctx.createRadialGradient(cx - ts * 0.1, cy - ts * 0.12, ts * 0.05, cx, cy, ts * 0.42);
+  grad.addColorStop(0, '#a5f3fc');
+  grad.addColorStop(0.55, '#38bdf8');
+  grad.addColorStop(1, '#0284c7');
   ctx.fillStyle = grad;
-  roundRect(ctx, x + 6, y + 6, ts - 12, ts - 12, ts * 0.24);
+  roundRect(ctx, x + 6, y + 6, ts - 12, ts - 12, ts * 0.28);
   ctx.fill();
 
-  // 水波纹
+  // 涟漪与日光闪烁
   const wave = (Math.sin(time * 0.004) + 1) * 0.5;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ts * 0.05, ts * (0.16 + wave * 0.12), ts * (0.09 + wave * 0.05), 0, 0, Math.PI * 2);
+  ctx.ellipse(cx - ts * 0.02, cy + ts * 0.05, ts * (0.17 + wave * 0.11), ts * (0.095 + wave * 0.045), 0, 0, Math.PI * 2);
   ctx.stroke();
+
+  const sparkle = (Math.sin(time * 0.007) + 1) * 0.5;
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + sparkle * 0.5})`;
+  drawStarShape(ctx, cx - ts * 0.22, cy - ts * 0.18, ts * 0.06, ts * 0.024);
+  ctx.fill();
+
+  // 池边小水桶图标提示（方便宝宝一眼认出这里打水）
+  ctx.save();
+  ctx.translate(cx + ts * 0.22, cy - ts * 0.18);
+  ctx.fillStyle = '#92400e';
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-ts * 0.07, -ts * 0.05);
+  ctx.lineTo(ts * 0.07, -ts * 0.05);
+  ctx.lineTo(ts * 0.055, ts * 0.07);
+  ctx.lineTo(-ts * 0.055, ts * 0.07);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 
   // 漂浮的小黄鸭
   const duckBob = Math.sin(time * 0.005) * (ts * 0.03);
   ctx.save();
-  ctx.translate(cx - ts * 0.02, cy + duckBob);
+  ctx.translate(cx - ts * 0.04, cy + ts * 0.04 + duckBob);
   ctx.fillStyle = '#fde047';
-  ctx.strokeStyle = '#ca8a04';
+  ctx.strokeStyle = '#a16207';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.ellipse(0, ts * 0.04, ts * 0.15, ts * 0.1, 0, 0, Math.PI * 2);
@@ -186,73 +288,119 @@ export function drawWaterPool(ctx, x, y, ts, time) {
   ctx.restore();
 }
 
+/**
+ * 立体卡通火山（岩石纹理 + 岩浆流纹 + 冒泡火山口 + 飘升白烟）
+ */
 export function drawVolcano(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
+  const cy = y + ts / 2;
   const pulse = Math.sin(time * 0.007) * 1.6;
 
-  // 飘浮小烟圈
-  const smokePhase = (time * 0.0014) % 1;
-  ctx.fillStyle = `rgba(226, 232, 240, ${0.75 * (1 - smokePhase)})`;
+  // 火山脚下温暖橙光
+  const glow = ctx.createRadialGradient(cx, cy + ts * 0.08, ts * 0.08, cx, cy + ts * 0.08, ts * 0.45);
+  glow.addColorStop(0, 'rgba(251, 146, 60, 0.32)');
+  glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx + Math.sin(smokePhase * 6) * ts * 0.05, y + ts * (0.14 - smokePhase * 0.18), ts * (0.06 + smokePhase * 0.06), 0, Math.PI * 2);
+  ctx.arc(cx, cy + ts * 0.08, ts * 0.45, 0, Math.PI * 2);
   ctx.fill();
 
-  // 火山山体
-  ctx.fillStyle = '#7c2d12';
-  ctx.strokeStyle = '#431407';
+  // 两朵交替飘浮的卡通白烟
+  for (let i = 0; i < 2; i++) {
+    const phase = (time * 0.0012 + i * 0.5) % 1;
+    ctx.fillStyle = `rgba(255, 250, 245, ${0.8 * (1 - phase)})`;
+    ctx.beginPath();
+    ctx.arc(
+      cx + Math.sin(phase * 6 + i) * ts * 0.05,
+      y + ts * (0.14 - phase * 0.22),
+      ts * (0.06 + phase * 0.065),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+
+  // 山体渐变
+  const coneGrad = ctx.createLinearGradient(x + ts * 0.2, y + ts * 0.3, x + ts * 0.85, y + ts * 0.88);
+  coneGrad.addColorStop(0, '#9a3412');
+  coneGrad.addColorStop(1, '#5c1d0c');
+  ctx.fillStyle = coneGrad;
+  ctx.strokeStyle = '#3b1005';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(x + ts * 0.1, y + ts * 0.88);
-  ctx.lineTo(x + ts * 0.34, y + ts * 0.28);
-  ctx.lineTo(x + ts * 0.66, y + ts * 0.28);
-  ctx.lineTo(x + ts * 0.9, y + ts * 0.88);
+  ctx.moveTo(x + ts * 0.09, y + ts * 0.88);
+  ctx.quadraticCurveTo(x + ts * 0.24, y + ts * 0.58, x + ts * 0.33, y + ts * 0.26);
+  ctx.lineTo(x + ts * 0.67, y + ts * 0.26);
+  ctx.quadraticCurveTo(x + ts * 0.76, y + ts * 0.58, x + ts * 0.91, y + ts * 0.88);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // 熔岩流
+  // 滑落的卡通熔岩流
   ctx.fillStyle = '#fb923c';
   ctx.beginPath();
-  ctx.ellipse(cx, y + ts * 0.28, ts * 0.18, ts * 0.075, 0, 0, Math.PI * 2);
+  ctx.moveTo(cx - ts * 0.14, y + ts * 0.28);
+  ctx.quadraticCurveTo(cx - ts * 0.1, y + ts * 0.48, cx - ts * 0.03, y + ts * 0.44);
+  ctx.quadraticCurveTo(cx + ts * 0.05, y + ts * 0.54, cx + ts * 0.11, y + ts * 0.4);
+  ctx.lineTo(cx + ts * 0.16, y + ts * 0.28);
+  ctx.closePath();
+  ctx.fill();
+
+  // 火山口与冒泡火焰
+  ctx.fillStyle = '#fdba74';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + ts * 0.26, ts * 0.19, ts * 0.07, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#ef4444';
   ctx.beginPath();
-  ctx.arc(cx, y + ts * 0.2 + pulse * 0.4, ts * 0.12, 0, Math.PI * 2);
+  ctx.arc(cx, y + ts * 0.19 + pulse * 0.35, ts * 0.115, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#fde047';
   ctx.beginPath();
-  ctx.arc(cx, y + ts * 0.17 + pulse * 0.6, ts * 0.065, 0, Math.PI * 2);
+  ctx.arc(cx, y + ts * 0.16 + pulse * 0.55, ts * 0.06, 0, Math.PI * 2);
   ctx.fill();
 }
 
+/**
+ * 火山浇灭后：变成开满小花的青苔踏脚石
+ */
 export function drawCooledVolcano(ctx, x, y, ts) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+  ctx.fillStyle = 'rgba(134, 239, 172, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ts * 0.08, ts * 0.3, ts * 0.19, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + ts * 0.06, ts * 0.34, ts * 0.22, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 浇灭后长出小嫩芽
   ctx.strokeStyle = '#16a34a';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx, cy + ts * 0.1);
-  ctx.lineTo(cx, cy - ts * 0.06);
+  ctx.lineTo(cx, cy - ts * 0.05);
   ctx.stroke();
+
   ctx.fillStyle = '#4ade80';
   ctx.beginPath();
-  ctx.ellipse(cx - ts * 0.07, cy - ts * 0.06, ts * 0.07, ts * 0.04, -0.5, 0, Math.PI * 2);
-  ctx.ellipse(cx + ts * 0.07, cy - ts * 0.06, ts * 0.07, ts * 0.04, 0.5, 0, Math.PI * 2);
+  ctx.ellipse(cx - ts * 0.075, cy - ts * 0.04, ts * 0.075, ts * 0.04, -0.45, 0, Math.PI * 2);
+  ctx.ellipse(cx + ts * 0.075, cy - ts * 0.04, ts * 0.075, ts * 0.04, 0.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f472b6';
+  ctx.beginPath();
+  ctx.arc(cx, cy - ts * 0.08, ts * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(cx, cy - ts * 0.08, ts * 0.022, 0, Math.PI * 2);
   ctx.fill();
 }
 
 export function drawPuddle(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const w = ts * (0.34 + Math.sin(time * 0.003) * 0.02);
+  const w = ts * (0.35 + Math.sin(time * 0.003) * 0.02);
   ctx.fillStyle = 'rgba(56, 189, 248, 0.48)';
   ctx.beginPath();
   ctx.ellipse(cx, cy + ts * 0.06, w, ts * 0.22, 0, 0, Math.PI * 2);
@@ -261,15 +409,12 @@ export function drawPuddle(ctx, x, y, ts, time) {
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.beginPath();
   ctx.ellipse(cx - ts * 0.1, cy + ts * 0.01, ts * 0.08, ts * 0.035, -0.2, 0, Math.PI * 2);
   ctx.fill();
 }
 
-/**
- * 开关与尖刺之间的地面导引虚线
- */
 export function drawSwitchConduitLines(ctx, state, ts, pad, time) {
   const findAll = (ch) => {
     const out = [];
@@ -385,15 +530,18 @@ export function drawSwitch(ctx, x, y, ts, isRed, pressed, time) {
 }
 
 export function drawCrackedRock(ctx, x, y, ts) {
-  ctx.fillStyle = '#94a3b8';
-  roundRect(ctx, x + 3, y + 3, ts - 6, ts - 6, ts * 0.22);
+  const grad = ctx.createLinearGradient(x, y, x + ts, y + ts);
+  grad.addColorStop(0, '#cbd5e1');
+  grad.addColorStop(1, '#64748b');
+  ctx.fillStyle = grad;
+  roundRect(ctx, x + 3, y + 3, ts - 6, ts - 6, ts * 0.24);
   ctx.fill();
   ctx.strokeStyle = '#475569';
   ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.strokeStyle = '#fef08a';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(x + ts * 0.26, y + ts * 0.22);
   ctx.lineTo(x + ts * 0.5, y + ts * 0.48);
@@ -403,33 +551,86 @@ export function drawCrackedRock(ctx, x, y, ts) {
   ctx.stroke();
 }
 
+/**
+ * 童话星光城堡终点门地标（双城堡尖塔 + 彩虹魔法门 + 红毯 + 小旗子）
+ */
 export function drawFinishGate(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const colors = ['#ff6b6b', '#fbbf24', '#34d399', '#60a5fa'];
-  colors.forEach((col, i) => {
+  const wave = Math.sin(time * 0.006) * 2.5;
+
+  // 发光地毯垫
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + ts * 0.28, ts * 0.42, ts * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fb7185';
+  roundRect(ctx, cx - ts * 0.18, cy + ts * 0.16, ts * 0.36, ts * 0.22, ts * 0.06);
+  ctx.fill();
+
+  // 彩虹魔法光门
+  const rainbow = ['#ff6b6b', '#fbbf24', '#34d399', '#60a5fa'];
+  rainbow.forEach((col, i) => {
     ctx.strokeStyle = col;
-    ctx.lineWidth = Math.max(2, ts * 0.07);
+    ctx.lineWidth = Math.max(1.8, ts * 0.055);
     ctx.beginPath();
-    ctx.arc(cx, cy + ts * 0.2, ts * (0.38 - i * 0.068), Math.PI, 0);
+    ctx.arc(cx, cy + ts * 0.16, ts * (0.31 - i * 0.052), Math.PI, 0);
     ctx.stroke();
   });
 
-  // 彩虹两边的小云朵
-  ctx.fillStyle = '#ffffff';
+  // 左右奶油色城堡塔楼 + 尖屋顶 + 飘扬小旗
   for (const side of [-1, 1]) {
+    const tx = cx + side * ts * 0.31;
+    ctx.fillStyle = '#fff3d6';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, tx - ts * 0.11, cy - ts * 0.12, ts * 0.22, ts * 0.34, ts * 0.04);
+    ctx.fill();
+    ctx.stroke();
+
+    // 尖顶
+    ctx.fillStyle = side === -1 ? '#ff6b4a' : '#3b82f6';
     ctx.beginPath();
-    ctx.arc(cx + side * ts * 0.34, cy + ts * 0.2, ts * 0.09, 0, Math.PI * 2);
-    ctx.arc(cx + side * ts * 0.27, cy + ts * 0.22, ts * 0.075, 0, Math.PI * 2);
+    ctx.moveTo(tx - ts * 0.13, cy - ts * 0.12);
+    ctx.lineTo(tx, cy - ts * 0.35);
+    ctx.lineTo(tx + ts * 0.13, cy - ts * 0.12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 小彩旗
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(tx, cy - ts * 0.35);
+    ctx.lineTo(tx + ts * 0.13, cy - ts * 0.3 + wave * 0.4);
+    ctx.lineTo(tx, cy - ts * 0.25);
+    ctx.closePath();
     ctx.fill();
   }
 
-  const bounce = Math.sin(time * 0.005) * 2;
+  // 门顶金色大星星徽章
+  const starScale = 1 + Math.sin(time * 0.005) * 0.08;
+  ctx.save();
+  ctx.translate(cx, cy - ts * 0.28);
+  ctx.scale(starScale, starScale);
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 1.5;
+  drawStarShape(ctx, 0, 0, ts * 0.14, ts * 0.065);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // “终点” 精致丝带标牌
   ctx.fillStyle = '#6d28d9';
-  ctx.font = `800 ${Math.round(ts * 0.22)}px sans-serif`;
+  roundRect(ctx, cx - ts * 0.25, cy + ts * 0.18, ts * 0.5, ts * 0.22, ts * 0.11);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.max(9, Math.round(ts * 0.16))}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('终点', cx, cy + ts * 0.24 + bounce * 0.25);
+  ctx.fillText('终点门', cx, cy + ts * 0.295);
 }
 
 export function drawStarItem(ctx, cx, cy, ts, time) {
@@ -437,7 +638,7 @@ export function drawStarItem(ctx, cx, cy, ts, time) {
   const rot = Math.sin(time * 0.003) * 0.2;
   ctx.save();
   ctx.translate(cx, cy + bob);
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
   ctx.beginPath();
   ctx.arc(0, 0, ts * 0.36, 0, Math.PI * 2);
   ctx.fill();
@@ -456,13 +657,11 @@ export function drawGunPickup(ctx, cx, cy, ts, time) {
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  // 魔法紫底座光圈
-  ctx.fillStyle = 'rgba(167, 139, 250, 0.28)';
+  ctx.fillStyle = 'rgba(167, 139, 250, 0.3)';
   ctx.beginPath();
   ctx.arc(0, 0, ts * 0.38, 0, Math.PI * 2);
   ctx.fill();
 
-  // 矢量玩具星星枪
   ctx.fillStyle = '#8b5cf6';
   ctx.strokeStyle = '#2c2a3a';
   ctx.lineWidth = 1.8;
@@ -491,7 +690,6 @@ export function drawBomb(ctx, cx, cy, ts, bomb, time) {
   ctx.fill();
   ctx.stroke();
 
-  // 调皮眼睛
   if (!bomb.lit) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -505,7 +703,6 @@ export function drawBomb(ctx, cx, cy, ts, bomb, time) {
     ctx.fill();
   }
 
-  // 引信与火花
   ctx.strokeStyle = '#f59e0b';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -619,5 +816,3 @@ export function drawProjectile(ctx, px, py, ts, shot, time) {
   }
   ctx.restore();
 }
-
-export { drawMiniDrop };

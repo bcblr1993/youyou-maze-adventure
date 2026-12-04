@@ -120,6 +120,121 @@ export class GameEngine {
     return this.state;
   }
 
+  /**
+   * 序列化权威状态供局域网联机房客端同步
+   */
+  serializeState() {
+    const s = this.state;
+    if (!s) return null;
+    const clonePlayer = (p) => ({
+      id: p.id,
+      r: p.r,
+      c: p.c,
+      dir: p.dir,
+      stars: p.stars,
+      water: p.water,
+      maxWater: p.maxWater,
+      hasGun: p.hasGun,
+      costume: p.costume,
+      bounceScale: p.bounceScale,
+      hopTimer: p.hopTimer
+    });
+
+    return {
+      level: s.level,
+      theme: s.theme,
+      mode: s.mode,
+      rows: s.rows,
+      cols: s.cols,
+      grid: s.grid.map((row) => row.join('')),
+      goal: s.goal,
+      youyou: clonePlayer(s.youyou),
+      baba: clonePlayer(s.baba),
+      dadRescued: s.dadRescued,
+      redSpikesOff: s.redSpikesOff,
+      blueSpikesOff: s.blueSpikesOff,
+      extinguishedVolcanoes: [...s.extinguishedVolcanoes],
+      stars: s.stars.map((st) => ({ ...st })),
+      gunPickups: s.gunPickups.map((g) => ({
+        r: g.r,
+        c: g.c,
+        takenBy: [...g.takenBy],
+        available: g.available
+      })),
+      bombs: s.bombs.map((b) => ({ ...b })),
+      monsters: s.monsters.map((m) => ({
+        id: m.id,
+        type: m.type,
+        r: m.r,
+        c: m.c,
+        hp: m.hp,
+        maxHp: m.maxHp,
+        seed: m.seed
+      })),
+      projectiles: s.projectiles.map((p) => ({ ...p })),
+      hintPath: s.hintPath.map((pt) => ({ ...pt })),
+      hintTimer: s.hintTimer,
+      won: s.won
+    };
+  }
+
+  /**
+   * 房客端接收权威状态快照（保留平滑插值位置 vx/vy 与本地粒子）
+   */
+  applySnapshot(snap) {
+    if (!snap) return null;
+    const prev = this.state;
+    const chap = CHAPTERS.find((c) => c.id === snap.level.chapter) || CHAPTERS[0];
+
+    const mergePlayer = (nextP, prevP) => ({
+      ...nextP,
+      vx: prevP ? prevP.vx : nextP.c,
+      vy: prevP ? prevP.vy : nextP.r
+    });
+
+    const prevMonsters = new Map((prev?.monsters || []).map((m) => [m.id, m]));
+
+    this.state = {
+      level: snap.level,
+      chapter: chap,
+      theme: snap.theme,
+      mode: snap.mode,
+      rows: snap.rows,
+      cols: snap.cols,
+      grid: snap.grid.map((row) => row.split('')),
+      goal: snap.goal,
+      youyou: mergePlayer(snap.youyou, prev?.youyou),
+      baba: mergePlayer(snap.baba, prev?.baba),
+      dadRescued: snap.dadRescued,
+      redSpikesOff: snap.redSpikesOff,
+      blueSpikesOff: snap.blueSpikesOff,
+      extinguishedVolcanoes: new Set(snap.extinguishedVolcanoes || []),
+      stars: snap.stars,
+      gunPickups: snap.gunPickups.map((g) => ({
+        ...g,
+        takenBy: new Set(g.takenBy || [])
+      })),
+      bombs: snap.bombs,
+      monsters: snap.monsters.map((m) => {
+        const pm = prevMonsters.get(m.id);
+        return {
+          ...m,
+          vx: pm ? pm.vx : m.c,
+          vy: pm ? pm.vy : m.r,
+          moveCooldown: 1
+        };
+      }),
+      projectiles: snap.projectiles || [],
+      particles: prev ? prev.particles : [],
+      hintPath: snap.hintPath || [],
+      hintTimer: snap.hintTimer || 0,
+      won: snap.won
+    };
+
+    this.emit('hud');
+    return this.state;
+  }
+
   spawnParticles(r, c, color, count = 10, shape = 'circle') {
     if (!this.state) return;
     for (let i = 0; i < count; i++) {
@@ -203,7 +318,7 @@ export class GameEngine {
       const colorName = tile === 'S' ? '红色' : '蓝色';
       this.emit('voice', {
         text: `哎呀，调皮的${colorName}尖刺挡路啦！去找${colorName}圆形开关踩下去就关掉啦！`,
-        opts: { key: `spike-${tile}` }
+        opts: { key: `spike-${tile}`, clipKey: 'spike_bump' }
       });
       return false;
     }
@@ -218,14 +333,14 @@ export class GameEngine {
         this.spawnParticles(nr, nc, '#38bdf8', 8);
         this.emit('voice', {
           text: `呲——！${whoName}浇灭了一个火山，变成安全的路啦！`,
-          opts: { key: 'volcano-off', cooldownMs: 1400 }
+          opts: { key: 'volcano-off', cooldownMs: 1400, clipKey: 'volcano_off' }
         });
       } else {
         this.emit('sfx', { name: 'bump' });
         p.bounceScale = 1.15;
         this.emit('voice', {
           text: `${whoName}水桶里没有水啦，快去蓝色水池打满水再来灭火吧！`,
-          opts: { key: 'need-water' }
+          opts: { key: 'need-water', clipKey: 'need_water' }
         });
         return false;
       }
@@ -338,7 +453,7 @@ export class GameEngine {
         this.spawnParticles(p.r, p.c, '#38bdf8', 14);
         this.emit('voice', {
           text: `${whoName}在水池打满水啦，现在有 ${p.water} 桶水！`,
-          opts: { key: `pool-${playerId}`, cooldownMs: 1600 }
+          opts: { key: `pool-${playerId}`, cooldownMs: 1600, clipKey: 'water_full' }
         });
       } else {
         this.emit('sfx', { name: 'splash' });
@@ -364,7 +479,7 @@ export class GameEngine {
       const gunTip = p.hasGun ? `玩具手枪也升到 ${p.stars + 1} 级啦！` : '';
       this.emit('voice', {
         text: `${whoName}捡到一颗星星！水桶上限变成 ${p.maxWater} 桶水啦！${gunTip}`,
-        opts: { priority: true }
+        opts: { priority: true, clipKey: 'star_up' }
       });
     }
 
@@ -374,7 +489,7 @@ export class GameEngine {
       this.spawnParticles(p.r, p.c, '#ef4444', 16);
       this.emit('voice', {
         text: '咔哒！红色大开关踩下去啦，所有的红色尖刺都收起来了！',
-        opts: { priority: true }
+        opts: { priority: true, clipKey: 'switch_off' }
       });
     }
     if (tile === 'b' && !s.blueSpikesOff) {
@@ -383,7 +498,7 @@ export class GameEngine {
       this.spawnParticles(p.r, p.c, '#3b82f6', 16);
       this.emit('voice', {
         text: '咔哒！蓝色大开关踩下去啦，所有的蓝色尖刺都乖乖躲起来啦！',
-        opts: { priority: true }
+        opts: { priority: true, clipKey: 'switch_off' }
       });
     }
 
@@ -402,7 +517,7 @@ export class GameEngine {
       const tier = GUN_TIERS[Math.min(3, p.stars)];
       this.emit('voice', {
         text: `${whoName}拿到玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
-        opts: { priority: true }
+        opts: { priority: true, clipKey: 'gun_pickup' }
       });
     }
 
@@ -416,7 +531,7 @@ export class GameEngine {
         this.spawnParticles(s.baba.r, s.baba.c, '#38bdf8', 14);
         this.emit('voice', {
           text: '太棒啦！佑佑把爸爸从泡泡里救出来啦！爸爸牵着佑佑一起去彩虹终点吧！',
-          opts: { priority: true }
+          opts: { priority: true, clipKey: 'rescue_dad' }
         });
       }
     }
@@ -520,7 +635,7 @@ export class GameEngine {
     this.emit('victory', { totalStars });
     this.emit('voice', {
       text: `太棒啦！佑佑和爸爸一起到达终点啦！一共收集了 ${totalStars} 颗星星！`,
-      opts: { priority: true }
+      opts: { priority: true, clipKey: 'victory' }
     });
   }
 
@@ -546,10 +661,12 @@ export class GameEngine {
     }
   }
 
-  update(dt) {
+  /**
+   * 仅推进平滑动画与粒子（房客端渲染时使用）
+   */
+  updateVisualsOnly(dt) {
     const s = this.state;
     if (!s) return;
-
     for (const p of [s.youyou, s.baba]) {
       const lerp = Math.min(1, dt * 16);
       p.vx += (p.c - p.vx) * lerp;
@@ -557,6 +674,25 @@ export class GameEngine {
       p.bounceScale += (1 - p.bounceScale) * Math.min(1, dt * 10);
       if (p.hopTimer > 0) p.hopTimer = Math.max(0, p.hopTimer - dt);
     }
+    for (const mon of s.monsters) {
+      if (mon.hp <= 0) continue;
+      mon.vx += (mon.c - mon.vx) * Math.min(1, dt * 10);
+      mon.vy += (mon.r - mon.vy) * Math.min(1, dt * 10);
+    }
+    for (let i = s.particles.length - 1; i >= 0; i--) {
+      const pt = s.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) s.particles.splice(i, 1);
+    }
+  }
+
+  update(dt) {
+    const s = this.state;
+    if (!s) return;
+
+    this.updateVisualsOnly(dt);
 
     if (s.hintTimer > 0) {
       s.hintTimer -= dt;
@@ -591,9 +727,6 @@ export class GameEngine {
 
     for (const mon of s.monsters) {
       if (mon.hp <= 0) continue;
-      mon.vx += (mon.c - mon.vx) * Math.min(1, dt * 10);
-      mon.vy += (mon.r - mon.vy) * Math.min(1, dt * 10);
-
       mon.moveCooldown -= dt;
       if (mon.moveCooldown <= 0) {
         mon.moveCooldown = 0.95 + Math.random() * 0.45;
@@ -650,14 +783,6 @@ export class GameEngine {
         s.projectiles.splice(i, 1);
       }
     }
-
-    for (let i = s.particles.length - 1; i >= 0; i--) {
-      const pt = s.particles[i];
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.life -= dt;
-      if (pt.life <= 0) s.particles.splice(i, 1);
-    }
   }
 
   _damageMonster(mon, shot) {
@@ -686,7 +811,7 @@ export class GameEngine {
       this.spawnParticles(mon.r, mon.c, '#fde047', 12, 'star');
       this.emit('voice', {
         text: '咻——啪！调皮小怪兽变成彩虹糖果飞走啦！',
-        opts: { key: 'mon-ko', cooldownMs: 1400 }
+        opts: { key: 'mon-ko', cooldownMs: 1400, clipKey: 'monster_ko' }
       });
     } else {
       this.emit('sfx', { name: 'monsterHit' });
@@ -747,7 +872,7 @@ export class GameEngine {
 
     this.emit('voice', {
       text: brokeRock ? '嘭——！彩虹炸弹把裂纹石头炸开啦，路通啦！' : '嘭——！炸弹变成一朵彩虹烟花啦！',
-      opts: { priority: true }
+      opts: { priority: true, clipKey: 'bomb_boom' }
     });
   }
 }

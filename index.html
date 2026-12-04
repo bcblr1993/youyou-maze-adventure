@@ -11,20 +11,12 @@
     <!-- ================= 首页 ================= -->
     <section id="screen-home" class="screen screen--active" aria-label="游戏首页">
       <div class="home-bg-decor" aria-hidden="true">
-        <div class="sky-sun"></div>
-        <div class="sky-cloud sky-cloud--1"></div>
-        <div class="sky-cloud sky-cloud--2"></div>
-        <div class="hill-layer hill-layer--back"></div>
-        <div class="hill-layer hill-layer--front"></div>
-        <span class="float-badge float-badge--1">🌋</span>
-        <span class="float-badge float-badge--2">💧</span>
-        <span class="float-badge float-badge--3">⭐</span>
-        <span class="float-badge float-badge--4">💣</span>
-        <span class="float-badge float-badge--5">👾</span>
+        <img src="./assets/home-bg.png" alt="" class="home-bg-image" />
+        <div class="home-bg-scrim"></div>
       </div>
 
       <header class="home-header">
-        <div class="title-pill">3–6岁亲子冒险迷宫</div>
+        <div class="title-pill">3–6岁亲子绘本冒险迷宫</div>
         <h1 class="game-title">佑佑救爸爸<span class="title-sub">调皮迷宫大冒险</span></h1>
         <p class="game-tagline">去水池打水灭火、捡星星升级水桶、关掉调皮机关、拿起星星手枪保护爸爸！</p>
       </header>
@@ -44,6 +36,9 @@
               <button id="btn-costume-baba" class="btn btn-chip" type="button">换装：<span id="label-costume-baba">经典暖男</span></button>
             </div>
           </div>
+          <div class="audio-check-row">
+            <button id="btn-test-audio" class="btn btn-pill btn-sm" type="button">🔊 测试声音与音乐</button>
+          </div>
         </div>
 
         <div class="card mode-card">
@@ -59,8 +54,15 @@
             <button id="btn-start-2p" class="btn btn-hero btn-hero--duo" type="button">
               <span class="btn-icon">👨‍👦</span>
               <span class="btn-text">
-                <strong>双人合作（爸爸和佑佑）</strong>
-                <small>方向键 + WASD 或双触屏，一起冲向终点</small>
+                <strong>同屏双人（爸爸和佑佑）</strong>
+                <small>一台设备用方向键 + WASD 或双触屏一起玩</small>
+              </span>
+            </button>
+            <button id="btn-open-lan" class="btn btn-hero btn-hero--lan" type="button">
+              <span class="btn-icon">📡</span>
+              <span class="btn-text">
+                <strong>双设备局域网联机（进同一房间）</strong>
+                <small>爸爸手机 + 佑佑 iPad 同 Wi-Fi 扫码进房一起闯关</small>
               </span>
             </button>
           </div>
@@ -68,7 +70,7 @@
           <div class="home-actions-row">
             <button id="btn-open-levels" class="btn btn-secondary" type="button">🗺️ 选择关卡</button>
             <button id="btn-start-endless" class="btn btn-accent" type="button">🌈 无限随机迷宫</button>
-            <button id="btn-home-voice" class="btn btn-ghost" type="button">🔊 听故事介绍</button>
+            <button id="btn-home-voice" class="btn btn-ghost" type="button">🦜 听故事介绍</button>
           </div>
 
           <div class="parent-bar">
@@ -111,11 +113,22 @@
         <div class="topbar-controls">
           <button id="btn-hint" class="btn btn-pill btn-sm btn-warm" type="button">👣 提示</button>
           <button id="btn-replay-voice" class="btn btn-pill btn-sm" type="button">🔊 再听一遍</button>
+          <button id="btn-toggle-bgm" class="btn btn-pill btn-sm" type="button">🎵 音乐开</button>
           <button id="btn-toggle-mute" class="btn btn-pill btn-sm" type="button">🔈 声音开</button>
           <button id="btn-toggle-pads" class="btn btn-pill btn-sm" type="button">🎮 按键</button>
           <button id="btn-restart-level" class="btn btn-pill btn-sm" type="button">🔄 重玩</button>
         </div>
       </header>
+
+      <!-- 局域网联机状态栏 -->
+      <div id="lan-status-bar" class="lan-status-bar hidden">
+        <span id="lan-bar-text" class="lan-bar-text">📡 房间 1234 · 我操控：👦 佑佑</span>
+        <div class="lan-bar-actions">
+          <button id="btn-cheer-heart" class="btn btn-chip" type="button">💖 加油!</button>
+          <button id="btn-cheer-clap" class="btn btn-chip" type="button">👏 真棒!</button>
+          <button id="btn-lan-leave" class="btn btn-pill btn-sm" type="button">退出联机</button>
+        </div>
+      </div>
 
       <div id="voice-banner" class="voice-banner" role="status" aria-live="polite">
         <span class="voice-avatar">🦜</span>
@@ -176,6 +189,50 @@
         </div>
       </div>
     </section>
+
+    <!-- ================= 局域网联机房间弹窗 ================= -->
+    <div id="modal-lan-room" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lan-modal-title">
+      <div class="modal-card modal-card--lan">
+        <div class="modal-emoji">📡</div>
+        <h3 id="lan-modal-title" class="modal-title">双设备局域网联机</h3>
+        <p class="modal-desc-sm">让爸爸和佑佑的两台设备连在同一个 Wi-Fi 下，进入同一个房间一起冒险！</p>
+
+        <div class="mode-switch-pill lan-tabs">
+          <button id="tab-lan-create" class="mode-tab mode-tab--active" type="button">创建房间</button>
+          <button id="tab-lan-join" class="mode-tab" type="button">加入房间</button>
+        </div>
+
+        <div id="panel-lan-create" class="lan-panel">
+          <div class="lan-role-row">
+            <button id="btn-lan-role-youyou" class="mode-tab mode-tab--active" type="button">我操控：👦 佑佑</button>
+            <button id="btn-lan-role-baba" class="mode-tab" type="button">我操控：👨 爸爸</button>
+          </div>
+          <button id="btn-lan-create" class="btn btn-hero btn-hero--lan modal-ok-btn" type="button">✨ 生成 4 位房间号</button>
+
+          <div id="lan-created-box" class="lan-created-box hidden">
+            <div class="lan-code-label">房间号</div>
+            <div id="lan-room-code" class="lan-room-code">0000</div>
+            <img id="lan-qr-img" class="lan-qr-img" alt="扫码加入房间二维码" />
+            <div class="lan-url-row">
+              <code id="lan-join-url" class="lan-join-url"></code>
+              <button id="btn-lan-copy-url" class="btn btn-chip" type="button">复制链接</button>
+            </div>
+            <p id="lan-host-status" class="lan-status-text">等待另一台设备扫码或输入房间号加入…</p>
+            <button id="btn-lan-start-play" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button" disabled>🚀 一起出发闯关</button>
+          </div>
+        </div>
+
+        <div id="panel-lan-join" class="lan-panel hidden">
+          <input id="input-lan-code" class="lan-code-input" type="tel" maxlength="4" placeholder="输入 4 位房间号" />
+          <button id="btn-lan-join" class="btn btn-hero btn-hero--duo modal-ok-btn" type="button">🚪 加入房间</button>
+          <p id="lan-join-status" class="lan-status-text">输入房主屏幕上的 4 位数字房间号</p>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-lan-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ================= 新机关解锁弹窗 ================= -->
     <div id="modal-tutorial" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">

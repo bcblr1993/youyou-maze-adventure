@@ -25,7 +25,7 @@ export class MazeRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.tileSize = 54;
-    this.padding = 12;
+    this.padding = 14;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
   }
 
@@ -61,14 +61,16 @@ export class MazeRenderer {
     const ts = this.tileSize;
     const pad = this.padding;
     const palette = THEME_PALETTES[state.theme] || THEME_PALETTES.volcano;
+    const w = this.canvas.width / this.dpr;
+    const h = this.canvas.height / this.dpr;
 
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    ctx.fillStyle = '#fffaf2';
-    ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+    ctx.fillStyle = '#fff9ef';
+    ctx.fillRect(0, 0, w, h);
 
-    // 1. 地板与墙体
+    // 1. 地板
     for (let r = 0; r < state.rows; r++) {
       for (let c = 0; c < state.cols; c++) {
         const x = pad + c * ts;
@@ -76,7 +78,7 @@ export class MazeRenderer {
         const ch = state.grid[r][c];
 
         ctx.fillStyle = (r + c) % 2 === 0 ? palette.floorA : palette.floorB;
-        roundRect(ctx, x + 0.5, y + 0.5, ts - 1, ts - 1, ts * 0.12);
+        roundRect(ctx, x + 0.5, y + 0.5, ts - 1, ts - 1, ts * 0.14);
         ctx.fill();
 
         if (ch === '.') {
@@ -85,7 +87,7 @@ export class MazeRenderer {
       }
     }
 
-    // 2. 开关与尖刺之间的地面导引虚线
+    // 2. 开关导引虚线
     drawSwitchConduitLines(ctx, state, ts, pad, time);
 
     // 3. 墙体与各类机关
@@ -96,7 +98,7 @@ export class MazeRenderer {
         const ch = state.grid[r][c];
 
         if (ch === '#') {
-          drawConnectedWall(ctx, state, r, c, x, y, ts, palette, state.theme);
+          drawConnectedWall(ctx, state, r, c, x, y, ts, palette, state.theme, time);
         } else if (ch === 'W') {
           drawWaterPool(ctx, x, y, ts, time);
         } else if (ch === 'V') {
@@ -126,7 +128,7 @@ export class MazeRenderer {
       for (let i = 0; i < state.hintPath.length; i++) {
         const pt = state.hintPath[i];
         const pulse = (Math.sin(time * 0.008 - i * 0.7) + 1) * 0.5;
-        ctx.fillStyle = `rgba(250, 204, 21, ${0.4 + pulse * 0.5})`;
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.42 + pulse * 0.5})`;
         ctx.beginPath();
         ctx.arc(pad + (pt.c + 0.5) * ts, pad + (pt.r + 0.5) * ts, ts * (0.12 + pulse * 0.06), 0, Math.PI * 2);
         ctx.fill();
@@ -179,7 +181,7 @@ export class MazeRenderer {
       });
     }
 
-    // 7. 粒子特效
+    // 7. 爆发粒子特效
     for (const pt of state.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -195,7 +197,27 @@ export class MazeRenderer {
       ctx.restore();
     }
 
+    // 8. 主题环境漂浮粒子（火山火星 / 花瓣 / 金粉 / 萤火虫）
+    this._drawAmbientMotes(ctx, w, h, state.theme, time);
+
     ctx.restore();
+  }
+
+  _drawAmbientMotes(ctx, w, h, theme, time) {
+    const colors = {
+      volcano: 'rgba(251, 146, 60, 0.35)',
+      garden: 'rgba(244, 114, 182, 0.35)',
+      canyon: 'rgba(250, 204, 21, 0.35)',
+      starlight: 'rgba(192, 132, 252, 0.45)'
+    };
+    ctx.fillStyle = colors[theme] || colors.volcano;
+    for (let i = 0; i < 8; i++) {
+      const mx = ((Math.sin(time * 0.0004 + i * 2.1) + 1) * 0.5) * w;
+      const my = ((h - ((time * 0.025 + i * 95) % (h + 20))) + h) % h;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.5 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 

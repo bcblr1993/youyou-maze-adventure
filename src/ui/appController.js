@@ -1,12 +1,15 @@
+import QRCode from 'qrcode';
 import { YOUYOU_COSTUMES, BABA_COSTUMES, GUN_TIERS } from '../core/constants.js';
 import { createDefaultSave, GameStorage } from '../core/storage.js';
 import { GameEngine } from '../core/gameEngine.js';
 import { LEVELS } from '../levels/levels.js';
 import { generateEndlessLevel } from '../levels/endlessGenerator.js';
 import { SoundFX } from '../audio/soundFx.js';
+import { BgmPlayer } from '../audio/bgmPlayer.js';
 import { VoiceGuide } from '../audio/voiceGuide.js';
 import { MazeRenderer, drawCharacterPreview } from '../render/mazeRenderer.js';
 import { renderLevelMap } from './mapView.js';
+import { LanClient } from '../net/lanClient.js';
 
 export class AppController {
   constructor() {
@@ -14,6 +17,7 @@ export class AppController {
     this.saveData = this.storage.load();
 
     this.sfx = new SoundFX();
+    this.bgm = new BgmPlayer(this.sfx);
     this.voice = new VoiceGuide((text) => {
       const el = document.getElementById('voice-text');
       if (el) el.textContent = text;
@@ -23,6 +27,16 @@ export class AppController {
     this.renderer = new MazeRenderer(this.canvas);
     this.engine = new GameEngine((type, payload) => this._handleEngineEvent(type, payload));
 
+    this.lan = new LanClient({
+      onCreated: (msg) => this._onLanCreated(msg),
+      onJoined: (msg) => this._onLanJoined(msg),
+      onReady: (msg) => this._onLanReady(msg),
+      onRelay: (payload) => this._onLanRelay(payload),
+      onPeerLeft: () => this._onLanPeerLeft(),
+      onError: (message) => this._onLanError(message),
+      onClose: () => this._onLanPeerLeft()
+    });
+
     this.currentScreen = 'home';
     this.selectedMode = '1p';
     this.currentLevelIndex = 0;
@@ -30,6 +44,10 @@ export class AppController {
     this.isEndless = false;
     this.currentEndlessLevel = null;
     this.showTouchPads = this._isTouchDevice();
+
+    this.lanPreferredRole = 'youyou';
+    this.lanActive = false;
+    this.lanSyncAccum = 0;
 
     this.lastTime = 0;
     this.touchStart = null;
@@ -39,6 +57,8 @@ export class AppController {
     this._syncCostumeLabels();
     this._syncParentToggle();
     this._syncMuteButton();
+    this._syncBgmButton();
+    this._checkUrlRoomParam();
     this._startLoop();
   }
 
@@ -49,18 +69,39 @@ export class AppController {
   _unlockAudio() {
     this.sfx.unlock();
     this.voice.unlock();
+    if (this.saveData.bgmEnabled && !this.saveData.muted) {
+      this.bgm.start();
+    }
+  }
+
+  _isLanGuest() {
+    return this.lanActive && this.lan.peerReady && !this.lan.isHost;
+  }
+
+  _isLanHost() {
+    return this.lanActive && this.lan.peerReady && this.lan.isHost;
   }
 
   _handleEngineEvent(type, payload) {
     if (type === 'sfx') {
       const fn = this.sfx[payload.name];
       if (typeof fn === 'function') fn.call(this.sfx, payload.arg);
+      if (this._isLanHost()) {
+        this.lan.relay({ kind: 'event_fx', fxType: 'sfx', payload });
+      }
     } else if (type === 'voice') {
       this.voice.speak(payload.text, payload.opts);
+      if (this._isLanHost()) {
+        this.lan.relay({ kind: 'event_fx', fxType: 'voice', payload });
+      }
     } else if (type === 'hud') {
       this._updateHUD();
     } else if (type === 'victory') {
       this._onVictory(payload.totalStars);
+      if (this._isLanHost()) {
+        this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+        this.lan.relay({ kind: 'event_fx', fxType: 'victory', payload });
+      }
     }
   }
 
@@ -90,6 +131,7 @@ export class AppController {
     });
 
     document.getElementById('btn-start-1p').addEventListener('click', () => {
+      this._leaveLanIfActive();
       this.selectedMode = '1p';
       this.isEndless = false;
       const targetIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlockedLevel - 1));
@@ -97,6 +139,7 @@ export class AppController {
     });
 
     document.getElementById('btn-start-2p').addEventListener('click', () => {
+      this._leaveLanIfActive();
       this.selectedMode = '2p';
       this.isEndless = false;
       const targetIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlockedLevel - 1));
@@ -110,15 +153,101 @@ export class AppController {
     document.getElementById('btn-start-endless').addEventListener('click', () => {
       this.isEndless = true;
       this.endlessRound = 1;
+      if (this._isLanHost()) this.selectedMode = '2p';
       this.startEndlessRound();
     });
 
+    document.getElementById('btn-test-audio').addEventListener('click', () => {
+      this._unlockAudio();
+      this.sfx.victory();
+      this.bgm.start();
+      this.voice.speak('叮咚！声音和背景音乐都已经打开啦，欢迎来到佑佑救爸爸大冒险！', {
+        priority: true,
+        clipKey: 'welcome'
+      });
+    });
+
     document.getElementById('btn-home-voice').addEventListener('click', () => {
+      this._unlockAudio();
       this.voice.speak(
         '欢迎来到佑佑救爸爸大冒险！火山挡路时要去水池打水浇灭它，收集星星能多装水桶和升级玩具手枪！单人模式佑佑去救泡泡里的爸爸，双人模式爸爸和佑佑一起冲向终点！',
-        { priority: true }
+        { priority: true, clipKey: 'welcome' }
       );
     });
+
+    // 局域网联机弹窗
+    document.getElementById('btn-open-lan').addEventListener('click', () => this._openLanModal('create'));
+    document.getElementById('btn-lan-close').addEventListener('click', () => {
+      document.getElementById('modal-lan-room').classList.add('hidden');
+    });
+    document.getElementById('tab-lan-create').addEventListener('click', () => this._switchLanTab('create'));
+    document.getElementById('tab-lan-join').addEventListener('click', () => this._switchLanTab('join'));
+
+    document.getElementById('btn-lan-role-youyou').addEventListener('click', () => {
+      this.lanPreferredRole = 'youyou';
+      document.getElementById('btn-lan-role-youyou').classList.add('mode-tab--active');
+      document.getElementById('btn-lan-role-baba').classList.remove('mode-tab--active');
+    });
+    document.getElementById('btn-lan-role-baba').addEventListener('click', () => {
+      this.lanPreferredRole = 'baba';
+      document.getElementById('btn-lan-role-baba').classList.add('mode-tab--active');
+      document.getElementById('btn-lan-role-youyou').classList.remove('mode-tab--active');
+    });
+
+    document.getElementById('btn-lan-create').addEventListener('click', async () => {
+      const costume =
+        this.lanPreferredRole === 'youyou' ? this.saveData.youyouCostume : this.saveData.babaCostume;
+      document.getElementById('lan-host-status').textContent = '正在创建局域网房间…';
+      try {
+        await this.lan.createRoom({ role: this.lanPreferredRole, costume });
+      } catch {
+        this._onLanError('无法连接局域网房间服务，请使用 npm run lan 或 npm run preview 启动游戏！');
+      }
+    });
+
+    document.getElementById('btn-lan-join').addEventListener('click', async () => {
+      const code = document.getElementById('input-lan-code').value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        document.getElementById('lan-join-status').textContent = '请输入 4 位数字房间号！';
+        return;
+      }
+      document.getElementById('lan-join-status').textContent = '正在加入房间…';
+      try {
+        await this.lan.joinRoom({ code, costume: this.saveData.babaCostume });
+      } catch {
+        document.getElementById('lan-join-status').textContent =
+          '连接失败：请确认两台设备在同一个 Wi-Fi 下，并用局域网网址打开！';
+      }
+    });
+
+    document.getElementById('btn-lan-copy-url').addEventListener('click', () => {
+      const urlText = document.getElementById('lan-join-url').textContent;
+      if (navigator.clipboard && urlText) {
+        navigator.clipboard.writeText(urlText).catch(() => {});
+      }
+      this.sfx.star(1);
+      document.getElementById('btn-lan-copy-url').textContent = '已复制 ✓';
+      setTimeout(() => {
+        document.getElementById('btn-lan-copy-url').textContent = '复制链接';
+      }, 1500);
+    });
+
+    document.getElementById('btn-lan-start-play').addEventListener('click', () => {
+      if (!this.lan.peerReady) return;
+      document.getElementById('modal-lan-room').classList.add('hidden');
+      this.selectedMode = '2p';
+      this.isEndless = false;
+      const targetIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlockedLevel - 1));
+      this.startLevel(targetIdx);
+    });
+
+    document.getElementById('btn-lan-leave').addEventListener('click', () => {
+      this._leaveLanIfActive();
+      this.showScreen('home');
+    });
+
+    document.getElementById('btn-cheer-heart').addEventListener('click', () => this._sendLanCheer('💖 加油加油！'));
+    document.getElementById('btn-cheer-clap').addEventListener('click', () => this._sendLanCheer('👏 太棒啦！'));
 
     document.getElementById('toggle-parent-unlock').addEventListener('change', (e) => {
       this.saveData.parentUnlock = e.target.checked;
@@ -153,8 +282,22 @@ export class AppController {
 
     document.getElementById('btn-game-home').addEventListener('click', () => this.showScreen('home'));
     document.getElementById('btn-game-levels').addEventListener('click', () => this.showScreen('levels'));
-    document.getElementById('btn-hint').addEventListener('click', () => this.engine.triggerHint());
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      if (this._isLanGuest()) {
+        this.lan.relay({ kind: 'guest_input', action: 'hint' });
+      } else {
+        this.engine.triggerHint();
+        if (this._isLanHost()) {
+          this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+        }
+      }
+    });
     document.getElementById('btn-replay-voice').addEventListener('click', () => this.voice.repeatLast());
+    document.getElementById('btn-toggle-bgm').addEventListener('click', () => {
+      this.saveData.bgmEnabled = !this.saveData.bgmEnabled;
+      this.storage.save(this.saveData);
+      this._syncBgmButton();
+    });
     document.getElementById('btn-toggle-mute').addEventListener('click', () => {
       this.saveData.muted = !this.saveData.muted;
       this.storage.save(this.saveData);
@@ -165,6 +308,7 @@ export class AppController {
       this._syncTouchPads();
     });
     document.getElementById('btn-restart-level').addEventListener('click', () => {
+      if (this._isLanGuest()) return;
       if (this.isEndless) this.startEndlessRound(true);
       else this.startLevel(this.currentLevelIndex);
     });
@@ -174,18 +318,20 @@ export class AppController {
       document.getElementById('modal-tutorial').classList.add('hidden');
       const s = this.engine.state;
       if (s && s.level.introVoice) {
-        this.voice.speak(s.level.introVoice, { priority: true });
+        this.voice.speak(s.level.introVoice, { priority: true, clipKey: 'level_start' });
       }
     });
 
     document.getElementById('btn-victory-replay').addEventListener('click', () => {
       document.getElementById('modal-victory').classList.add('hidden');
+      if (this._isLanGuest()) return;
       if (this.isEndless) this.startEndlessRound(true);
       else this.startLevel(this.currentLevelIndex);
     });
 
     document.getElementById('btn-victory-next').addEventListener('click', () => {
       document.getElementById('modal-victory').classList.add('hidden');
+      if (this._isLanGuest()) return;
       if (this.isEndless) {
         this.endlessRound += 1;
         this.startEndlessRound();
@@ -199,18 +345,42 @@ export class AppController {
     document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        this.engine.tryMovePlayer(btn.dataset.player, btn.dataset.dir);
+        this._handlePlayerMoveInput(btn.dataset.player, btn.dataset.dir);
       });
     });
 
     document.getElementById('btn-fire-youyou').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.engine.fireBlaster('youyou');
+      this._handlePlayerFireInput('youyou');
     });
     document.getElementById('btn-fire-baba').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.engine.fireBlaster('baba');
+      this._handlePlayerFireInput('baba');
     });
+  }
+
+  _handlePlayerMoveInput(playerId, dirName) {
+    if (this._isLanGuest()) {
+      if (playerId !== this.lan.myRole) return;
+      this.lan.relay({ kind: 'guest_input', action: 'move', dir: dirName });
+      return;
+    }
+    this.engine.tryMovePlayer(playerId, dirName);
+    if (this._isLanHost()) {
+      this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+    }
+  }
+
+  _handlePlayerFireInput(playerId, preferredTarget = null) {
+    if (this._isLanGuest()) {
+      if (playerId !== this.lan.myRole) return;
+      this.lan.relay({ kind: 'guest_input', action: 'fire', preferredTarget });
+      return;
+    }
+    this.engine.fireBlaster(playerId, preferredTarget);
+    if (this._isLanHost()) {
+      this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+    }
   }
 
   _bindInput() {
@@ -227,19 +397,33 @@ export class AppController {
         e.preventDefault();
       }
 
-      if (key === 'ArrowUp') this.engine.tryMovePlayer('youyou', 'up');
-      else if (key === 'ArrowDown') this.engine.tryMovePlayer('youyou', 'down');
-      else if (key === 'ArrowLeft') this.engine.tryMovePlayer('youyou', 'left');
-      else if (key === 'ArrowRight') this.engine.tryMovePlayer('youyou', 'right');
-      else if (key === ' ' || key === 'Enter') this.engine.fireBlaster('youyou');
-
       const lower = key.toLowerCase();
+
+      // 局域网联机时，每台设备无论按方向键还是 WASD，都舒适控制自己的角色！
+      if (this.lanActive && this.lan.peerReady) {
+        const mine = this.lan.myRole;
+        if (key === 'ArrowUp' || lower === 'w') this._handlePlayerMoveInput(mine, 'up');
+        else if (key === 'ArrowDown' || lower === 's') this._handlePlayerMoveInput(mine, 'down');
+        else if (key === 'ArrowLeft' || lower === 'a') this._handlePlayerMoveInput(mine, 'left');
+        else if (key === 'ArrowRight' || lower === 'd') this._handlePlayerMoveInput(mine, 'right');
+        else if (key === ' ' || key === 'Enter' || lower === 'e' || key === 'Shift') {
+          this._handlePlayerFireInput(mine);
+        }
+        return;
+      }
+
+      if (key === 'ArrowUp') this._handlePlayerMoveInput('youyou', 'up');
+      else if (key === 'ArrowDown') this._handlePlayerMoveInput('youyou', 'down');
+      else if (key === 'ArrowLeft') this._handlePlayerMoveInput('youyou', 'left');
+      else if (key === 'ArrowRight') this._handlePlayerMoveInput('youyou', 'right');
+      else if (key === ' ' || key === 'Enter') this._handlePlayerFireInput('youyou');
+
       const target = s.mode === '2p' ? 'baba' : 'youyou';
-      if (lower === 'w') this.engine.tryMovePlayer(target, 'up');
-      else if (lower === 's') this.engine.tryMovePlayer(target, 'down');
-      else if (lower === 'a') this.engine.tryMovePlayer(target, 'left');
-      else if (lower === 'd') this.engine.tryMovePlayer(target, 'right');
-      else if (lower === 'e' || key === 'Shift') this.engine.fireBlaster(target);
+      if (lower === 'w') this._handlePlayerMoveInput(target, 'up');
+      else if (lower === 's') this._handlePlayerMoveInput(target, 'down');
+      else if (lower === 'a') this._handlePlayerMoveInput(target, 'left');
+      else if (lower === 'd') this._handlePlayerMoveInput(target, 'right');
+      else if (lower === 'e' || key === 'Shift') this._handlePlayerFireInput(target);
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -256,9 +440,11 @@ export class AppController {
       const dist = Math.hypot(dx, dy);
       this.touchStart = null;
 
+      const actor = this.lanActive && this.lan.peerReady ? this.lan.myRole : 'youyou';
+
       if (dist > 26) {
         const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-        this.engine.tryMovePlayer('youyou', dir);
+        this._handlePlayerMoveInput(actor, dir);
         return;
       }
 
@@ -266,11 +452,25 @@ export class AppController {
       if (tile.r < 0 || tile.r >= s.rows || tile.c < 0 || tile.c >= s.cols) return;
 
       const clickedMonster = s.monsters.find((m) => m.hp > 0 && m.r === tile.r && m.c === tile.c);
-      if (clickedMonster && s.youyou.hasGun) {
-        this.engine.fireBlaster('youyou', clickedMonster);
+      if (clickedMonster && s[actor].hasGun) {
+        this._handlePlayerFireInput(actor, clickedMonster);
         return;
       }
-      this.engine.stepTowardTile('youyou', tile.r, tile.c);
+
+      if (this._isLanGuest()) {
+        const p = s[actor];
+        const dr = tile.r - p.r;
+        const dc = tile.c - p.c;
+        if (dr !== 0 || dc !== 0) {
+          const dir = Math.abs(dr) >= Math.abs(dc) ? (dr < 0 ? 'up' : 'down') : dc < 0 ? 'left' : 'right';
+          this._handlePlayerMoveInput(actor, dir);
+        }
+      } else {
+        this.engine.stepTowardTile(actor, tile.r, tile.c);
+        if (this._isLanHost()) {
+          this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+        }
+      }
     });
 
     window.addEventListener('resize', () => {
@@ -278,6 +478,177 @@ export class AppController {
         this.renderer.resizeForGrid(this.engine.state.rows, this.engine.state.cols);
       }
     });
+  }
+
+  // ==================== 局域网房间管理 ====================
+  _checkUrlRoomParam() {
+    const params = new URLSearchParams(window.location.search);
+    const roomCode = params.get('room');
+    if (roomCode && /^\d{4}$/.test(roomCode)) {
+      this._openLanModal('join');
+      document.getElementById('input-lan-code').value = roomCode;
+      document.getElementById('lan-join-status').textContent = `已填入房间号 ${roomCode}，点击下方“加入房间”即可一起玩！`;
+    }
+  }
+
+  _openLanModal(tab = 'create') {
+    document.getElementById('modal-lan-room').classList.remove('hidden');
+    this._switchLanTab(tab);
+  }
+
+  _switchLanTab(tab) {
+    const isCreate = tab === 'create';
+    document.getElementById('tab-lan-create').classList.toggle('mode-tab--active', isCreate);
+    document.getElementById('tab-lan-join').classList.toggle('mode-tab--active', !isCreate);
+    document.getElementById('panel-lan-create').classList.toggle('hidden', !isCreate);
+    document.getElementById('panel-lan-join').classList.toggle('hidden', isCreate);
+  }
+
+  async _onLanCreated(msg) {
+    this.lanActive = true;
+    document.getElementById('lan-created-box').classList.remove('hidden');
+    document.getElementById('lan-room-code').textContent = msg.code;
+    document.getElementById('lan-host-status').textContent = '等待另一台设备扫码或输入房间号加入…';
+    document.getElementById('btn-lan-start-play').disabled = true;
+
+    const info = await this.lan.fetchLanInfo();
+    const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
+    const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
+    const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
+    const joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${msg.code}`;
+    document.getElementById('lan-join-url').textContent = joinUrl;
+
+    try {
+      const qrDataUrl = await QRCode.toDataURL(joinUrl, {
+        width: 172,
+        margin: 1,
+        color: { dark: '#2c2a3a', light: '#ffffff' }
+      });
+      document.getElementById('lan-qr-img').src = qrDataUrl;
+    } catch {
+      // ignore
+    }
+    this.sfx.star(1);
+  }
+
+  _onLanJoined(msg) {
+    this.lanActive = true;
+    const roleLabel = msg.role === 'youyou' ? '👦 佑佑' : '👨 爸爸';
+    document.getElementById('lan-join-status').textContent = `已加入房间 ${msg.code}！你操控：${roleLabel}，等待房主开始…`;
+    this.sfx.star(2);
+  }
+
+  _onLanReady(msg) {
+    this.lanActive = true;
+    this.selectedMode = '2p';
+    const myLabel = this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸';
+    this.sfx.rescue();
+    this.voice.speak(`联机成功啦！你来操控${myLabel}，一起出发吧！`, { priority: true });
+
+    if (this.lan.isHost) {
+      document.getElementById('lan-host-status').textContent = '🎉 伙伴已加入！点击下方按钮立即开始！';
+      document.getElementById('btn-lan-start-play').disabled = false;
+    } else {
+      document.getElementById('lan-join-status').textContent = `🎉 已连接！你操控 ${myLabel}，房主正在打开迷宫…`;
+    }
+    this._syncLanStatusBar();
+  }
+
+  _onLanRelay(payload) {
+    if (!payload) return;
+
+    if (payload.kind === 'start_level' && !this.lan.isHost) {
+      document.getElementById('modal-lan-room').classList.add('hidden');
+      document.getElementById('modal-victory').classList.add('hidden');
+      document.getElementById('modal-tutorial').classList.add('hidden');
+      this.selectedMode = '2p';
+      this.engine.applySnapshot(payload.snap);
+      this.showScreen('game');
+      this.renderer.resizeForGrid(payload.snap.rows, payload.snap.cols);
+      this._syncTouchPads();
+      this._syncLanStatusBar();
+      this._updateHUD();
+      document.getElementById('hud-level-badge').textContent = payload.snap.level.isEndless
+        ? payload.snap.level.name
+        : `第 ${payload.snap.level.id} 关 · ${payload.snap.level.name}`;
+      document.getElementById('control-hint-strip').textContent =
+        `局域网联机中：你操控 ${this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸'}（方向键/WASD/触屏均可），和伙伴一起冲向终点！`;
+      this.voice.speak(payload.snap.level.introVoice || '出发啦！', { priority: true, clipKey: 'level_start' });
+      return;
+    }
+
+    if (payload.kind === 'state_sync' && !this.lan.isHost) {
+      this.engine.applySnapshot(payload.snap);
+      return;
+    }
+
+    if (payload.kind === 'event_fx' && !this.lan.isHost) {
+      if (payload.fxType === 'sfx') {
+        const fn = this.sfx[payload.payload.name];
+        if (typeof fn === 'function') fn.call(this.sfx, payload.payload.arg);
+      } else if (payload.fxType === 'voice') {
+        this.voice.speak(payload.payload.text, payload.payload.opts);
+      } else if (payload.fxType === 'victory') {
+        this._onVictory(payload.payload.totalStars);
+      }
+      return;
+    }
+
+    if (payload.kind === 'guest_input' && this.lan.isHost) {
+      const guestRole = this.lan.myRole === 'youyou' ? 'baba' : 'youyou';
+      if (payload.action === 'move') {
+        this.engine.tryMovePlayer(guestRole, payload.dir);
+      } else if (payload.action === 'fire') {
+        this.engine.fireBlaster(guestRole, payload.preferredTarget || null);
+      } else if (payload.action === 'hint') {
+        this.engine.triggerHint();
+      }
+      this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+      return;
+    }
+
+    if (payload.kind === 'chat_cheer') {
+      this.sfx.star(3);
+      this.voice.speak(payload.text, { priority: true });
+    }
+  }
+
+  _sendLanCheer(text) {
+    if (!this.lanActive || !this.lan.peerReady) return;
+    this.sfx.star(2);
+    this.lan.relay({ kind: 'chat_cheer', text });
+  }
+
+  _onLanPeerLeft() {
+    if (!this.lanActive) return;
+    this.lanActive = false;
+    this._syncLanStatusBar();
+    this._syncTouchPads();
+    this.voice.speak('另一台设备已离开房间，已回到普通模式！', { priority: true });
+  }
+
+  _onLanError(message) {
+    document.getElementById('lan-host-status').textContent = message;
+    document.getElementById('lan-join-status').textContent = message;
+  }
+
+  _leaveLanIfActive() {
+    if (this.lanActive || this.lan.roomCode) {
+      this.lan.leaveRoom();
+      this.lanActive = false;
+      this._syncLanStatusBar();
+    }
+  }
+
+  _syncLanStatusBar() {
+    const bar = document.getElementById('lan-status-bar');
+    if (this.lanActive && this.lan.peerReady) {
+      const roleName = this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸';
+      document.getElementById('lan-bar-text').textContent = `📡 房间 ${this.lan.roomCode} · 我操控：${roleName}`;
+      bar.classList.remove('hidden');
+    } else {
+      bar.classList.add('hidden');
+    }
   }
 
   _syncCostumeLabels() {
@@ -293,8 +664,14 @@ export class AppController {
 
   _syncMuteButton() {
     this.sfx.setMuted(this.saveData.muted);
+    this.bgm.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
     document.getElementById('btn-toggle-mute').textContent = this.saveData.muted ? '🔇 已静音' : '🔈 声音开';
+  }
+
+  _syncBgmButton() {
+    this.bgm.setEnabled(this.saveData.bgmEnabled);
+    document.getElementById('btn-toggle-bgm').textContent = this.saveData.bgmEnabled ? '🎵 音乐开' : '🎵 音乐关';
   }
 
   _syncLevelModeTabs() {
@@ -305,6 +682,11 @@ export class AppController {
   _syncTouchPads() {
     const s = this.engine.state;
     const show = this.showTouchPads;
+    if (this.lanActive && this.lan.peerReady) {
+      document.getElementById('pad-youyou').classList.toggle('hidden', !(show && this.lan.myRole === 'youyou'));
+      document.getElementById('pad-baba').classList.toggle('hidden', !(show && this.lan.myRole === 'baba'));
+      return;
+    }
     document.getElementById('pad-youyou').classList.toggle('hidden', !show);
     document.getElementById('pad-baba').classList.toggle('hidden', !(show && s && s.mode === '2p'));
   }
@@ -343,6 +725,9 @@ export class AppController {
   }
 
   _startWithLevelDef(levelDef) {
+    if (this.lanActive && this.lan.peerReady) {
+      this.selectedMode = '2p';
+    }
     const state = this.engine.loadLevel(levelDef, {
       mode: this.selectedMode,
       youyouCostume: this.saveData.youyouCostume,
@@ -354,16 +739,23 @@ export class AppController {
     this.showScreen('game');
     this.renderer.resizeForGrid(state.rows, state.cols);
     this._syncTouchPads();
+    this._syncLanStatusBar();
     this._updateHUD();
 
     document.getElementById('hud-level-badge').textContent = levelDef.isEndless
       ? levelDef.name
       : `第 ${levelDef.id} 关 · ${levelDef.name}`;
 
-    document.getElementById('control-hint-strip').textContent =
-      this.selectedMode === '2p'
-        ? '双人模式：佑佑用方向键+空格，爸爸用 WASD+E，两人要同时站上彩虹终点门哦！'
-        : '单人模式：方向键或点击格子移动佑佑（有手枪时按空格发射），先救爸爸再一起去终点！';
+    if (this._isLanHost()) {
+      document.getElementById('control-hint-strip').textContent =
+        `局域网联机中：你操控 ${this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸'}（方向键/WASD/触屏均可），和伙伴一起冲向终点！`;
+      this.lan.relay({ kind: 'start_level', snap: this.engine.serializeState() });
+    } else {
+      document.getElementById('control-hint-strip').textContent =
+        this.selectedMode === '2p'
+          ? '双人模式：佑佑用方向键+空格，爸爸用 WASD+E，两人要同时站上彩虹终点门哦！'
+          : '单人模式：方向键或点击格子移动佑佑（有手枪时按空格发射），先救爸爸再一起去终点！';
+    }
 
     const chap = state.chapter;
     if (!levelDef.isEndless && !this.saveData.seenChapters[chap.id]) {
@@ -373,9 +765,9 @@ export class AppController {
       document.getElementById('tutorial-title').textContent = chap.tutorial.title;
       document.getElementById('tutorial-desc').textContent = chap.tutorial.desc;
       document.getElementById('modal-tutorial').classList.remove('hidden');
-      this.voice.speak(`${chap.tutorial.title} ${chap.tutorial.desc}`, { priority: true });
+      this.voice.speak(`${chap.tutorial.title} ${chap.tutorial.desc}`, { priority: true, clipKey: 'level_start' });
     } else {
-      this.voice.speak(levelDef.introVoice, { priority: true });
+      this.voice.speak(levelDef.introVoice, { priority: true, clipKey: 'level_start' });
     }
   }
 
@@ -466,6 +858,9 @@ export class AppController {
         }`;
 
     document.getElementById('btn-victory-next').textContent = isLast ? '🗺️ 回到地图' : '🚀 下一关';
+    const isGuest = this._isLanGuest();
+    document.getElementById('btn-victory-replay').classList.toggle('hidden', isGuest);
+    document.getElementById('btn-victory-next').classList.toggle('hidden', isGuest);
 
     setTimeout(() => {
       if (this.currentScreen === 'game' && this.engine.state && this.engine.state.won) {
@@ -493,7 +888,18 @@ export class AppController {
           now
         );
       } else if (this.currentScreen === 'game' && this.engine.state) {
-        this.engine.update(dt);
+        if (this._isLanGuest()) {
+          this.engine.updateVisualsOnly(dt);
+        } else {
+          this.engine.update(dt);
+          if (this._isLanHost()) {
+            this.lanSyncAccum += dt;
+            if (this.lanSyncAccum >= 0.14) {
+              this.lanSyncAccum = 0;
+              this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
+            }
+          }
+        }
         this.renderer.render(this.engine.state, now);
       }
 
