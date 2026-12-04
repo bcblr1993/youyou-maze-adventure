@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GameEngine } from '../src/core/gameEngine.js';
+import { LEVELS } from '../src/levels/levels.js';
+
+test('individual stars expand personal water bucket capacity up to 4 without sharing in 2P', () => {
+  const engine = new GameEngine();
+  const level = {
+    id: 99,
+    chapter: 1,
+    name: 'Test Water & Stars',
+    introVoice: '',
+    grid: [
+      '#######',
+      '#YW***#',
+      '#D.V.G#',
+      '#######'
+    ]
+  };
+  const state = engine.loadLevel(level, { mode: '2p' });
+
+  assert.equal(state.youyou.maxWater, 1);
+  assert.equal(state.baba.maxWater, 1);
+
+  // Youyou steps on W -> gets 1 water
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(state.youyou.water, 1);
+
+  // Youyou collects 3 stars -> personal maxWater becomes 4, Baba stays 1
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(state.youyou.stars, 3);
+  assert.equal(state.youyou.maxWater, 4);
+  assert.equal(state.baba.stars, 0);
+  assert.equal(state.baba.maxWater, 1);
+
+  // Youyou returns to W -> refills to 4 buckets; Baba steps on W -> refills to 1 bucket
+  engine.tryMovePlayer('youyou', 'left');
+  engine.tryMovePlayer('youyou', 'left');
+  engine.tryMovePlayer('youyou', 'left');
+  assert.equal(state.youyou.water, 4);
+
+  engine.tryMovePlayer('baba', 'right');
+  engine.tryMovePlayer('baba', 'up');
+  assert.equal(state.baba.water, 1);
+});
+
+test('volcano consumes 1 water to become walkable land and blocks safely when empty', () => {
+  const engine = new GameEngine();
+  const state = engine.loadLevel(LEVELS[0], { mode: '1p' });
+
+  // Move to V at (2,3) without water? First go down from (1,1) -> wall; go right to (1,2), then down is wall.
+  // Actually let's test custom simple grid
+  const custom = {
+    id: 98,
+    chapter: 1,
+    name: 'Volcano Test',
+    introVoice: '',
+    grid: [
+      '#####',
+      '#YVD#',
+      '#W.G#',
+      '#####'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+  const movedNoWater = engine.tryMovePlayer('youyou', 'right');
+  assert.equal(movedNoWater, false);
+  assert.equal(s.grid[1][2], 'V');
+
+  // Visit W at (2,1), then back to (1,1), then extinguish V at (1,2)
+  engine.tryMovePlayer('youyou', 'down');
+  assert.equal(s.youyou.water, 1);
+  engine.tryMovePlayer('youyou', 'up');
+  const movedWithWater = engine.tryMovePlayer('youyou', 'right');
+  assert.equal(movedWithWater, true);
+  assert.equal(s.youyou.water, 0);
+  assert.equal(s.grid[1][2], '.');
+});
+
+test('switch disables matching spikes and allows safe passage', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 97,
+    chapter: 2,
+    name: 'Switch Test',
+    introVoice: '',
+    grid: [
+      '#######',
+      '#BYSDG#',
+      '#W.*..#',
+      '#######'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), false);
+  engine.tryMovePlayer('youyou', 'left'); // step on B
+  assert.equal(s.redSpikesOff, true);
+
+  engine.tryMovePlayer('youyou', 'right'); // back to (1,2)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true); // pass S
+});
+
+test('bomb explodes cracked rock K and respawns if another K remains', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 96,
+    chapter: 3,
+    name: 'Bomb Test',
+    introVoice: '',
+    grid: [
+      '########',
+      '#YOK.KD#',
+      '#W.*..G#',
+      '########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Push bomb at (1,2) -> wait (1,3) is K so bomb stays at (1,2) and lights up
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(s.bombs[0].lit, true);
+  engine.explodeBomb(s.bombs[0]);
+  assert.equal(s.grid[1][3], '.');
+  // Second K at (1,5) still remains, so respawnTimer > 0
+  assert.ok(s.bombs[0].respawnTimer > 0);
+});
+
+test('blaster scales from Lv.1 to Lv.4 by stars and both players can equip in 2P', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 95,
+    chapter: 4,
+    name: 'Blaster Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YP***MG#',
+      '#DW.....#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '2p' });
+
+  engine.tryMovePlayer('youyou', 'right'); // pick up P
+  assert.equal(s.youyou.hasGun, true);
+  assert.equal(s.gunPickups[0].available, true); // Baba hasn't taken it yet in 2P!
+
+  const shotLv1 = engine.fireBlaster('youyou');
+  assert.equal(shotLv1.level, 1);
+  assert.equal(shotLv1.damage, 1);
+
+  // Collect 3 stars
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  const shotLv4 = engine.fireBlaster('youyou');
+  assert.equal(shotLv4.level, 4);
+  assert.equal(shotLv4.damage, 4);
+
+  // Baba picks up P too
+  engine.tryMovePlayer('baba', 'up');
+  engine.tryMovePlayer('baba', 'right');
+  assert.equal(s.baba.hasGun, true);
+  assert.equal(s.gunPickups[0].available, false);
+});
+
+test('1P win requires rescuing Dad first; 2P win requires both on G', () => {
+  const engine1p = new GameEngine();
+  const custom = {
+    id: 94,
+    chapter: 1,
+    name: 'Win Test',
+    introVoice: '',
+    grid: [
+      '######',
+      '#Y.GD#',
+      '#W.*.#',
+      '######'
+    ]
+  };
+  const s1 = engine1p.loadLevel(custom, { mode: '1p' });
+  engine1p.tryMovePlayer('youyou', 'right');
+  engine1p.tryMovePlayer('youyou', 'right'); // steps on G before Dad
+  assert.equal(s1.won, false);
+
+  engine1p.tryMovePlayer('youyou', 'right'); // rescues Dad at D
+  assert.equal(s1.dadRescued, true);
+  engine1p.tryMovePlayer('youyou', 'left'); // back to G with Dad following
+  assert.equal(s1.won, true);
+
+  const engine2p = new GameEngine();
+  const s2 = engine2p.loadLevel(custom, { mode: '2p' });
+  engine2p.tryMovePlayer('youyou', 'right');
+  engine2p.tryMovePlayer('youyou', 'right'); // Youyou at G, Dad still at D
+  assert.equal(s2.won, false);
+  engine2p.tryMovePlayer('baba', 'left'); // Dad reaches G too
+  assert.equal(s2.won, true);
+});

@@ -1,0 +1,753 @@
+import { DIRS, GUN_TIERS } from './constants.js';
+import { CHAPTERS } from '../levels/chapters.js';
+import { bfsPath, findSmartHint } from './hintFinder.js';
+
+export class GameEngine {
+  constructor(onEvent = () => {}) {
+    this.onEvent = onEvent;
+    this.state = null;
+  }
+
+  emit(type, payload = {}) {
+    this.onEvent(type, payload);
+  }
+
+  loadLevel(levelDef, { mode = '1p', youyouCostume = 'explorer', babaCostume = 'classic' } = {}) {
+    const rows = levelDef.grid.length;
+    const cols = levelDef.grid[0].length;
+    const grid = levelDef.grid.map((r) => r.split(''));
+    const chap = CHAPTERS.find((c) => c.id === levelDef.chapter) || CHAPTERS[0];
+
+    let startY = { r: 1, c: 1 };
+    let startD = { r: 1, c: 1 };
+    let goal = { r: rows - 2, c: cols - 2 };
+    const stars = [];
+    const gunPickups = [];
+    const bombs = [];
+    const monsters = [];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = grid[r][c];
+        if (ch === 'Y') {
+          startY = { r, c };
+          grid[r][c] = '.';
+        } else if (ch === 'D') {
+          startD = { r, c };
+          grid[r][c] = '.';
+        } else if (ch === 'G') {
+          goal = { r, c };
+        } else if (ch === '*') {
+          stars.push({ r, c, collected: false });
+          grid[r][c] = '.';
+        } else if (ch === 'P') {
+          gunPickups.push({ r, c, takenBy: new Set(), available: true });
+          grid[r][c] = '.';
+        } else if (ch === 'O') {
+          bombs.push({
+            r,
+            c,
+            spawnR: r,
+            spawnC: c,
+            lit: false,
+            timer: 2.2,
+            active: true,
+            respawnTimer: 0
+          });
+          grid[r][c] = '.';
+        } else if (ch === 'm' || ch === 'M') {
+          const hp = ch === 'M' ? 3 : 1;
+          monsters.push({
+            id: monsters.length + 1,
+            type: ch,
+            r,
+            c,
+            vx: c,
+            vy: r,
+            hp,
+            maxHp: hp,
+            moveCooldown: 0.8 + Math.random() * 0.4,
+            seed: Math.random() * 10
+          });
+          grid[r][c] = '.';
+        }
+      }
+    }
+
+    const makePlayer = (id, pos, costume) => ({
+      id,
+      r: pos.r,
+      c: pos.c,
+      vx: pos.c,
+      vy: pos.r,
+      dir: 'right',
+      stars: 0,
+      water: 0,
+      maxWater: 1,
+      hasGun: false,
+      costume,
+      bounceScale: 1,
+      hopTimer: 0
+    });
+
+    this.state = {
+      level: levelDef,
+      chapter: chap,
+      theme: chap.theme,
+      mode,
+      rows,
+      cols,
+      grid,
+      goal,
+      youyou: makePlayer('youyou', startY, youyouCostume),
+      baba: makePlayer('baba', startD, babaCostume),
+      dadRescued: mode === '2p',
+      redSpikesOff: false,
+      blueSpikesOff: false,
+      extinguishedVolcanoes: new Set(),
+      stars,
+      gunPickups,
+      bombs,
+      monsters,
+      projectiles: [],
+      particles: [],
+      hintPath: [],
+      hintTimer: 0,
+      won: false
+    };
+
+    this.emit('hud');
+    return this.state;
+  }
+
+  spawnParticles(r, c, color, count = 10, shape = 'circle') {
+    if (!this.state) return;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.8 + Math.random() * 2.3;
+      this.state.particles.push({
+        x: c + 0.5,
+        y: r + 0.5,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 3 + Math.random() * 4.2,
+        color,
+        shape,
+        rot: Math.random() * Math.PI,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
+  }
+
+  stepTowardTile(playerId, targetR, targetC) {
+    const s = this.state;
+    if (!s || s.won) return false;
+    const p = s[playerId];
+    const dr = targetR - p.r;
+    const dc = targetC - p.c;
+    if (dr === 0 && dc === 0) return false;
+
+    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true);
+    if (path && path.length > 0) {
+      const next = path[0];
+      if (next.r < p.r) return this.tryMovePlayer(playerId, 'up');
+      if (next.r > p.r) return this.tryMovePlayer(playerId, 'down');
+      if (next.c < p.c) return this.tryMovePlayer(playerId, 'left');
+      if (next.c > p.c) return this.tryMovePlayer(playerId, 'right');
+    }
+
+    if (Math.abs(dr) >= Math.abs(dc)) {
+      return this.tryMovePlayer(playerId, dr < 0 ? 'up' : 'down');
+    }
+    return this.tryMovePlayer(playerId, dc < 0 ? 'left' : 'right');
+  }
+
+  tryMovePlayer(playerId, dirName) {
+    const s = this.state;
+    if (!s || s.won) return false;
+    if (s.mode === '1p' && playerId === 'baba') return false;
+
+    const p = s[playerId];
+    const delta = DIRS[dirName];
+    if (!delta) return false;
+
+    p.dir = dirName;
+    const nr = p.r + delta.dr;
+    const nc = p.c + delta.dc;
+    if (nr < 0 || nr >= s.rows || nc < 0 || nc >= s.cols) return false;
+
+    const tile = s.grid[nr][nc];
+    const whoName = playerId === 'youyou' ? '佑佑' : '爸爸';
+
+    if (tile === '#') {
+      this.emit('sfx', { name: 'bump' });
+      p.bounceScale = 1.12;
+      return false;
+    }
+
+    if (tile === 'K') {
+      this.emit('sfx', { name: 'bump' });
+      p.bounceScale = 1.15;
+      this.emit('voice', {
+        text: '这块石头有裂纹！找个小炸弹推到旁边就能炸开它！',
+        opts: { key: 'rock' }
+      });
+      return false;
+    }
+
+    if ((tile === 'S' && !s.redSpikesOff) || (tile === 's' && !s.blueSpikesOff)) {
+      this.emit('sfx', { name: 'boing' });
+      p.bounceScale = 1.24;
+      this.spawnParticles(nr, nc, tile === 'S' ? '#ef4444' : '#3b82f6', 8);
+      const colorName = tile === 'S' ? '红色' : '蓝色';
+      this.emit('voice', {
+        text: `哎呀，调皮的${colorName}尖刺挡路啦！去找${colorName}圆形开关踩下去就关掉啦！`,
+        opts: { key: `spike-${tile}` }
+      });
+      return false;
+    }
+
+    if (tile === 'V') {
+      if (p.water >= 1) {
+        p.water -= 1;
+        s.grid[nr][nc] = '.';
+        s.extinguishedVolcanoes.add(`${nr},${nc}`);
+        this.emit('sfx', { name: 'extinguish' });
+        this.spawnParticles(nr, nc, '#e2e8f0', 14);
+        this.spawnParticles(nr, nc, '#38bdf8', 8);
+        this.emit('voice', {
+          text: `呲——！${whoName}浇灭了一个火山，变成安全的路啦！`,
+          opts: { key: 'volcano-off', cooldownMs: 1400 }
+        });
+      } else {
+        this.emit('sfx', { name: 'bump' });
+        p.bounceScale = 1.15;
+        this.emit('voice', {
+          text: `${whoName}水桶里没有水啦，快去蓝色水池打满水再来灭火吧！`,
+          opts: { key: 'need-water' }
+        });
+        return false;
+      }
+    }
+
+    const hitMon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
+    if (hitMon) {
+      this.emit('sfx', { name: 'boing' });
+      p.bounceScale = 1.25;
+      this.spawnParticles(nr, nc, '#c084fc', 10);
+      this.emit('voice', {
+        text: p.hasGun ? '前面有调皮小怪兽！快按发射按钮打跑它！' : '哎呀，小怪兽挡路啦！先去捡玩具星星手枪吧！',
+        opts: { key: 'monster-bump' }
+      });
+      return false;
+    }
+
+    const bomb = s.bombs.find((b) => b.active && b.r === nr && b.c === nc);
+    if (bomb) {
+      if (bomb.lit && p.water >= 1 && !this._hasAdjacentCrackedRock(bomb.r, bomb.c)) {
+        p.water -= 1;
+        bomb.lit = false;
+        bomb.timer = 2.2;
+        this.emit('sfx', { name: 'splash' });
+        this.spawnParticles(bomb.r, bomb.c, '#38bdf8', 12);
+        this.emit('hud');
+        this.emit('voice', {
+          text: '呼——用水浇灭了小炸弹的火花，好凉快！',
+          opts: { priority: true }
+        });
+        return false;
+      }
+
+      const br = bomb.r + delta.dr;
+      const bc = bomb.c + delta.dc;
+      const canPush =
+        br >= 0 &&
+        br < s.rows &&
+        bc >= 0 &&
+        bc < s.cols &&
+        (s.grid[br][bc] === '.' || s.grid[br][bc] === '~') &&
+        !s.bombs.some((other) => other.active && other.r === br && other.c === bc) &&
+        !s.monsters.some((m) => m.hp > 0 && m.r === br && m.c === bc) &&
+        !(s.youyou.r === br && s.youyou.c === bc) &&
+        !(s.baba.r === br && s.baba.c === bc);
+
+      if (canPush) {
+        bomb.r = br;
+        bomb.c = bc;
+        bomb.lit = true;
+        bomb.timer = 2.2;
+        this.emit('sfx', { name: 'bombTick' });
+        this.emit('voice', {
+          text: '小炸弹嘀嗒嘀嗒倒计时啦！快退后一步看彩虹烟花！',
+          opts: { key: 'bomb-lit' }
+        });
+      } else {
+        bomb.lit = true;
+        bomb.timer = Math.min(bomb.timer, 1.8);
+        this.emit('sfx', { name: 'bombTick' });
+        this.emit('voice', {
+          text: '小炸弹快要嘭啦，快躲远一点！',
+          opts: { key: 'bomb-lit' }
+        });
+      }
+      return false;
+    }
+
+    const prevR = p.r;
+    const prevC = p.c;
+    p.r = nr;
+    p.c = nc;
+    p.hopTimer = 0.16;
+    this.emit('sfx', { name: 'step' });
+
+    if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
+      s.baba.r = prevR;
+      s.baba.c = prevC;
+      s.baba.hopTimer = 0.16;
+    }
+
+    this._handleTileInteractions(playerId);
+    this.emit('hud');
+    this._checkWin();
+    return true;
+  }
+
+  _hasAdjacentCrackedRock(r, c) {
+    const s = this.state;
+    for (const d of Object.values(DIRS)) {
+      const nr = r + d.dr;
+      const nc = c + d.dc;
+      if (nr >= 0 && nr < s.rows && nc >= 0 && nc < s.cols && s.grid[nr][nc] === 'K') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _handleTileInteractions(playerId) {
+    const s = this.state;
+    const p = s[playerId];
+    const whoName = playerId === 'youyou' ? '佑佑' : '爸爸';
+    const tile = s.grid[p.r][p.c];
+
+    if (tile === 'W') {
+      if (p.water < p.maxWater) {
+        p.water = p.maxWater;
+        this.emit('sfx', { name: 'waterRefill' });
+        this.spawnParticles(p.r, p.c, '#38bdf8', 14);
+        this.emit('voice', {
+          text: `${whoName}在水池打满水啦，现在有 ${p.water} 桶水！`,
+          opts: { key: `pool-${playerId}`, cooldownMs: 1600 }
+        });
+      } else {
+        this.emit('sfx', { name: 'splash' });
+      }
+    }
+
+    if (tile === '~') {
+      this.emit('sfx', { name: 'splash' });
+      this.spawnParticles(p.r, p.c, '#7dd3fc', 10);
+      this.emit('voice', {
+        text: `哗啦啦！${whoName}踩到调皮小水洼啦，凉快又好玩！`,
+        opts: { key: 'puddle', cooldownMs: 2800 }
+      });
+    }
+
+    const star = s.stars.find((st) => !st.collected && st.r === p.r && st.c === p.c);
+    if (star) {
+      star.collected = true;
+      p.stars = Math.min(3, p.stars + 1);
+      p.maxWater = Math.min(4, 1 + p.stars);
+      this.emit('sfx', { name: 'star', arg: p.stars });
+      this.spawnParticles(p.r, p.c, '#fbbf24', 16, 'star');
+      const gunTip = p.hasGun ? `玩具手枪也升到 ${p.stars + 1} 级啦！` : '';
+      this.emit('voice', {
+        text: `${whoName}捡到一颗星星！水桶上限变成 ${p.maxWater} 桶水啦！${gunTip}`,
+        opts: { priority: true }
+      });
+    }
+
+    if (tile === 'B' && !s.redSpikesOff) {
+      s.redSpikesOff = true;
+      this.emit('sfx', { name: 'switchClick' });
+      this.spawnParticles(p.r, p.c, '#ef4444', 16);
+      this.emit('voice', {
+        text: '咔哒！红色大开关踩下去啦，所有的红色尖刺都收起来了！',
+        opts: { priority: true }
+      });
+    }
+    if (tile === 'b' && !s.blueSpikesOff) {
+      s.blueSpikesOff = true;
+      this.emit('sfx', { name: 'switchClick' });
+      this.spawnParticles(p.r, p.c, '#3b82f6', 16);
+      this.emit('voice', {
+        text: '咔哒！蓝色大开关踩下去啦，所有的蓝色尖刺都乖乖躲起来啦！',
+        opts: { priority: true }
+      });
+    }
+
+    const gun = s.gunPickups.find(
+      (g) => g.available && g.r === p.r && g.c === p.c && !g.takenBy.has(playerId)
+    );
+    if (gun) {
+      gun.takenBy.add(playerId);
+      p.hasGun = true;
+      const neededCount = s.mode === '2p' ? 2 : 1;
+      if (gun.takenBy.size >= neededCount) {
+        gun.available = false;
+      }
+      this.emit('sfx', { name: 'pickupGun' });
+      this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
+      const tier = GUN_TIERS[Math.min(3, p.stars)];
+      this.emit('voice', {
+        text: `${whoName}拿到玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
+        opts: { priority: true }
+      });
+    }
+
+    if (s.mode === '1p' && playerId === 'youyou' && !s.dadRescued) {
+      const distToDad = Math.abs(p.r - s.baba.r) + Math.abs(p.c - s.baba.c);
+      if (distToDad <= 0) {
+        s.dadRescued = true;
+        s.baba.bounceScale = 1.3;
+        this.emit('sfx', { name: 'rescue' });
+        this.spawnParticles(s.baba.r, s.baba.c, '#ff6b4a', 18, 'star');
+        this.spawnParticles(s.baba.r, s.baba.c, '#38bdf8', 14);
+        this.emit('voice', {
+          text: '太棒啦！佑佑把爸爸从泡泡里救出来啦！爸爸牵着佑佑一起去彩虹终点吧！',
+          opts: { priority: true }
+        });
+      }
+    }
+  }
+
+  fireBlaster(playerId, preferredTarget = null) {
+    const s = this.state;
+    if (!s || s.won) return null;
+    const p = s[playerId];
+    if (!p.hasGun) return null;
+
+    const tier = GUN_TIERS[Math.min(3, p.stars)];
+    let dir = DIRS[p.dir] || DIRS.right;
+
+    if (preferredTarget) {
+      const dr = preferredTarget.r - p.r;
+      const dc = preferredTarget.c - p.c;
+      if (Math.abs(dr) >= Math.abs(dc)) dir = { dr: Math.sign(dr) || 0, dc: 0 };
+      else dir = { dr: 0, dc: Math.sign(dc) || 0 };
+    } else {
+      const autoDir = this._findAutoAimDir(p.r, p.c);
+      if (autoDir) dir = autoDir;
+    }
+
+    this.emit('sfx', { name: 'shoot', arg: tier.level });
+    const shot = {
+      x: p.c + 0.5,
+      y: p.r + 0.5,
+      vx: dir.dc * tier.speed,
+      vy: dir.dr * tier.speed,
+      level: tier.level,
+      damage: tier.damage,
+      owner: playerId
+    };
+    s.projectiles.push(shot);
+    return shot;
+  }
+
+  _findAutoAimDir(r, c) {
+    const s = this.state;
+    let bestDir = null;
+    let bestDist = Infinity;
+    for (const d of Object.values(DIRS)) {
+      for (let step = 1; step < Math.max(s.rows, s.cols); step++) {
+        const nr = r + d.dr * step;
+        const nc = c + d.dc * step;
+        if (nr < 0 || nr >= s.rows || nc < 0 || nc >= s.cols) break;
+        const ch = s.grid[nr][nc];
+        if (ch === '#' || ch === 'V' || ch === 'K') break;
+        const mon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
+        if (mon) {
+          if (step < bestDist) {
+            bestDist = step;
+            bestDir = d;
+          }
+          break;
+        }
+      }
+    }
+    return bestDir;
+  }
+
+  _checkWin() {
+    const s = this.state;
+    if (!s || s.won) return;
+    const g = s.goal;
+    const yAtGoal = s.youyou.r === g.r && s.youyou.c === g.c;
+    const bAtGoal = s.baba.r === g.r && s.baba.c === g.c;
+
+    if (s.mode === '1p') {
+      if (yAtGoal && !s.dadRescued) {
+        this.emit('voice', {
+          text: '爸爸还在泡泡里等着呢！快先去把爸爸救出来吧！',
+          opts: { key: 'need-dad', priority: true }
+        });
+        return;
+      }
+      if (yAtGoal && s.dadRescued) {
+        s.baba.r = g.r;
+        s.baba.c = g.c;
+        this._triggerVictory();
+      }
+    } else if (yAtGoal && bAtGoal) {
+      this._triggerVictory();
+    } else if (yAtGoal || bAtGoal) {
+      this.emit('voice', {
+        text: '好耶！已经到终点啦，等另一位小伙伴也一起站上来就过关喽！',
+        opts: { key: 'wait-partner', cooldownMs: 2500 }
+      });
+    }
+  }
+
+  _triggerVictory() {
+    const s = this.state;
+    s.won = true;
+    this.emit('sfx', { name: 'victory' });
+    this.spawnParticles(s.goal.r, s.goal.c, '#fbbf24', 26, 'star');
+    this.spawnParticles(s.goal.r, s.goal.c, '#ff6b4a', 18);
+
+    const totalStars = s.stars.filter((st) => st.collected).length;
+    this.emit('victory', { totalStars });
+    this.emit('voice', {
+      text: `太棒啦！佑佑和爸爸一起到达终点啦！一共收集了 ${totalStars} 颗星星！`,
+      opts: { priority: true }
+    });
+  }
+
+  triggerHint() {
+    const s = this.state;
+    if (!s || s.won) return;
+    const { path, message } = findSmartHint(s);
+    if (path.length > 0) {
+      s.hintPath = path;
+      s.hintTimer = 4.5;
+      this.emit('sfx', { name: 'star', arg: 2 });
+      this.emit('voice', { text: message, opts: { priority: true } });
+    } else if (s.youyou.hasGun && s.monsters.some((m) => m.hp > 0)) {
+      this.emit('voice', {
+        text: '按下空格键或发射按钮，打跑前面挡路的小怪兽吧！',
+        opts: { priority: true }
+      });
+    } else {
+      this.emit('voice', {
+        text: '试试先去水池打水，或者踩下彩色机关哦！',
+        opts: { priority: true }
+      });
+    }
+  }
+
+  update(dt) {
+    const s = this.state;
+    if (!s) return;
+
+    for (const p of [s.youyou, s.baba]) {
+      const lerp = Math.min(1, dt * 16);
+      p.vx += (p.c - p.vx) * lerp;
+      p.vy += (p.r - p.vy) * lerp;
+      p.bounceScale += (1 - p.bounceScale) * Math.min(1, dt * 10);
+      if (p.hopTimer > 0) p.hopTimer = Math.max(0, p.hopTimer - dt);
+    }
+
+    if (s.hintTimer > 0) {
+      s.hintTimer -= dt;
+      if (s.hintTimer <= 0) s.hintPath = [];
+    }
+
+    for (const bomb of s.bombs) {
+      if (!bomb.active) {
+        if (bomb.respawnTimer > 0) {
+          bomb.respawnTimer -= dt;
+          if (bomb.respawnTimer <= 0) {
+            bomb.r = bomb.spawnR;
+            bomb.c = bomb.spawnC;
+            bomb.lit = false;
+            bomb.timer = 2.2;
+            bomb.active = true;
+          }
+        }
+        continue;
+      }
+      if (bomb.lit) {
+        const prevCeil = Math.ceil(bomb.timer);
+        bomb.timer -= dt;
+        if (Math.ceil(bomb.timer) < prevCeil && bomb.timer > 0) {
+          this.emit('sfx', { name: 'bombTick' });
+        }
+        if (bomb.timer <= 0) {
+          this.explodeBomb(bomb);
+        }
+      }
+    }
+
+    for (const mon of s.monsters) {
+      if (mon.hp <= 0) continue;
+      mon.vx += (mon.c - mon.vx) * Math.min(1, dt * 10);
+      mon.vy += (mon.r - mon.vy) * Math.min(1, dt * 10);
+
+      mon.moveCooldown -= dt;
+      if (mon.moveCooldown <= 0) {
+        mon.moveCooldown = 0.95 + Math.random() * 0.45;
+        const choices = Object.values(DIRS)
+          .map((d) => ({ r: mon.r + d.dr, c: mon.c + d.dc }))
+          .filter(({ r, c }) => {
+            if (r < 0 || r >= s.rows || c < 0 || c >= s.cols) return false;
+            const ch = s.grid[r][c];
+            if (ch !== '.' && ch !== '~') return false;
+            if (s.youyou.r === r && s.youyou.c === c) return false;
+            if (s.baba.r === r && s.baba.c === c) return false;
+            if (s.monsters.some((o) => o !== mon && o.hp > 0 && o.r === r && o.c === c)) return false;
+            return true;
+          });
+        if (choices.length) {
+          const pick = choices[Math.floor(Math.random() * choices.length)];
+          mon.r = pick.r;
+          mon.c = pick.c;
+        }
+      }
+    }
+
+    for (let i = s.projectiles.length - 1; i >= 0; i--) {
+      const shot = s.projectiles[i];
+      shot.x += shot.vx * dt;
+      shot.y += shot.vy * dt;
+
+      const r = Math.floor(shot.y);
+      const c = Math.floor(shot.x);
+      if (r < 0 || r >= s.rows || c < 0 || c >= s.cols) {
+        s.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const ch = s.grid[r][c];
+      if (ch === 'K' && shot.level >= 4) {
+        s.grid[r][c] = '.';
+        this.emit('sfx', { name: 'bombPop' });
+        this.spawnParticles(r, c, '#fbbf24', 18, 'star');
+        s.projectiles.splice(i, 1);
+        continue;
+      }
+      if (ch === '#' || ch === 'V' || ch === 'K') {
+        this.spawnParticles(r, c, '#bae6fd', 6);
+        s.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const hitMon = s.monsters.find(
+        (m) => m.hp > 0 && Math.hypot(m.vx + 0.5 - shot.x, m.vy + 0.5 - shot.y) < 0.55
+      );
+      if (hitMon) {
+        this._damageMonster(hitMon, shot);
+        s.projectiles.splice(i, 1);
+      }
+    }
+
+    for (let i = s.particles.length - 1; i >= 0; i--) {
+      const pt = s.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) s.particles.splice(i, 1);
+    }
+  }
+
+  _damageMonster(mon, shot) {
+    const s = this.state;
+    mon.hp -= shot.damage;
+
+    if (shot.level >= 4) {
+      for (const other of s.monsters) {
+        if (
+          other !== mon &&
+          other.hp > 0 &&
+          Math.abs(other.r - mon.r) <= 1 &&
+          Math.abs(other.c - mon.c) <= 1
+        ) {
+          other.hp -= 2;
+          if (other.hp <= 0) {
+            this.spawnParticles(other.r, other.c, '#fbbf24', 18, 'star');
+          }
+        }
+      }
+    }
+
+    if (mon.hp <= 0) {
+      this.emit('sfx', { name: 'monsterPoof' });
+      this.spawnParticles(mon.r, mon.c, '#ec4899', 18, 'star');
+      this.spawnParticles(mon.r, mon.c, '#fde047', 12, 'star');
+      this.emit('voice', {
+        text: '咻——啪！调皮小怪兽变成彩虹糖果飞走啦！',
+        opts: { key: 'mon-ko', cooldownMs: 1400 }
+      });
+    } else {
+      this.emit('sfx', { name: 'monsterHit' });
+      this.spawnParticles(mon.r, mon.c, '#a855f7', 10);
+      this.emit('voice', {
+        text: '打中啦！大胖怪兽还有力气，再来一枪！',
+        opts: { key: 'mon-hit', cooldownMs: 1600 }
+      });
+    }
+  }
+
+  explodeBomb(bomb) {
+    const s = this.state;
+    bomb.active = false;
+    bomb.lit = false;
+    this.emit('sfx', { name: 'bombPop' });
+
+    const colors = ['#ff6b6b', '#fbbf24', '#34d399', '#60a5fa', '#c084fc'];
+    colors.forEach((col) => this.spawnParticles(bomb.r, bomb.c, col, 6, 'star'));
+
+    let brokeRock = false;
+    for (const d of Object.values(DIRS)) {
+      const nr = bomb.r + d.dr;
+      const nc = bomb.c + d.dc;
+      if (nr >= 0 && nr < s.rows && nc >= 0 && nc < s.cols && s.grid[nr][nc] === 'K') {
+        s.grid[nr][nc] = '.';
+        brokeRock = true;
+        this.spawnParticles(nr, nc, '#fde047', 14);
+      }
+    }
+
+    const hasRemainingRock = s.grid.some((row) => row.includes('K'));
+    if (hasRemainingRock) {
+      bomb.respawnTimer = 2.2;
+    }
+
+    for (const p of [s.youyou, s.baba]) {
+      if (s.mode === '1p' && p.id === 'baba') continue;
+      const dist = Math.abs(p.r - bomb.r) + Math.abs(p.c - bomb.c);
+      if (dist <= 1) {
+        p.bounceScale = 1.3;
+        const dr = Math.sign(p.r - bomb.r);
+        const dc = Math.sign(p.c - bomb.c);
+        const nr = p.r + dr;
+        const nc = p.c + dc;
+        if (
+          nr >= 0 &&
+          nr < s.rows &&
+          nc >= 0 &&
+          nc < s.cols &&
+          (s.grid[nr][nc] === '.' || s.grid[nr][nc] === '~')
+        ) {
+          p.r = nr;
+          p.c = nc;
+        }
+      }
+    }
+
+    this.emit('voice', {
+      text: brokeRock ? '嘭——！彩虹炸弹把裂纹石头炸开啦，路通啦！' : '嘭——！炸弹变成一朵彩虹烟花啦！',
+      opts: { priority: true }
+    });
+  }
+}

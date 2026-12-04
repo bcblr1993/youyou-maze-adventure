@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>佑佑救爸爸 · 调皮迷宫大冒险</title>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ================= 首页 ================= -->
+    <section id="screen-home" class="screen screen--active" aria-label="游戏首页">
+      <div class="home-bg-decor" aria-hidden="true">
+        <div class="sky-sun"></div>
+        <div class="sky-cloud sky-cloud--1"></div>
+        <div class="sky-cloud sky-cloud--2"></div>
+        <div class="hill-layer hill-layer--back"></div>
+        <div class="hill-layer hill-layer--front"></div>
+        <span class="float-badge float-badge--1">🌋</span>
+        <span class="float-badge float-badge--2">💧</span>
+        <span class="float-badge float-badge--3">⭐</span>
+        <span class="float-badge float-badge--4">💣</span>
+        <span class="float-badge float-badge--5">👾</span>
+      </div>
+
+      <header class="home-header">
+        <div class="title-pill">3–6岁亲子冒险迷宫</div>
+        <h1 class="game-title">佑佑救爸爸<span class="title-sub">调皮迷宫大冒险</span></h1>
+        <p class="game-tagline">去水池打水灭火、捡星星升级水桶、关掉调皮机关、拿起星星手枪保护爸爸！</p>
+      </header>
+
+      <main class="home-main">
+        <div class="card costume-card">
+          <div class="character-showcase">
+            <div class="char-box">
+              <canvas id="preview-youyou" width="120" height="120" class="char-preview-canvas"></canvas>
+              <div class="char-label">佑佑</div>
+              <button id="btn-costume-youyou" class="btn btn-chip" type="button">换装：<span id="label-costume-youyou">探险帽</span></button>
+            </div>
+            <div class="heart-connector">💖</div>
+            <div class="char-box">
+              <canvas id="preview-baba" width="120" height="120" class="char-preview-canvas"></canvas>
+              <div class="char-label">爸爸</div>
+              <button id="btn-costume-baba" class="btn btn-chip" type="button">换装：<span id="label-costume-baba">经典暖男</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mode-card">
+          <h2 class="section-heading">选择冒险方式</h2>
+          <div class="mode-buttons">
+            <button id="btn-start-1p" class="btn btn-hero btn-hero--youyou" type="button">
+              <span class="btn-icon">🦸‍♂️</span>
+              <span class="btn-text">
+                <strong>单人闯关（佑佑救爸爸）</strong>
+                <small>救出泡泡里的爸爸，牵手一起到终点</small>
+              </span>
+            </button>
+            <button id="btn-start-2p" class="btn btn-hero btn-hero--duo" type="button">
+              <span class="btn-icon">👨‍👦</span>
+              <span class="btn-text">
+                <strong>双人合作（爸爸和佑佑）</strong>
+                <small>方向键 + WASD 或双触屏，一起冲向终点</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="home-actions-row">
+            <button id="btn-open-levels" class="btn btn-secondary" type="button">🗺️ 选择关卡</button>
+            <button id="btn-start-endless" class="btn btn-accent" type="button">🌈 无限随机迷宫</button>
+            <button id="btn-home-voice" class="btn btn-ghost" type="button">🔊 听故事介绍</button>
+          </div>
+
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-parent-unlock">
+              <input type="checkbox" id="toggle-parent-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部关卡</span>
+            </label>
+            <button id="btn-reset-progress" class="btn btn-text-only" type="button" title="清除本地闯关记录">重置记录</button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 冒险岛选关页面 ================= -->
+    <section id="screen-levels" class="screen" aria-label="选择关卡">
+      <header class="top-bar">
+        <button id="btn-levels-back" class="btn btn-pill" type="button">⬅️ 返回首页</button>
+        <h2 class="top-bar-title">🗺️ 冒险岛地图</h2>
+        <div class="top-bar-right">
+          <div class="mode-switch-pill" role="group" aria-label="选关游玩模式">
+            <button id="btn-levels-mode-1p" class="mode-tab mode-tab--active" type="button">单人救爸爸</button>
+            <button id="btn-levels-mode-2p" class="mode-tab" type="button">双人合作</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="levels-container" class="levels-container"></div>
+    </section>
+
+    <!-- ================= 游戏主界面 ================= -->
+    <section id="screen-game" class="screen" aria-label="迷宫冒险">
+      <header class="game-topbar">
+        <div class="topbar-left">
+          <button id="btn-game-home" class="btn btn-pill btn-sm" type="button">🏠 首页</button>
+          <button id="btn-game-levels" class="btn btn-pill btn-sm" type="button">🗺️ 选关</button>
+          <div class="level-badge" id="hud-level-badge">第 1 关</div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="btn-hint" class="btn btn-pill btn-sm btn-warm" type="button">👣 提示</button>
+          <button id="btn-replay-voice" class="btn btn-pill btn-sm" type="button">🔊 再听一遍</button>
+          <button id="btn-toggle-mute" class="btn btn-pill btn-sm" type="button">🔈 声音开</button>
+          <button id="btn-toggle-pads" class="btn btn-pill btn-sm" type="button">🎮 按键</button>
+          <button id="btn-restart-level" class="btn btn-pill btn-sm" type="button">🔄 重玩</button>
+        </div>
+      </header>
+
+      <div id="voice-banner" class="voice-banner" role="status" aria-live="polite">
+        <span class="voice-avatar">🦜</span>
+        <span id="voice-text" class="voice-text">准备出发啦！先去水池打水吧！</span>
+      </div>
+
+      <div class="hud-row">
+        <div id="hud-youyou" class="player-hud player-hud--youyou">
+          <div class="hud-name">👦 佑佑 <span id="hud-youyou-tag" class="hud-tag">小英雄</span></div>
+          <div class="hud-stats">
+            <span class="stat-pill" id="hud-youyou-stars" title="个人收集的星星，每颗+1桶水">☆☆☆ 0/3</span>
+            <span class="stat-pill stat-pill--water" id="hud-youyou-water" title="当前水量 / 个人水桶上限">🪣 0/1</span>
+            <span class="stat-pill stat-pill--gun hidden" id="hud-youyou-gun">🔫 泡泡弹 Lv.1</span>
+          </div>
+        </div>
+
+        <div id="hud-baba" class="player-hud player-hud--baba">
+          <div class="hud-name">👨 爸爸 <span id="hud-baba-tag" class="hud-tag">待营救</span></div>
+          <div class="hud-stats" id="hud-baba-stats">
+            <span class="stat-pill" id="hud-baba-stars">☆☆☆ 0/3</span>
+            <span class="stat-pill stat-pill--water" id="hud-baba-water">🪣 0/1</span>
+            <span class="stat-pill stat-pill--gun hidden" id="hud-baba-gun">🔫 泡泡弹 Lv.1</span>
+          </div>
+          <div class="hud-rescue-msg hidden" id="hud-baba-rescue-msg">🫧 爸爸被困在迷宫里，等佑佑来救！</div>
+        </div>
+      </div>
+
+      <div class="play-stage">
+        <div id="pad-baba" class="touch-pad touch-pad--baba hidden" aria-label="爸爸方向键">
+          <div class="pad-title">👨 爸爸 (WASD)</div>
+          <div class="dpad">
+            <button class="dpad-btn dpad-up" data-player="baba" data-dir="up" type="button">⬆️</button>
+            <button class="dpad-btn dpad-left" data-player="baba" data-dir="left" type="button">⬅️</button>
+            <button class="dpad-btn dpad-center" type="button" tabindex="-1">👨</button>
+            <button class="dpad-btn dpad-right" data-player="baba" data-dir="right" type="button">➡️</button>
+            <button class="dpad-btn dpad-down" data-player="baba" data-dir="down" type="button">⬇️</button>
+          </div>
+          <button id="btn-fire-baba" class="btn btn-fire hidden" data-player="baba" type="button">🔫 发射 (E)</button>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="game-canvas"></canvas>
+          <div id="control-hint-strip" class="control-hint-strip">
+            电脑：方向键移动佑佑 · 点击格子也能走 · 提示随时帮你找路
+          </div>
+        </div>
+
+        <div id="pad-youyou" class="touch-pad touch-pad--youyou hidden" aria-label="佑佑方向键">
+          <div class="pad-title">👦 佑佑 (方向键)</div>
+          <div class="dpad">
+            <button class="dpad-btn dpad-up" data-player="youyou" data-dir="up" type="button">⬆️</button>
+            <button class="dpad-btn dpad-left" data-player="youyou" data-dir="left" type="button">⬅️</button>
+            <button class="dpad-btn dpad-center" type="button" tabindex="-1">👦</button>
+            <button class="dpad-btn dpad-right" data-player="youyou" data-dir="right" type="button">➡️</button>
+            <button class="dpad-btn dpad-down" data-player="youyou" data-dir="down" type="button">⬇️</button>
+          </div>
+          <button id="btn-fire-youyou" class="btn btn-fire hidden" data-player="youyou" type="button">🔫 发射 (空格)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 新机关解锁弹窗 ================= -->
+    <div id="modal-tutorial" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      <div class="modal-card modal-card--tutorial">
+        <div id="tutorial-emoji" class="modal-emoji">🌋</div>
+        <h3 id="tutorial-title" class="modal-title">新机关解锁！</h3>
+        <p id="tutorial-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-tutorial-voice" class="btn btn-secondary" type="button">🔊 再听讲解</button>
+          <button id="btn-tutorial-ok" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">我知道啦，出发！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 过关庆祝弹窗 ================= -->
+    <div id="modal-victory" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="modal-card modal-card--victory">
+        <div class="victory-stars" id="victory-stars">⭐⭐⭐</div>
+        <h3 id="victory-title" class="modal-title">太棒啦！佑佑和爸爸一起到达终点！</h3>
+        <p id="victory-desc" class="modal-desc">你们真是最佳拍档！</p>
+        <div class="modal-actions">
+          <button id="btn-victory-replay" class="btn btn-secondary" type="button">🔄 再玩一次</button>
+          <button id="btn-victory-next" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">🚀 下一关</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
