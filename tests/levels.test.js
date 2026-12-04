@@ -4,8 +4,8 @@ import { LEVELS } from '../src/levels/levels.js';
 import { validateLevel } from '../src/levels/validator.js';
 import { generateEndlessLevel } from '../src/levels/endlessGenerator.js';
 
-test('all 12 handcrafted levels exist and pass 1P/2P solvability validation', () => {
-  assert.equal(LEVELS.length, 12);
+test('all 16 handcrafted levels exist and pass 1P/2P solvability validation', () => {
+  assert.equal(LEVELS.length, 16);
   for (const level of LEVELS) {
     const result = validateLevel(level);
     assert.equal(

@@ -46,12 +46,11 @@ test('individual stars expand personal water bucket capacity up to 4 without sha
   assert.equal(state.baba.water, 1);
 });
 
-test('volcano consumes 1 water to become walkable land and blocks safely when empty', () => {
-  const engine = new GameEngine();
-  const state = engine.loadLevel(LEVELS[0], { mode: '1p' });
-
-  // Move to V at (2,3) without water? First go down from (1,1) -> wall; go right to (1,2), then down is wall.
-  // Actually let's test custom simple grid
+test('volcano consumes 1 water to become walkable land and emits ouch alert when empty', () => {
+  const voices = [];
+  const engine = new GameEngine((type, payload) => {
+    if (type === 'voice') voices.push(payload.text);
+  });
   const custom = {
     id: 98,
     chapter: 1,
@@ -68,6 +67,8 @@ test('volcano consumes 1 water to become walkable land and blocks safely when em
   const movedNoWater = engine.tryMovePlayer('youyou', 'right');
   assert.equal(movedNoWater, false);
   assert.equal(s.grid[1][2], 'V');
+  assert.ok(s.floatingAlerts.some((a) => a.text.includes('烫到了')));
+  assert.ok(voices.some((v) => v.includes('佑佑被烫到了')));
 
   // Visit W at (2,1), then back to (1,1), then extinguish V at (1,2)
   engine.tryMovePlayer('youyou', 'down');
@@ -79,8 +80,11 @@ test('volcano consumes 1 water to become walkable land and blocks safely when em
   assert.equal(s.grid[1][2], '.');
 });
 
-test('switch disables matching spikes and allows safe passage', () => {
-  const engine = new GameEngine();
+test('bumping active spikes triggers help callout and switch disables spikes', () => {
+  const voices = [];
+  const engine = new GameEngine((type, payload) => {
+    if (type === 'voice') voices.push(payload.text);
+  });
   const custom = {
     id: 97,
     chapter: 2,
@@ -96,6 +100,9 @@ test('switch disables matching spikes and allows safe passage', () => {
   const s = engine.loadLevel(custom, { mode: '1p' });
 
   assert.equal(engine.tryMovePlayer('youyou', 'right'), false);
+  assert.ok(s.floatingAlerts.some((a) => a.text.includes('救命啊')));
+  assert.ok(voices.some((v) => v.includes('救命啊')));
+
   engine.tryMovePlayer('youyou', 'left'); // step on B
   assert.equal(s.redSpikesOff, true);
 
@@ -198,4 +205,12 @@ test('1P win requires rescuing Dad first; 2P win requires both on G', () => {
   assert.equal(s2.won, false);
   engine2p.tryMovePlayer('baba', 'left'); // Dad reaches G too
   assert.equal(s2.won, true);
+});
+
+test('computeWalkPath finds multi-step path for responsive tap-to-walk', () => {
+  const engine = new GameEngine();
+  engine.loadLevel(LEVELS[0], { mode: '1p' });
+  const path = engine.computeWalkPath('youyou', 1, 4); // star at (1,4)
+  assert.ok(Array.isArray(path) && path.length === 3);
+  assert.deepEqual(path[path.length - 1], { r: 1, c: 4 });
 });

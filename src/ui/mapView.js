@@ -51,7 +51,7 @@ export function renderLevelMap(container, saveData, onSelectLevel) {
     pathTrack.className = 'island-path-track';
 
     const chapLevels = LEVELS.filter((l) => l.chapter === chap.id);
-    chapLevels.forEach((lvl, idx) => {
+    for (const lvl of chapLevels) {
       const unlocked = saveData.parentUnlock || lvl.id <= saveData.unlockedLevel;
       const stars = saveData.starsByLevel[lvl.id] || 0;
 
@@ -69,15 +69,7 @@ export function renderLevelMap(container, saveData, onSelectLevel) {
       `;
       btn.addEventListener('click', () => onSelectLevel(LEVELS.findIndex((x) => x.id === lvl.id)));
       pathTrack.appendChild(btn);
-
-      if (idx < chapLevels.length - 1) {
-        const connector = document.createElement('span');
-        connector.className = 'path-dots';
-        connector.setAttribute('aria-hidden', 'true');
-        connector.textContent = '···';
-        pathTrack.appendChild(connector);
-      }
-    });
+    }
 
     island.appendChild(pathTrack);
     islandsGrid.appendChild(island);

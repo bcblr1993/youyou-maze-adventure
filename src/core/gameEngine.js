@@ -111,6 +111,7 @@ export class GameEngine {
       monsters,
       projectiles: [],
       particles: [],
+      floatingAlerts: [],
       hintPath: [],
       hintTimer: 0,
       won: false
@@ -120,9 +121,22 @@ export class GameEngine {
     return this.state;
   }
 
-  /**
-   * 序列化权威状态供局域网联机房客端同步
-   */
+  addFloatingAlert(r, c, text, bgColor = '#ef4444') {
+    if (!this.state || !text) return;
+    this.state.floatingAlerts.push({
+      id: `${Date.now()}-${Math.random()}`,
+      r,
+      c,
+      text,
+      bgColor,
+      life: 1.55,
+      maxLife: 1.55
+    });
+    if (this.state.floatingAlerts.length > 6) {
+      this.state.floatingAlerts.shift();
+    }
+  }
+
   serializeState() {
     const s = this.state;
     if (!s) return null;
@@ -172,15 +186,13 @@ export class GameEngine {
         seed: m.seed
       })),
       projectiles: s.projectiles.map((p) => ({ ...p })),
+      floatingAlerts: s.floatingAlerts.map((a) => ({ ...a })),
       hintPath: s.hintPath.map((pt) => ({ ...pt })),
       hintTimer: s.hintTimer,
       won: s.won
     };
   }
 
-  /**
-   * 房客端接收权威状态快照（保留平滑插值位置 vx/vy 与本地粒子）
-   */
   applySnapshot(snap) {
     if (!snap) return null;
     const prev = this.state;
@@ -226,6 +238,7 @@ export class GameEngine {
       }),
       projectiles: snap.projectiles || [],
       particles: prev ? prev.particles : [],
+      floatingAlerts: snap.floatingAlerts || [],
       hintPath: snap.hintPath || [],
       hintTimer: snap.hintTimer || 0,
       won: snap.won
@@ -255,27 +268,38 @@ export class GameEngine {
     }
   }
 
+  computeWalkPath(playerId, targetR, targetC) {
+    const s = this.state;
+    if (!s || s.won) return null;
+    const p = s[playerId];
+    if (p.r === targetR && p.c === targetC) return [];
+    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true, true);
+    if (path && path.length > 0) return path;
+
+    // 若未找到无障碍路径，仍然尝试朝相邻点击方向迈一步
+    const dr = targetR - p.r;
+    const dc = targetC - p.c;
+    if (Math.abs(dr) + Math.abs(dc) === 1) {
+      return [{ r: targetR, c: targetC }];
+    }
+    if (Math.abs(dr) >= Math.abs(dc)) {
+      return [{ r: p.r + Math.sign(dr), c: p.c }];
+    }
+    return [{ r: p.r, c: p.c + Math.sign(dc) }];
+  }
+
   stepTowardTile(playerId, targetR, targetC) {
     const s = this.state;
     if (!s || s.won) return false;
     const p = s[playerId];
-    const dr = targetR - p.r;
-    const dc = targetC - p.c;
-    if (dr === 0 && dc === 0) return false;
-
-    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true);
-    if (path && path.length > 0) {
-      const next = path[0];
-      if (next.r < p.r) return this.tryMovePlayer(playerId, 'up');
-      if (next.r > p.r) return this.tryMovePlayer(playerId, 'down');
-      if (next.c < p.c) return this.tryMovePlayer(playerId, 'left');
-      if (next.c > p.c) return this.tryMovePlayer(playerId, 'right');
-    }
-
-    if (Math.abs(dr) >= Math.abs(dc)) {
-      return this.tryMovePlayer(playerId, dr < 0 ? 'up' : 'down');
-    }
-    return this.tryMovePlayer(playerId, dc < 0 ? 'left' : 'right');
+    const path = this.computeWalkPath(playerId, targetR, targetC);
+    if (!path || path.length === 0) return false;
+    const next = path[0];
+    if (next.r < p.r) return this.tryMovePlayer(playerId, 'up');
+    if (next.r > p.r) return this.tryMovePlayer(playerId, 'down');
+    if (next.c < p.c) return this.tryMovePlayer(playerId, 'left');
+    if (next.c > p.c) return this.tryMovePlayer(playerId, 'right');
+    return false;
   }
 
   tryMovePlayer(playerId, dirName) {
@@ -304,6 +328,7 @@ export class GameEngine {
     if (tile === 'K') {
       this.emit('sfx', { name: 'bump' });
       p.bounceScale = 1.15;
+      this.addFloatingAlert(p.r, p.c, '🪨 推炸弹炸开!', '#f59e0b');
       this.emit('voice', {
         text: '这块石头有裂纹！找个小炸弹推到旁边就能炸开它！',
         opts: { key: 'rock' }
@@ -311,18 +336,25 @@ export class GameEngine {
       return false;
     }
 
+    // 调皮尖刺监测：弹出“😱 救命啊！”泡泡 + 喊“救命啊！”
     if ((tile === 'S' && !s.redSpikesOff) || (tile === 's' && !s.blueSpikesOff)) {
       this.emit('sfx', { name: 'boing' });
-      p.bounceScale = 1.24;
-      this.spawnParticles(nr, nc, tile === 'S' ? '#ef4444' : '#3b82f6', 8);
+      p.bounceScale = 1.28;
+      this.spawnParticles(nr, nc, tile === 'S' ? '#ef4444' : '#3b82f6', 10);
       const colorName = tile === 'S' ? '红色' : '蓝色';
+      this.addFloatingAlert(p.r, p.c, '😱 救命啊！', '#ec4899');
       this.emit('voice', {
-        text: `哎呀，调皮的${colorName}尖刺挡路啦！去找${colorName}圆形开关踩下去就关掉啦！`,
-        opts: { key: `spike-${tile}`, clipKey: 'spike_bump' }
+        text: `救命啊！${whoName}踩到调皮的${colorName}尖刺啦！快去找${colorName}开关关掉它！`,
+        opts: {
+          key: `spike-${playerId}-${tile}`,
+          priority: true,
+          clipKey: playerId === 'youyou' ? 'help_trap_youyou' : 'help_trap_baba'
+        }
       });
       return false;
     }
 
+    // 火山：没水碰到火山弹出“🔥 烫到了！” + 播报“Youyou/Baba 被烫到了”
     if (tile === 'V') {
       if (p.water >= 1) {
         p.water -= 1;
@@ -331,16 +363,23 @@ export class GameEngine {
         this.emit('sfx', { name: 'extinguish' });
         this.spawnParticles(nr, nc, '#e2e8f0', 14);
         this.spawnParticles(nr, nc, '#38bdf8', 8);
+        this.addFloatingAlert(nr, nc, '✨ 浇灭啦！', '#16a34a');
         this.emit('voice', {
           text: `呲——！${whoName}浇灭了一个火山，变成安全的路啦！`,
           opts: { key: 'volcano-off', cooldownMs: 1400, clipKey: 'volcano_off' }
         });
       } else {
-        this.emit('sfx', { name: 'bump' });
-        p.bounceScale = 1.15;
+        this.emit('sfx', { name: 'boing' });
+        p.bounceScale = 1.26;
+        this.spawnParticles(nr, nc, '#fb923c', 12);
+        this.addFloatingAlert(p.r, p.c, '🔥 烫到了！', '#ef4444');
         this.emit('voice', {
-          text: `${whoName}水桶里没有水啦，快去蓝色水池打满水再来灭火吧！`,
-          opts: { key: 'need-water', clipKey: 'need_water' }
+          text: `哎呀，烫到了！${whoName}被烫到了！快去蓝色水池打水吧！`,
+          opts: {
+            key: `hot-${playerId}`,
+            priority: true,
+            clipKey: playerId === 'youyou' ? 'hot_youyou' : 'hot_baba'
+          }
         });
         return false;
       }
@@ -351,9 +390,10 @@ export class GameEngine {
       this.emit('sfx', { name: 'boing' });
       p.bounceScale = 1.25;
       this.spawnParticles(nr, nc, '#c084fc', 10);
+      this.addFloatingAlert(p.r, p.c, '😱 救命啊！', '#8b5cf6');
       this.emit('voice', {
-        text: p.hasGun ? '前面有调皮小怪兽！快按发射按钮打跑它！' : '哎呀，小怪兽挡路啦！先去捡玩具星星手枪吧！',
-        opts: { key: 'monster-bump' }
+        text: p.hasGun ? '救命啊！前面有调皮小怪兽！快按发射按钮打跑它！' : '救命啊！小怪兽挡路啦！先去捡玩具星星手枪吧！',
+        opts: { key: 'monster-bump', priority: true }
       });
       return false;
     }
@@ -366,6 +406,7 @@ export class GameEngine {
         bomb.timer = 2.2;
         this.emit('sfx', { name: 'splash' });
         this.spawnParticles(bomb.r, bomb.c, '#38bdf8', 12);
+        this.addFloatingAlert(bomb.r, bomb.c, '💧 凉快啦！', '#0284c7');
         this.emit('hud');
         this.emit('voice', {
           text: '呼——用水浇灭了小炸弹的火花，好凉快！',
@@ -451,6 +492,7 @@ export class GameEngine {
         p.water = p.maxWater;
         this.emit('sfx', { name: 'waterRefill' });
         this.spawnParticles(p.r, p.c, '#38bdf8', 14);
+        this.addFloatingAlert(p.r, p.c, '💧 装满水啦！', '#0284c7');
         this.emit('voice', {
           text: `${whoName}在水池打满水啦，现在有 ${p.water} 桶水！`,
           opts: { key: `pool-${playerId}`, cooldownMs: 1600, clipKey: 'water_full' }
@@ -463,6 +505,7 @@ export class GameEngine {
     if (tile === '~') {
       this.emit('sfx', { name: 'splash' });
       this.spawnParticles(p.r, p.c, '#7dd3fc', 10);
+      this.addFloatingAlert(p.r, p.c, '💦 好凉快！', '#0ea5e9');
       this.emit('voice', {
         text: `哗啦啦！${whoName}踩到调皮小水洼啦，凉快又好玩！`,
         opts: { key: 'puddle', cooldownMs: 2800 }
@@ -476,6 +519,7 @@ export class GameEngine {
       p.maxWater = Math.min(4, 1 + p.stars);
       this.emit('sfx', { name: 'star', arg: p.stars });
       this.spawnParticles(p.r, p.c, '#fbbf24', 16, 'star');
+      this.addFloatingAlert(p.r, p.c, '⭐ +1桶水！', '#d97706');
       const gunTip = p.hasGun ? `玩具手枪也升到 ${p.stars + 1} 级啦！` : '';
       this.emit('voice', {
         text: `${whoName}捡到一颗星星！水桶上限变成 ${p.maxWater} 桶水啦！${gunTip}`,
@@ -487,6 +531,7 @@ export class GameEngine {
       s.redSpikesOff = true;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#ef4444', 16);
+      this.addFloatingAlert(p.r, p.c, '🔘 尖刺关掉啦！', '#dc2626');
       this.emit('voice', {
         text: '咔哒！红色大开关踩下去啦，所有的红色尖刺都收起来了！',
         opts: { priority: true, clipKey: 'switch_off' }
@@ -496,6 +541,7 @@ export class GameEngine {
       s.blueSpikesOff = true;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#3b82f6', 16);
+      this.addFloatingAlert(p.r, p.c, '🔘 尖刺关掉啦！', '#2563eb');
       this.emit('voice', {
         text: '咔哒！蓝色大开关踩下去啦，所有的蓝色尖刺都乖乖躲起来啦！',
         opts: { priority: true, clipKey: 'switch_off' }
@@ -514,6 +560,7 @@ export class GameEngine {
       }
       this.emit('sfx', { name: 'pickupGun' });
       this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
+      this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
       const tier = GUN_TIERS[Math.min(3, p.stars)];
       this.emit('voice', {
         text: `${whoName}拿到玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
@@ -529,6 +576,7 @@ export class GameEngine {
         this.emit('sfx', { name: 'rescue' });
         this.spawnParticles(s.baba.r, s.baba.c, '#ff6b4a', 18, 'star');
         this.spawnParticles(s.baba.r, s.baba.c, '#38bdf8', 14);
+        this.addFloatingAlert(s.baba.r, s.baba.c, '💖 救出爸爸啦！', '#ff6b4a');
         this.emit('voice', {
           text: '太棒啦！佑佑把爸爸从泡泡里救出来啦！爸爸牵着佑佑一起去彩虹终点吧！',
           opts: { priority: true, clipKey: 'rescue_dad' }
@@ -603,6 +651,7 @@ export class GameEngine {
 
     if (s.mode === '1p') {
       if (yAtGoal && !s.dadRescued) {
+        this.addFloatingAlert(g.r, g.c, '🫧 先去救爸爸!', '#3b82f6');
         this.emit('voice', {
           text: '爸爸还在泡泡里等着呢！快先去把爸爸救出来吧！',
           opts: { key: 'need-dad', priority: true }
@@ -617,6 +666,7 @@ export class GameEngine {
     } else if (yAtGoal && bAtGoal) {
       this._triggerVictory();
     } else if (yAtGoal || bAtGoal) {
+      this.addFloatingAlert(g.r, g.c, '🌈 等伙伴一起来!', '#8b5cf6');
       this.emit('voice', {
         text: '好耶！已经到终点啦，等另一位小伙伴也一起站上来就过关喽！',
         opts: { key: 'wait-partner', cooldownMs: 2500 }
@@ -661,14 +711,11 @@ export class GameEngine {
     }
   }
 
-  /**
-   * 仅推进平滑动画与粒子（房客端渲染时使用）
-   */
   updateVisualsOnly(dt) {
     const s = this.state;
     if (!s) return;
     for (const p of [s.youyou, s.baba]) {
-      const lerp = Math.min(1, dt * 16);
+      const lerp = Math.min(1, dt * 18);
       p.vx += (p.c - p.vx) * lerp;
       p.vy += (p.r - p.vy) * lerp;
       p.bounceScale += (1 - p.bounceScale) * Math.min(1, dt * 10);
@@ -685,6 +732,10 @@ export class GameEngine {
       pt.y += pt.vy * dt;
       pt.life -= dt;
       if (pt.life <= 0) s.particles.splice(i, 1);
+    }
+    for (let i = s.floatingAlerts.length - 1; i >= 0; i--) {
+      s.floatingAlerts[i].life -= dt;
+      if (s.floatingAlerts[i].life <= 0) s.floatingAlerts.splice(i, 1);
     }
   }
 

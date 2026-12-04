@@ -1,6 +1,6 @@
 import { DIRS } from './constants.js';
 
-export function bfsPath(state, startR, startC, isTarget, allowMonsters = false) {
+export function bfsPath(state, startR, startC, isTarget, allowMonsters = false, allowTargetTile = false) {
   const visited = Array.from({ length: state.rows }, () => Array(state.cols).fill(false));
   const parent = Array.from({ length: state.rows }, () => Array(state.cols).fill(null));
   const q = [[startR, startC]];
@@ -23,11 +23,15 @@ export function bfsPath(state, startR, startC, isTarget, allowMonsters = false) 
       const nc = c + d.dc;
       if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols || visited[nr][nc]) continue;
       const ch = state.grid[nr][nc];
-      if (ch === '#' || ch === 'K') continue;
-      if (ch === 'V' && state.youyou.water < 1 && !isTarget(nr, nc)) continue;
-      if (ch === 'S' && !state.redSpikesOff) continue;
-      if (ch === 's' && !state.blueSpikesOff) continue;
-      if (!allowMonsters && state.monsters.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
+      const goalHere = allowTargetTile && isTarget(nr, nc);
+      if (ch === '#') continue;
+      if (!goalHere) {
+        if (ch === 'K') continue;
+        if (ch === 'V' && state.youyou.water < 1 && !isTarget(nr, nc)) continue;
+        if (ch === 'S' && !state.redSpikesOff) continue;
+        if (ch === 's' && !state.blueSpikesOff) continue;
+        if (!allowMonsters && state.monsters.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
+      }
 
       visited[nr][nc] = true;
       parent[nr][nc] = [r, c];

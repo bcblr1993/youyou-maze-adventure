@@ -26,17 +26,32 @@ export class MazeRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.tileSize = 54;
-    this.padding = 14;
+    this.padding = 6;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.lastPadCount = 0;
     preloadSprites();
   }
 
-  resizeForGrid(rows, cols) {
-    const stage = this.canvas.parentElement;
-    const maxW = Math.min(680, Math.max(300, (stage ? stage.clientWidth : window.innerWidth) - 16));
-    const maxH = Math.min(540, Math.max(280, window.innerHeight - 280));
+  resizeForGrid(rows, cols, visiblePadCount = this.lastPadCount) {
+    this.lastPadCount = visiblePadCount;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isStacked = vw <= 900;
+
+    let maxW;
+    let maxH;
+    if (isStacked) {
+      maxW = Math.max(280, vw - 12);
+      const bottomPadH = visiblePadCount > 0 ? 156 : 12;
+      maxH = Math.max(240, vh - 64 - bottomPadH);
+    } else {
+      const sidePadsW = visiblePadCount * 168;
+      maxW = Math.max(360, vw - 28 - sidePadsW);
+      maxH = Math.max(300, vh - 72);
+    }
+
     const t = Math.floor(Math.min((maxW - this.padding * 2) / cols, (maxH - this.padding * 2) / rows));
-    this.tileSize = Math.max(32, Math.min(64, t));
+    this.tileSize = Math.max(26, Math.min(104, t));
 
     const cssW = cols * this.tileSize + this.padding * 2;
     const cssH = rows * this.tileSize + this.padding * 2;
@@ -58,7 +73,7 @@ export class MazeRenderer {
     };
   }
 
-  render(state, time) {
+  render(state, time, walkTarget = null) {
     const ctx = this.ctx;
     const ts = this.tileSize;
     const pad = this.padding;
@@ -89,10 +104,26 @@ export class MazeRenderer {
       }
     }
 
-    // 2. 开关导引虚线
+    // 2. 点击自动行走目标光圈
+    if (walkTarget) {
+      const pulse = (Math.sin(time * 0.01) + 1) * 0.5;
+      ctx.strokeStyle = `rgba(59, 130, 246, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(
+        pad + (walkTarget.c + 0.5) * ts,
+        pad + (walkTarget.r + 0.5) * ts,
+        ts * (0.28 + pulse * 0.08),
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    // 3. 开关导引虚线
     drawSwitchConduitLines(ctx, state, ts, pad, time);
 
-    // 3. 墙体与各类机关
+    // 4. 墙体与各类机关
     for (let r = 0; r < state.rows; r++) {
       for (let c = 0; c < state.cols; c++) {
         const x = pad + c * ts;
@@ -125,7 +156,7 @@ export class MazeRenderer {
       }
     }
 
-    // 4. 发光小脚印提示
+    // 5. 发光小脚印提示
     if (state.hintPath && state.hintPath.length > 0) {
       for (let i = 0; i < state.hintPath.length; i++) {
         const pt = state.hintPath[i];
@@ -137,7 +168,7 @@ export class MazeRenderer {
       }
     }
 
-    // 5. 星星、玩具手枪、炸弹、怪兽
+    // 6. 星星、玩具手枪、炸弹、怪兽
     for (const star of state.stars) {
       if (!star.collected) {
         drawStarItem(ctx, pad + (star.c + 0.5) * ts, pad + (star.r + 0.5) * ts, ts, time);
@@ -166,7 +197,7 @@ export class MazeRenderer {
       drawProjectile(ctx, pad + shot.x * ts, pad + shot.y * ts, ts, shot, time);
     }
 
-    // 6. 爸爸和佑佑
+    // 7. 爸爸和佑佑
     for (const p of [state.baba, state.youyou]) {
       drawCharacterSprite(ctx, pad + (p.vx + 0.5) * ts, pad + (p.vy + 0.5) * ts, ts * 0.92, {
         who: p.id,
@@ -183,7 +214,7 @@ export class MazeRenderer {
       });
     }
 
-    // 7. 爆发粒子特效
+    // 8. 爆发粒子特效
     for (const pt of state.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -199,10 +230,54 @@ export class MazeRenderer {
       ctx.restore();
     }
 
-    // 8. 主题环境漂浮粒子（火山火星 / 花瓣 / 金粉 / 萤火虫）
+    // 9. 卡通对话弹出泡泡（“🔥 烫到了！” / “😱 救命啊！”）
+    if (state.floatingAlerts && state.floatingAlerts.length > 0) {
+      this._drawFloatingAlerts(ctx, state.floatingAlerts, ts, pad, w);
+    }
+
+    // 10. 主题环境漂浮粒子
     this._drawAmbientMotes(ctx, w, h, state.theme, time);
 
     ctx.restore();
+  }
+
+  _drawFloatingAlerts(ctx, alerts, ts, pad, canvasW) {
+    const fontSize = Math.max(12, Math.min(18, Math.round(ts * 0.28)));
+    ctx.font = `900 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const alert of alerts) {
+      const progress = 1 - Math.max(0, alert.life / alert.maxLife);
+      const alpha = alert.life < 0.35 ? alert.life / 0.35 : 1;
+      const liftY = progress * Math.min(34, ts * 0.65);
+
+      const textW = ctx.measureText(alert.text).width;
+      const pillW = textW + 20;
+      const pillH = fontSize + 14;
+
+      let cx = pad + (alert.c + 0.5) * ts;
+      cx = Math.max(pillW / 2 + 6, Math.min(canvasW - pillW / 2 - 6, cx));
+      const cy = Math.max(pillH / 2 + 6, pad + alert.r * ts - 10 - liftY);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      roundRect(ctx, cx - pillW / 2, cy - pillH / 2 + 3, pillW, pillH, pillH / 2);
+      ctx.fill();
+
+      ctx.fillStyle = alert.bgColor || '#ef4444';
+      roundRect(ctx, cx - pillW / 2, cy - pillH / 2, pillW, pillH, pillH / 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(alert.text, cx, cy + 0.5);
+      ctx.restore();
+    }
   }
 
   _drawAmbientMotes(ctx, w, h, theme, time) {

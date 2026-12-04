@@ -18,10 +18,8 @@ export class AppController {
 
     this.sfx = new SoundFX();
     this.bgm = new BgmPlayer(this.sfx);
-    this.voice = new VoiceGuide((text) => {
-      const el = document.getElementById('voice-text');
-      if (el) el.textContent = text;
-    });
+    this.voiceToastTimer = null;
+    this.voice = new VoiceGuide((text) => this._showVoiceToast(text));
 
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new MazeRenderer(this.canvas);
@@ -49,8 +47,14 @@ export class AppController {
     this.lanActive = false;
     this.lanSyncAccum = 0;
 
+    // 触屏灵敏操控状态（点击自动走、手指连续滑动、长按连发）
+    this.walkQueue = [];
+    this.walkTarget = null;
+    this.walkAccum = 0;
+    this.pointerState = null;
+    this.dpadRepeatTimer = null;
+
     this.lastTime = 0;
-    this.touchStart = null;
 
     this._bindUI();
     this._bindInput();
@@ -64,6 +68,18 @@ export class AppController {
 
   _isTouchDevice() {
     return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+  }
+
+  _showVoiceToast(text) {
+    const banner = document.getElementById('voice-banner');
+    const el = document.getElementById('voice-text');
+    if (el) el.textContent = text;
+    if (!banner) return;
+    banner.classList.add('voice-toast--visible');
+    if (this.voiceToastTimer) clearTimeout(this.voiceToastTimer);
+    this.voiceToastTimer = setTimeout(() => {
+      banner.classList.remove('voice-toast--visible');
+    }, 2600);
   }
 
   _unlockAudio() {
@@ -82,6 +98,23 @@ export class AppController {
     return this.lanActive && this.lan.peerReady && this.lan.isHost;
   }
 
+  _getActiveActor() {
+    return this.lanActive && this.lan.peerReady ? this.lan.myRole : 'youyou';
+  }
+
+  _clearWalkQueue() {
+    this.walkQueue = [];
+    this.walkTarget = null;
+    this.walkAccum = 0;
+  }
+
+  _stopDpadRepeat() {
+    if (this.dpadRepeatTimer) {
+      clearInterval(this.dpadRepeatTimer);
+      this.dpadRepeatTimer = null;
+    }
+  }
+
   _handleEngineEvent(type, payload) {
     if (type === 'sfx') {
       const fn = this.sfx[payload.name];
@@ -97,6 +130,7 @@ export class AppController {
     } else if (type === 'hud') {
       this._updateHUD();
     } else if (type === 'victory') {
+      this._clearWalkQueue();
       this._onVictory(payload.totalStars);
       if (this._isLanHost()) {
         this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
@@ -201,7 +235,7 @@ export class AppController {
       try {
         await this.lan.createRoom({ role: this.lanPreferredRole, costume });
       } catch {
-        this._onLanError('无法连接局域网房间服务，请使用 npm run lan 或 npm run preview 启动游戏！');
+        this._onLanError('无法连接局域网房间服务，请使用 npm run lan 启动游戏！');
       }
     });
 
@@ -242,12 +276,12 @@ export class AppController {
     });
 
     document.getElementById('btn-lan-leave').addEventListener('click', () => {
+      this._closeMoreMenu();
       this._leaveLanIfActive();
       this.showScreen('home');
     });
 
     document.getElementById('btn-cheer-heart').addEventListener('click', () => this._sendLanCheer('💖 加油加油！'));
-    document.getElementById('btn-cheer-clap').addEventListener('click', () => this._sendLanCheer('👏 太棒啦！'));
 
     document.getElementById('toggle-parent-unlock').addEventListener('change', (e) => {
       this.saveData.parentUnlock = e.target.checked;
@@ -292,11 +326,27 @@ export class AppController {
         }
       }
     });
-    document.getElementById('btn-replay-voice').addEventListener('click', () => this.voice.repeatLast());
+
+    document.getElementById('btn-more-menu').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('game-more-popover').classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('game-more-popover');
+      if (!pop.classList.contains('hidden') && !e.target.closest('.more-menu-wrap')) {
+        pop.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('btn-replay-voice').addEventListener('click', () => {
+      this._closeMoreMenu();
+      this.voice.repeatLast();
+    });
     document.getElementById('btn-toggle-bgm').addEventListener('click', () => {
       this.saveData.bgmEnabled = !this.saveData.bgmEnabled;
       this.storage.save(this.saveData);
       this._syncBgmButton();
+      this._closeMoreMenu();
     });
     document.getElementById('btn-toggle-mute').addEventListener('click', () => {
       this.saveData.muted = !this.saveData.muted;
@@ -306,11 +356,11 @@ export class AppController {
     document.getElementById('btn-toggle-pads').addEventListener('click', () => {
       this.showTouchPads = !this.showTouchPads;
       this._syncTouchPads();
+      this._resizeCanvas();
+      this._closeMoreMenu();
     });
     document.getElementById('btn-restart-level').addEventListener('click', () => {
-      if (this._isLanGuest()) return;
-      if (this.isEndless) this.startEndlessRound(true);
-      else this.startLevel(this.currentLevelIndex);
+      this._triggerRestartLevel();
     });
 
     document.getElementById('btn-tutorial-voice').addEventListener('click', () => this.voice.repeatLast());
@@ -324,30 +374,34 @@ export class AppController {
 
     document.getElementById('btn-victory-replay').addEventListener('click', () => {
       document.getElementById('modal-victory').classList.add('hidden');
-      if (this._isLanGuest()) return;
-      if (this.isEndless) this.startEndlessRound(true);
-      else this.startLevel(this.currentLevelIndex);
+      this._triggerRestartLevel();
     });
 
     document.getElementById('btn-victory-next').addEventListener('click', () => {
       document.getElementById('modal-victory').classList.add('hidden');
-      if (this._isLanGuest()) return;
-      if (this.isEndless) {
-        this.endlessRound += 1;
-        this.startEndlessRound();
-      } else if (this.currentLevelIndex + 1 < LEVELS.length) {
-        this.startLevel(this.currentLevelIndex + 1);
-      } else {
-        this.showScreen('levels');
-      }
+      this._triggerNextLevel();
     });
 
+    // 长按连发方向键（按下立刻走第一步，按住每 155ms 连走）
     document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => {
+      const startRepeat = (e) => {
         e.preventDefault();
-        this._handlePlayerMoveInput(btn.dataset.player, btn.dataset.dir);
-      });
+        this._clearWalkQueue();
+        this._stopDpadRepeat();
+        const playerId = btn.dataset.player;
+        const dir = btn.dataset.dir;
+        this._handlePlayerMoveInput(playerId, dir);
+        this.dpadRepeatTimer = setInterval(() => {
+          this._handlePlayerMoveInput(playerId, dir);
+        }, 155);
+      };
+      btn.addEventListener('pointerdown', startRepeat);
+      btn.addEventListener('pointerup', () => this._stopDpadRepeat());
+      btn.addEventListener('pointercancel', () => this._stopDpadRepeat());
+      btn.addEventListener('pointerleave', () => this._stopDpadRepeat());
     });
+
+    window.addEventListener('blur', () => this._stopDpadRepeat());
 
     document.getElementById('btn-fire-youyou').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -359,16 +413,45 @@ export class AppController {
     });
   }
 
-  _handlePlayerMoveInput(playerId, dirName) {
+  _closeMoreMenu() {
+    document.getElementById('game-more-popover').classList.add('hidden');
+  }
+
+  _triggerRestartLevel() {
     if (this._isLanGuest()) {
-      if (playerId !== this.lan.myRole) return;
-      this.lan.relay({ kind: 'guest_input', action: 'move', dir: dirName });
+      this.lan.relay({ kind: 'guest_input', action: 'restart_level' });
       return;
     }
-    this.engine.tryMovePlayer(playerId, dirName);
+    if (this.isEndless) this.startEndlessRound(true);
+    else this.startLevel(this.currentLevelIndex);
+  }
+
+  _triggerNextLevel() {
+    if (this._isLanGuest()) {
+      this.lan.relay({ kind: 'guest_input', action: 'next_level' });
+      return;
+    }
+    if (this.isEndless) {
+      this.endlessRound += 1;
+      this.startEndlessRound();
+    } else if (this.currentLevelIndex + 1 < LEVELS.length) {
+      this.startLevel(this.currentLevelIndex + 1);
+    } else {
+      this.showScreen('levels');
+    }
+  }
+
+  _handlePlayerMoveInput(playerId, dirName) {
+    if (this._isLanGuest()) {
+      if (playerId !== this.lan.myRole) return false;
+      this.lan.relay({ kind: 'guest_input', action: 'move', dir: dirName });
+      return true;
+    }
+    const moved = this.engine.tryMovePlayer(playerId, dirName);
     if (this._isLanHost()) {
       this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
     }
+    return moved;
   }
 
   _handlePlayerFireInput(playerId, preferredTarget = null) {
@@ -396,10 +479,10 @@ export class AppController {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) {
         e.preventDefault();
       }
+      this._clearWalkQueue();
 
       const lower = key.toLowerCase();
 
-      // 局域网联机时，每台设备无论按方向键还是 WASD，都舒适控制自己的角色！
       if (this.lanActive && this.lan.peerReady) {
         const mine = this.lan.myRole;
         if (key === 'ArrowUp' || lower === 'w') this._handlePlayerMoveInput(mine, 'up');
@@ -426,58 +509,107 @@ export class AppController {
       else if (lower === 'e' || key === 'Shift') this._handlePlayerFireInput(target);
     });
 
+    // 超灵敏 iPad/手机画布触控：手指连续滑行 + 点击任意格子自动沿路径走过去
     this.canvas.addEventListener('pointerdown', (e) => {
       const s = this.engine.state;
       if (this.currentScreen !== 'game' || !s || s.won) return;
-      this.touchStart = { x: e.clientX, y: e.clientY };
+      e.preventDefault();
+      this._unlockAudio();
+      this.pointerState = {
+        id: e.pointerId,
+        anchorX: e.clientX,
+        anchorY: e.clientY,
+        dragged: false
+      };
     });
 
-    this.canvas.addEventListener('pointerup', (e) => {
+    this.canvas.addEventListener('pointermove', (e) => {
       const s = this.engine.state;
-      if (this.currentScreen !== 'game' || !s || s.won || !this.touchStart) return;
-      const dx = e.clientX - this.touchStart.x;
-      const dy = e.clientY - this.touchStart.y;
-      const dist = Math.hypot(dx, dy);
-      this.touchStart = null;
+      if (this.currentScreen !== 'game' || !s || s.won || !this.pointerState) return;
+      if (e.pointerId !== this.pointerState.id) return;
 
-      const actor = this.lanActive && this.lan.peerReady ? this.lan.myRole : 'youyou';
+      const STEP_PX = 18;
+      let dx = e.clientX - this.pointerState.anchorX;
+      let dy = e.clientY - this.pointerState.anchorY;
+      if (Math.hypot(dx, dy) < STEP_PX) return;
 
-      if (dist > 26) {
-        const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      this.pointerState.dragged = true;
+      this._clearWalkQueue();
+      const actor = this._getActiveActor();
+
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        const dir = dx > 0 ? 'right' : 'left';
         this._handlePlayerMoveInput(actor, dir);
-        return;
+        this.pointerState.anchorX += Math.sign(dx) * STEP_PX;
+        this.pointerState.anchorY = e.clientY;
+      } else {
+        const dir = dy > 0 ? 'down' : 'up';
+        this._handlePlayerMoveInput(actor, dir);
+        this.pointerState.anchorY += Math.sign(dy) * STEP_PX;
+        this.pointerState.anchorX = e.clientX;
       }
+    });
+
+    const endCanvasPointer = (e, shouldTap) => {
+      const s = this.engine.state;
+      const ps = this.pointerState;
+      this.pointerState = null;
+      if (!shouldTap || !ps || ps.dragged || this.currentScreen !== 'game' || !s || s.won) return;
 
       const tile = this.renderer.screenToTile(e.clientX, e.clientY);
       if (tile.r < 0 || tile.r >= s.rows || tile.c < 0 || tile.c >= s.cols) return;
 
+      const actor = this._getActiveActor();
       const clickedMonster = s.monsters.find((m) => m.hp > 0 && m.r === tile.r && m.c === tile.c);
       if (clickedMonster && s[actor].hasGun) {
+        this._clearWalkQueue();
         this._handlePlayerFireInput(actor, clickedMonster);
         return;
       }
 
-      if (this._isLanGuest()) {
-        const p = s[actor];
-        const dr = tile.r - p.r;
-        const dc = tile.c - p.c;
-        if (dr !== 0 || dc !== 0) {
-          const dir = Math.abs(dr) >= Math.abs(dc) ? (dr < 0 ? 'up' : 'down') : dc < 0 ? 'left' : 'right';
-          this._handlePlayerMoveInput(actor, dir);
-        }
-      } else {
-        this.engine.stepTowardTile(actor, tile.r, tile.c);
-        if (this._isLanHost()) {
-          this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
-        }
-      }
-    });
+      const path = this.engine.computeWalkPath(actor, tile.r, tile.c);
+      if (!path || path.length === 0) return;
+
+      // 立即走第一步，剩余步数自动连贯走过去（超灵敏！）
+      this.walkTarget = { r: tile.r, c: tile.c };
+      this.walkQueue = path;
+      this.walkAccum = 0;
+      this._advanceWalkStep(actor);
+    };
+
+    this.canvas.addEventListener('pointerup', (e) => endCanvasPointer(e, true));
+    this.canvas.addEventListener('pointercancel', (e) => endCanvasPointer(e, false));
 
     window.addEventListener('resize', () => {
       if (this.currentScreen === 'game' && this.engine.state) {
-        this.renderer.resizeForGrid(this.engine.state.rows, this.engine.state.cols);
+        this._resizeCanvas();
       }
     });
+  }
+
+  _advanceWalkStep(actor) {
+    const s = this.engine.state;
+    if (!s || s.won || this.walkQueue.length === 0) {
+      this._clearWalkQueue();
+      return;
+    }
+    const p = s[actor];
+    const next = this.walkQueue.shift();
+    let dir = null;
+    if (next.r < p.r) dir = 'up';
+    else if (next.r > p.r) dir = 'down';
+    else if (next.c < p.c) dir = 'left';
+    else if (next.c > p.c) dir = 'right';
+
+    if (!dir) {
+      this._clearWalkQueue();
+      return;
+    }
+
+    const ok = this._handlePlayerMoveInput(actor, dir);
+    if (!ok || this.walkQueue.length === 0) {
+      this._clearWalkQueue();
+    }
   }
 
   // ==================== 局域网房间管理 ====================
@@ -538,7 +670,7 @@ export class AppController {
     this.sfx.star(2);
   }
 
-  _onLanReady(msg) {
+  _onLanReady() {
     this.lanActive = true;
     this.selectedMode = '2p';
     const myLabel = this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸';
@@ -561,18 +693,17 @@ export class AppController {
       document.getElementById('modal-lan-room').classList.add('hidden');
       document.getElementById('modal-victory').classList.add('hidden');
       document.getElementById('modal-tutorial').classList.add('hidden');
+      this._clearWalkQueue();
       this.selectedMode = '2p';
       this.engine.applySnapshot(payload.snap);
       this.showScreen('game');
-      this.renderer.resizeForGrid(payload.snap.rows, payload.snap.cols);
       this._syncTouchPads();
+      this._resizeCanvas();
       this._syncLanStatusBar();
       this._updateHUD();
       document.getElementById('hud-level-badge').textContent = payload.snap.level.isEndless
         ? payload.snap.level.name
-        : `第 ${payload.snap.level.id} 关 · ${payload.snap.level.name}`;
-      document.getElementById('control-hint-strip').textContent =
-        `局域网联机中：你操控 ${this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸'}（方向键/WASD/触屏均可），和伙伴一起冲向终点！`;
+        : `第 ${payload.snap.level.id} 关`;
       this.voice.speak(payload.snap.level.introVoice || '出发啦！', { priority: true, clipKey: 'level_start' });
       return;
     }
@@ -589,6 +720,7 @@ export class AppController {
       } else if (payload.fxType === 'voice') {
         this.voice.speak(payload.payload.text, payload.payload.opts);
       } else if (payload.fxType === 'victory') {
+        this._clearWalkQueue();
         this._onVictory(payload.payload.totalStars);
       }
       return;
@@ -602,6 +734,14 @@ export class AppController {
         this.engine.fireBlaster(guestRole, payload.preferredTarget || null);
       } else if (payload.action === 'hint') {
         this.engine.triggerHint();
+      } else if (payload.action === 'next_level') {
+        document.getElementById('modal-victory').classList.add('hidden');
+        this._triggerNextLevel();
+        return;
+      } else if (payload.action === 'restart_level') {
+        document.getElementById('modal-victory').classList.add('hidden');
+        this._triggerRestartLevel();
+        return;
       }
       this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
       return;
@@ -624,6 +764,7 @@ export class AppController {
     this.lanActive = false;
     this._syncLanStatusBar();
     this._syncTouchPads();
+    this._resizeCanvas();
     this.voice.speak('另一台设备已离开房间，已回到普通模式！', { priority: true });
   }
 
@@ -642,12 +783,14 @@ export class AppController {
 
   _syncLanStatusBar() {
     const bar = document.getElementById('lan-status-bar');
+    const leaveBtn = document.getElementById('btn-lan-leave');
     if (this.lanActive && this.lan.peerReady) {
-      const roleName = this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸';
-      document.getElementById('lan-bar-text').textContent = `📡 房间 ${this.lan.roomCode} · 我操控：${roleName}`;
+      document.getElementById('lan-bar-text').textContent = `📡 ${this.lan.roomCode}`;
       bar.classList.remove('hidden');
+      leaveBtn.classList.remove('hidden');
     } else {
       bar.classList.add('hidden');
+      leaveBtn.classList.add('hidden');
     }
   }
 
@@ -666,7 +809,7 @@ export class AppController {
     this.sfx.setMuted(this.saveData.muted);
     this.bgm.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
-    document.getElementById('btn-toggle-mute').textContent = this.saveData.muted ? '🔇 已静音' : '🔈 声音开';
+    document.getElementById('btn-toggle-mute').textContent = this.saveData.muted ? '🔇' : '🔈';
   }
 
   _syncBgmButton() {
@@ -679,9 +822,18 @@ export class AppController {
     document.getElementById('btn-levels-mode-2p').classList.toggle('mode-tab--active', this.selectedMode === '2p');
   }
 
+  _getVisiblePadCount() {
+    if (!this.showTouchPads) return 0;
+    if (this.lanActive && this.lan.peerReady) return 1;
+    const s = this.engine.state;
+    return s && s.mode === '2p' ? 2 : 1;
+  }
+
   _syncTouchPads() {
     const s = this.engine.state;
     const show = this.showTouchPads;
+    document.getElementById('btn-toggle-pads').textContent = show ? '🎮 方向键开' : '🎮 方向键关';
+
     if (this.lanActive && this.lan.peerReady) {
       document.getElementById('pad-youyou').classList.toggle('hidden', !(show && this.lan.myRole === 'youyou'));
       document.getElementById('pad-baba').classList.toggle('hidden', !(show && this.lan.myRole === 'baba'));
@@ -689,6 +841,12 @@ export class AppController {
     }
     document.getElementById('pad-youyou').classList.toggle('hidden', !show);
     document.getElementById('pad-baba').classList.toggle('hidden', !(show && s && s.mode === '2p'));
+  }
+
+  _resizeCanvas() {
+    const s = this.engine.state;
+    if (!s) return;
+    this.renderer.resizeForGrid(s.rows, s.cols, this._getVisiblePadCount());
   }
 
   _renderLevels() {
@@ -700,13 +858,15 @@ export class AppController {
 
   showScreen(name) {
     this.currentScreen = name;
+    this._clearWalkQueue();
+    this._stopDpadRepeat();
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${name}`).classList.add('screen--active');
     if (name === 'levels') {
       this._syncLevelModeTabs();
       this._renderLevels();
     } else if (name === 'game' && this.engine.state) {
-      this.renderer.resizeForGrid(this.engine.state.rows, this.engine.state.cols);
+      this._resizeCanvas();
     }
   }
 
@@ -728,7 +888,8 @@ export class AppController {
     if (this.lanActive && this.lan.peerReady) {
       this.selectedMode = '2p';
     }
-    const state = this.engine.loadLevel(levelDef, {
+    this._clearWalkQueue();
+    this.engine.loadLevel(levelDef, {
       mode: this.selectedMode,
       youyouCostume: this.saveData.youyouCostume,
       babaCostume: this.saveData.babaCostume
@@ -737,27 +898,20 @@ export class AppController {
     document.getElementById('modal-victory').classList.add('hidden');
     document.getElementById('modal-tutorial').classList.add('hidden');
     this.showScreen('game');
-    this.renderer.resizeForGrid(state.rows, state.cols);
     this._syncTouchPads();
+    this._resizeCanvas();
     this._syncLanStatusBar();
     this._updateHUD();
 
     document.getElementById('hud-level-badge').textContent = levelDef.isEndless
       ? levelDef.name
-      : `第 ${levelDef.id} 关 · ${levelDef.name}`;
+      : `第 ${levelDef.id} 关`;
 
     if (this._isLanHost()) {
-      document.getElementById('control-hint-strip').textContent =
-        `局域网联机中：你操控 ${this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸'}（方向键/WASD/触屏均可），和伙伴一起冲向终点！`;
       this.lan.relay({ kind: 'start_level', snap: this.engine.serializeState() });
-    } else {
-      document.getElementById('control-hint-strip').textContent =
-        this.selectedMode === '2p'
-          ? '双人模式：佑佑用方向键+空格，爸爸用 WASD+E，两人要同时站上彩虹终点门哦！'
-          : '单人模式：方向键或点击格子移动佑佑（有手枪时按空格发射），先救爸爸再一起去终点！';
     }
 
-    const chap = state.chapter;
+    const chap = this.engine.state.chapter;
     if (!levelDef.isEndless && !this.saveData.seenChapters[chap.id]) {
       this.saveData.seenChapters[chap.id] = true;
       this.storage.save(this.saveData);
@@ -783,14 +937,14 @@ export class AppController {
     const y = s.youyou;
     const b = s.baba;
 
-    document.getElementById('hud-youyou-stars').textContent = `${'⭐'.repeat(y.stars)}${'☆'.repeat(3 - y.stars)} ${y.stars}/3`;
+    document.getElementById('hud-youyou-stars').textContent = `⭐${y.stars}`;
     document.getElementById('hud-youyou-water').textContent = this._renderBucketVisual(y.water, y.maxWater);
 
     const yGun = document.getElementById('hud-youyou-gun');
     const yFireBtn = document.getElementById('btn-fire-youyou');
     if (y.hasGun) {
       const tier = GUN_TIERS[Math.min(3, y.stars)];
-      yGun.textContent = `🔫 ${tier.name} Lv.${tier.level}`;
+      yGun.textContent = `🔫Lv.${tier.level}`;
       yGun.classList.remove('hidden');
       yFireBtn.classList.remove('hidden');
     } else {
@@ -799,31 +953,23 @@ export class AppController {
     }
 
     const bStats = document.getElementById('hud-baba-stats');
-    const bRescue = document.getElementById('hud-baba-rescue-msg');
     const bTag = document.getElementById('hud-baba-tag');
     const bFireBtn = document.getElementById('btn-fire-baba');
 
     if (s.mode === '1p') {
       bStats.classList.add('hidden');
       bFireBtn.classList.add('hidden');
-      bRescue.classList.remove('hidden');
-      if (s.dadRescued) {
-        bTag.textContent = '已救出';
-        bRescue.textContent = '🎉 爸爸已跟上佑佑，一起去终点彩虹门吧！';
-      } else {
-        bTag.textContent = '待营救';
-        bRescue.textContent = '🫧 爸爸被困在泡泡里，快去救爸爸！';
-      }
+      bTag.classList.remove('hidden');
+      bTag.textContent = s.dadRescued ? '🤝已救' : '🫧待救';
     } else {
+      bTag.classList.add('hidden');
       bStats.classList.remove('hidden');
-      bRescue.classList.add('hidden');
-      bTag.textContent = '小队搭档';
-      document.getElementById('hud-baba-stars').textContent = `${'⭐'.repeat(b.stars)}${'☆'.repeat(3 - b.stars)} ${b.stars}/3`;
+      document.getElementById('hud-baba-stars').textContent = `⭐${b.stars}`;
       document.getElementById('hud-baba-water').textContent = this._renderBucketVisual(b.water, b.maxWater);
       const bGun = document.getElementById('hud-baba-gun');
       if (b.hasGun) {
         const tier = GUN_TIERS[Math.min(3, b.stars)];
-        bGun.textContent = `🔫 ${tier.name} Lv.${tier.level}`;
+        bGun.textContent = `🔫Lv.${tier.level}`;
         bGun.classList.remove('hidden');
         bFireBtn.classList.remove('hidden');
       } else {
@@ -858,9 +1004,8 @@ export class AppController {
         }`;
 
     document.getElementById('btn-victory-next').textContent = isLast ? '🗺️ 回到地图' : '🚀 下一关';
-    const isGuest = this._isLanGuest();
-    document.getElementById('btn-victory-replay').classList.toggle('hidden', isGuest);
-    document.getElementById('btn-victory-next').classList.toggle('hidden', isGuest);
+    document.getElementById('btn-victory-replay').classList.remove('hidden');
+    document.getElementById('btn-victory-next').classList.remove('hidden');
 
     setTimeout(() => {
       if (this.currentScreen === 'game' && this.engine.state && this.engine.state.won) {
@@ -888,6 +1033,14 @@ export class AppController {
           now
         );
       } else if (this.currentScreen === 'game' && this.engine.state) {
+        if (this.walkQueue.length > 0 && !this.engine.state.won) {
+          this.walkAccum += dt;
+          if (this.walkAccum >= 0.145) {
+            this.walkAccum = 0;
+            this._advanceWalkStep(this._getActiveActor());
+          }
+        }
+
         if (this._isLanGuest()) {
           this.engine.updateVisualsOnly(dt);
         } else {
@@ -900,7 +1053,7 @@ export class AppController {
             }
           }
         }
-        this.renderer.render(this.engine.state, now);
+        this.renderer.render(this.engine.state, now, this.walkTarget);
       }
 
       requestAnimationFrame(tick);

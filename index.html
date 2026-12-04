@@ -101,64 +101,57 @@
       <div id="levels-container" class="levels-container"></div>
     </section>
 
-    <!-- ================= 游戏主界面 ================= -->
+    <!-- ================= 极简大屏游戏主界面 ================= -->
     <section id="screen-game" class="screen" aria-label="迷宫冒险">
       <header class="game-topbar">
         <div class="topbar-left">
-          <button id="btn-game-home" class="btn btn-pill btn-sm" type="button">🏠 首页</button>
-          <button id="btn-game-levels" class="btn btn-pill btn-sm" type="button">🗺️ 选关</button>
+          <button id="btn-game-home" class="btn btn-icon-pill" type="button" title="首页" aria-label="返回首页">🏠</button>
+          <button id="btn-game-levels" class="btn btn-icon-pill" type="button" title="选关" aria-label="选择关卡">🗺️</button>
           <div class="level-badge" id="hud-level-badge">第 1 关</div>
         </div>
 
+        <div class="hud-inline-group">
+          <div id="hud-youyou" class="hud-chip hud-chip--youyou">
+            <span class="hud-chip-icon">👦</span>
+            <span id="hud-youyou-water" class="hud-chip-val">🪣 0/1</span>
+            <span id="hud-youyou-stars" class="hud-chip-star">⭐0</span>
+            <span id="hud-youyou-gun" class="hud-chip-gun hidden">🔫</span>
+          </div>
+
+          <div id="hud-baba" class="hud-chip hud-chip--baba">
+            <span class="hud-chip-icon">👨</span>
+            <span id="hud-baba-tag" class="hud-chip-val">🫧</span>
+            <span id="hud-baba-stats" class="hud-chip-duo hidden">
+              <span id="hud-baba-water" class="hud-chip-val">🪣 0/1</span>
+              <span id="hud-baba-stars" class="hud-chip-star">⭐0</span>
+              <span id="hud-baba-gun" class="hud-chip-gun hidden">🔫</span>
+            </span>
+          </div>
+
+          <div id="lan-status-bar" class="hud-chip hud-chip--lan hidden">
+            <span id="lan-bar-text">📡 1234</span>
+            <button id="btn-cheer-heart" class="btn-mini-cheer" type="button" title="给伙伴加油">💖</button>
+          </div>
+        </div>
+
         <div class="topbar-controls">
-          <button id="btn-hint" class="btn btn-pill btn-sm btn-warm" type="button">👣 提示</button>
-          <button id="btn-replay-voice" class="btn btn-pill btn-sm" type="button">🔊 再听一遍</button>
-          <button id="btn-toggle-bgm" class="btn btn-pill btn-sm" type="button">🎵 音乐开</button>
-          <button id="btn-toggle-mute" class="btn btn-pill btn-sm" type="button">🔈 声音开</button>
-          <button id="btn-toggle-pads" class="btn btn-pill btn-sm" type="button">🎮 按键</button>
-          <button id="btn-restart-level" class="btn btn-pill btn-sm" type="button">🔄 重玩</button>
+          <button id="btn-hint" class="btn btn-icon-pill btn-warm" type="button" title="发光小脚印提示" aria-label="提示">👣</button>
+          <button id="btn-toggle-mute" class="btn btn-icon-pill" type="button" title="静音开关" aria-label="声音开关">🔈</button>
+          <button id="btn-restart-level" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩">🔄</button>
+          <div class="more-menu-wrap">
+            <button id="btn-more-menu" class="btn btn-icon-pill" type="button" title="更多设置" aria-label="设置">⚙️</button>
+            <div id="game-more-popover" class="more-popover hidden">
+              <button id="btn-toggle-bgm" class="btn btn-menu-item" type="button">🎵 音乐开</button>
+              <button id="btn-replay-voice" class="btn btn-menu-item" type="button">🔊 再听一遍</button>
+              <button id="btn-toggle-pads" class="btn btn-menu-item" type="button">🎮 方向键开</button>
+              <button id="btn-lan-leave" class="btn btn-menu-item hidden" type="button">🚪 退出联机</button>
+            </div>
+          </div>
         </div>
       </header>
 
-      <!-- 局域网联机状态栏 -->
-      <div id="lan-status-bar" class="lan-status-bar hidden">
-        <span id="lan-bar-text" class="lan-bar-text">📡 房间 1234 · 我操控：👦 佑佑</span>
-        <div class="lan-bar-actions">
-          <button id="btn-cheer-heart" class="btn btn-chip" type="button">💖 加油!</button>
-          <button id="btn-cheer-clap" class="btn btn-chip" type="button">👏 真棒!</button>
-          <button id="btn-lan-leave" class="btn btn-pill btn-sm" type="button">退出联机</button>
-        </div>
-      </div>
-
-      <div id="voice-banner" class="voice-banner" role="status" aria-live="polite">
-        <span class="voice-avatar">🦜</span>
-        <span id="voice-text" class="voice-text">准备出发啦！先去水池打水吧！</span>
-      </div>
-
-      <div class="hud-row">
-        <div id="hud-youyou" class="player-hud player-hud--youyou">
-          <div class="hud-name">👦 佑佑 <span id="hud-youyou-tag" class="hud-tag">小英雄</span></div>
-          <div class="hud-stats">
-            <span class="stat-pill" id="hud-youyou-stars" title="个人收集的星星，每颗+1桶水">☆☆☆ 0/3</span>
-            <span class="stat-pill stat-pill--water" id="hud-youyou-water" title="当前水量 / 个人水桶上限">🪣 0/1</span>
-            <span class="stat-pill stat-pill--gun hidden" id="hud-youyou-gun">🔫 泡泡弹 Lv.1</span>
-          </div>
-        </div>
-
-        <div id="hud-baba" class="player-hud player-hud--baba">
-          <div class="hud-name">👨 爸爸 <span id="hud-baba-tag" class="hud-tag">待营救</span></div>
-          <div class="hud-stats" id="hud-baba-stats">
-            <span class="stat-pill" id="hud-baba-stars">☆☆☆ 0/3</span>
-            <span class="stat-pill stat-pill--water" id="hud-baba-water">🪣 0/1</span>
-            <span class="stat-pill stat-pill--gun hidden" id="hud-baba-gun">🔫 泡泡弹 Lv.1</span>
-          </div>
-          <div class="hud-rescue-msg hidden" id="hud-baba-rescue-msg">🫧 爸爸被困在迷宫里，等佑佑来救！</div>
-        </div>
-      </div>
-
       <div class="play-stage">
         <div id="pad-baba" class="touch-pad touch-pad--baba hidden" aria-label="爸爸方向键">
-          <div class="pad-title">👨 爸爸 (WASD)</div>
           <div class="dpad">
             <button class="dpad-btn dpad-up" data-player="baba" data-dir="up" type="button">⬆️</button>
             <button class="dpad-btn dpad-left" data-player="baba" data-dir="left" type="button">⬅️</button>
@@ -166,18 +159,18 @@
             <button class="dpad-btn dpad-right" data-player="baba" data-dir="right" type="button">➡️</button>
             <button class="dpad-btn dpad-down" data-player="baba" data-dir="down" type="button">⬇️</button>
           </div>
-          <button id="btn-fire-baba" class="btn btn-fire hidden" data-player="baba" type="button">🔫 发射 (E)</button>
+          <button id="btn-fire-baba" class="btn btn-fire hidden" data-player="baba" type="button">🔫 发射</button>
         </div>
 
         <div class="canvas-wrapper">
-          <canvas id="game-canvas"></canvas>
-          <div id="control-hint-strip" class="control-hint-strip">
-            电脑：方向键移动佑佑 · 点击格子也能走 · 提示随时帮你找路
+          <div id="voice-banner" class="voice-toast" role="status" aria-live="polite">
+            <span class="voice-avatar">🦜</span>
+            <span id="voice-text" class="voice-text">出发啦！先去水池打水吧！</span>
           </div>
+          <canvas id="game-canvas"></canvas>
         </div>
 
         <div id="pad-youyou" class="touch-pad touch-pad--youyou hidden" aria-label="佑佑方向键">
-          <div class="pad-title">👦 佑佑 (方向键)</div>
           <div class="dpad">
             <button class="dpad-btn dpad-up" data-player="youyou" data-dir="up" type="button">⬆️</button>
             <button class="dpad-btn dpad-left" data-player="youyou" data-dir="left" type="button">⬅️</button>
@@ -185,7 +178,7 @@
             <button class="dpad-btn dpad-right" data-player="youyou" data-dir="right" type="button">➡️</button>
             <button class="dpad-btn dpad-down" data-player="youyou" data-dir="down" type="button">⬇️</button>
           </div>
-          <button id="btn-fire-youyou" class="btn btn-fire hidden" data-player="youyou" type="button">🔫 发射 (空格)</button>
+          <button id="btn-fire-youyou" class="btn btn-fire hidden" data-player="youyou" type="button">🔫 发射</button>
         </div>
       </div>
     </section>
