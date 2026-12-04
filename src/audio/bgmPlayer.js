@@ -1,18 +1,21 @@
 /**
- * 温柔童话风八音盒背景音乐生成器（零外部音频依赖）
+ * 采样级前瞻调度器的柔和木琴/卡林巴童话伴奏
  */
-const MELODY_NOTES = [
-  523.25, 659.25, 783.99, 659.25,
-  587.33, 659.25, 523.25, 0,
-  659.25, 783.99, 880.0, 783.99,
-  659.25, 587.33, 523.25, 0
+const STEP_SEC = 0.36;
+
+// 32 拍柔和亲子摇篮冒险旋律（C 大调五声 + 温柔 F/G 过渡）
+const MELODY = [
+  523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+  440.0, 0, 523.25, 659.25, 587.33, 0, 0, 0,
+  523.25, 0, 659.25, 880.0, 783.99, 0, 659.25, 587.33,
+  523.25, 659.25, 587.33, 0, 523.25, 0, 0, 0
 ];
 
-const BASS_NOTES = [
-  261.63, 0, 196.0, 0,
-  220.0, 0, 196.0, 0,
-  261.63, 0, 220.0, 0,
-  196.0, 0, 261.63, 0
+const BASS = [
+  261.63, 0, 392.0, 0, 261.63, 0, 392.0, 0,
+  220.0, 0, 329.63, 0, 196.0, 0, 293.66, 0,
+  174.61, 0, 261.63, 0, 196.0, 0, 293.66, 0,
+  261.63, 0, 196.0, 0, 261.63, 0, 0, 0
 ];
 
 export class BgmPlayer {
@@ -22,7 +25,9 @@ export class BgmPlayer {
     this.muted = false;
     this.playing = false;
     this.stepIdx = 0;
+    this.nextNoteTime = 0;
     this.timerId = null;
+    this.bgmBus = null;
   }
 
   setEnabled(enabled) {
@@ -43,12 +48,26 @@ export class BgmPlayer {
     }
   }
 
+  _ensureBus() {
+    const ctx = this.sfx.unlock();
+    if (!ctx || !this.sfx.master) return null;
+    if (!this.bgmBus) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1950, ctx.currentTime);
+      lp.connect(this.sfx.master);
+      this.bgmBus = lp;
+    }
+    return ctx;
+  }
+
   start() {
     if (!this.enabled || this.muted || this.playing || typeof window === 'undefined') return;
-    const ctx = this.sfx.unlock();
+    const ctx = this._ensureBus();
     if (!ctx) return;
     this.playing = true;
-    this._scheduleNext();
+    this.nextNoteTime = ctx.currentTime + 0.08;
+    this._tick();
   }
 
   stop() {
@@ -59,33 +78,36 @@ export class BgmPlayer {
     }
   }
 
-  _scheduleNext() {
+  _tick() {
     if (!this.playing || !this.enabled || this.muted) return;
     const ctx = this.sfx.ctx;
-    if (ctx && ctx.state === 'running' && this.sfx.master) {
-      const mFreq = MELODY_NOTES[this.stepIdx % MELODY_NOTES.length];
-      const bFreq = BASS_NOTES[this.stepIdx % BASS_NOTES.length];
-      if (mFreq > 0) this._playSoftNote(mFreq, 0.34, 0.085, 'sine');
-      if (bFreq > 0) this._playSoftNote(bFreq, 0.45, 0.06, 'triangle');
-      this.stepIdx = (this.stepIdx + 1) % MELODY_NOTES.length;
+    if (ctx && ctx.state === 'running' && this.bgmBus) {
+      while (this.nextNoteTime < ctx.currentTime + 0.25) {
+        const idx = this.stepIdx % MELODY.length;
+        const mFreq = MELODY[idx];
+        const bFreq = BASS[idx];
+        if (mFreq > 0) this._schedulePluck(mFreq, this.nextNoteTime, 0.52, 0.075);
+        if (bFreq > 0) this._schedulePluck(bFreq, this.nextNoteTime, 0.65, 0.055);
+        this.nextNoteTime += STEP_SEC;
+        this.stepIdx = (this.stepIdx + 1) % MELODY.length;
+      }
     }
-    this.timerId = setTimeout(() => this._scheduleNext(), 420);
+    this.timerId = setTimeout(() => this._tick(), 90);
   }
 
-  _playSoftNote(freq, duration, peak, type) {
+  _schedulePluck(freq, time, duration, peak) {
     const ctx = this.sfx.ctx;
-    if (!ctx || !this.sfx.master) return;
-    const now = ctx.currentTime;
+    if (!ctx || !this.bgmBus) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peak, time + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     osc.connect(gain);
-    gain.connect(this.sfx.master);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
+    gain.connect(this.bgmBus);
+    osc.start(time);
+    osc.stop(time + duration + 0.03);
   }
 }

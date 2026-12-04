@@ -73,17 +73,19 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
   const hostEngine = new GameEngine();
   const guestEngine = new GameEngine();
   hostEngine.loadLevel(LEVELS[0], { mode: '2p', youyouCostume: 'dino', babaCostume: 'chef' });
+  const initBabaR = hostEngine.state.baba.r;
+  const initBabaC = hostEngine.state.baba.c;
 
   const startRelayPromise = waitForMessage(guestWs, (m) => m.type === 'relay' && m.payload.kind === 'start_level');
   hostWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'start_level', snap: hostEngine.serializeState() } }));
   const startMsg = await startRelayPromise;
   guestEngine.applySnapshot(startMsg.payload.snap);
-  assert.equal(guestEngine.state.baba.r, 3);
-  assert.equal(guestEngine.state.baba.c, 3);
+  assert.equal(guestEngine.state.baba.r, initBabaR);
+  assert.equal(guestEngine.state.baba.c, initBabaC);
 
-  // 4. Guest sends move left -> Host executes on Baba and syncs snapshot back to Guest
+  // 4. Guest sends move down -> Host executes on Baba and syncs snapshot back to Guest
   const guestInputPromise = waitForMessage(hostWs, (m) => m.type === 'relay' && m.payload.kind === 'guest_input');
-  guestWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'guest_input', action: 'move', dir: 'left' } }));
+  guestWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'guest_input', action: 'move', dir: 'down' } }));
   const inputMsg = await guestInputPromise;
   assert.equal(inputMsg.fromRole, 'baba');
   hostEngine.tryMovePlayer('baba', inputMsg.payload.dir);
@@ -93,8 +95,8 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
   const syncMsg = await syncPromise;
   guestEngine.applySnapshot(syncMsg.payload.snap);
 
-  assert.equal(guestEngine.state.baba.r, 3);
-  assert.equal(guestEngine.state.baba.c, 2);
+  assert.equal(guestEngine.state.baba.r, initBabaR + 1);
+  assert.equal(guestEngine.state.baba.c, initBabaC);
 
   hostWs.close();
   guestWs.close();

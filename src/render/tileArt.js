@@ -1,4 +1,5 @@
 import { roundRect, drawStarShape, cellNoise } from './canvasUtils.js';
+import { getSprite } from './spriteLoader.js';
 
 export const THEME_PALETTES = {
   volcano: {
@@ -194,11 +195,29 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
 }
 
 /**
- * 精美绿洲水池（鹅卵石岸边 + 渐变清澈池水 + 小木桶 + 漂浮小黄鸭）
+ * 精美绿洲水池（优先使用手绘透明精灵 + 动态水波涟漪与日光闪烁）
  */
 export function drawWaterPool(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
+  const sprite = getSprite('pool');
+
+  if (sprite) {
+    const s = ts * 1.1;
+    ctx.drawImage(sprite, cx - s / 2, cy - s / 2, s, s);
+    const wave = (Math.sin(time * 0.004) + 1) * 0.5;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.42 + wave * 0.25})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ts * 0.04, ts * (0.14 + wave * 0.1), ts * (0.08 + wave * 0.04), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const sparkle = (Math.sin(time * 0.007) + 1) * 0.5;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.45 + sparkle * 0.5})`;
+    drawStarShape(ctx, cx - ts * 0.18, cy - ts * 0.14, ts * 0.055, ts * 0.022);
+    ctx.fill();
+    return;
+  }
 
   // 浅草鹅卵石边岸
   ctx.fillStyle = '#d1fae5';
@@ -289,7 +308,7 @@ export function drawWaterPool(ctx, x, y, ts, time) {
 }
 
 /**
- * 立体卡通火山（岩石纹理 + 岩浆流纹 + 冒泡火山口 + 飘升白烟）
+ * 立体卡通火山（优先使用手绘透明精灵 + 温暖地光与飘浮白烟）
  */
 export function drawVolcano(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
@@ -297,13 +316,39 @@ export function drawVolcano(ctx, x, y, ts, time) {
   const pulse = Math.sin(time * 0.007) * 1.6;
 
   // 火山脚下温暖橙光
-  const glow = ctx.createRadialGradient(cx, cy + ts * 0.08, ts * 0.08, cx, cy + ts * 0.08, ts * 0.45);
-  glow.addColorStop(0, 'rgba(251, 146, 60, 0.32)');
+  const glow = ctx.createRadialGradient(cx, cy + ts * 0.08, ts * 0.08, cx, cy + ts * 0.08, ts * 0.48);
+  glow.addColorStop(0, 'rgba(251, 146, 60, 0.36)');
   glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx, cy + ts * 0.08, ts * 0.45, 0, Math.PI * 2);
+  ctx.arc(cx, cy + ts * 0.08, ts * 0.48, 0, Math.PI * 2);
   ctx.fill();
+
+  const sprite = getSprite('volcano');
+  if (sprite) {
+    const s = ts * 1.14;
+    ctx.drawImage(sprite, cx - s / 2, cy - s * 0.54, s, s);
+    // 飘升的动态火星与白烟
+    for (let i = 0; i < 2; i++) {
+      const phase = (time * 0.0012 + i * 0.5) % 1;
+      ctx.fillStyle = `rgba(255, 250, 245, ${0.65 * (1 - phase)})`;
+      ctx.beginPath();
+      ctx.arc(
+        cx + Math.sin(phase * 6 + i) * ts * 0.05,
+        y + ts * (0.06 - phase * 0.18),
+        ts * (0.045 + phase * 0.05),
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+    ctx.fillStyle = `rgba(253, 224, 71, ${0.55 + Math.sin(time * 0.01) * 0.35})`;
+    ctx.beginPath();
+    ctx.arc(cx - ts * 0.08, cy - ts * 0.14 + pulse * 0.3, ts * 0.035, 0, Math.PI * 2);
+    ctx.arc(cx + ts * 0.1, cy - ts * 0.18 - pulse * 0.3, ts * 0.03, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
 
   // 两朵交替飘浮的卡通白烟
   for (let i = 0; i < 2; i++) {
@@ -552,18 +597,45 @@ export function drawCrackedRock(ctx, x, y, ts) {
 }
 
 /**
- * 童话星光城堡终点门地标（双城堡尖塔 + 彩虹魔法门 + 红毯 + 小旗子）
+ * 童话星光城堡终点门地标（优先使用手绘透明城堡精灵 + 旋转星光 + 丝带标牌）
  */
 export function drawFinishGate(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const wave = Math.sin(time * 0.006) * 2.5;
 
-  // 发光地毯垫
+  // 发光地毯光环
   ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ts * 0.28, ts * 0.42, ts * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + ts * 0.28, ts * 0.44, ts * 0.15, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  const sprite = getSprite('gate');
+  if (sprite) {
+    const s = ts * 1.18;
+    ctx.drawImage(sprite, cx - s / 2, cy - s * 0.56, s, s);
+
+    // 环绕闪烁星星
+    for (let i = 0; i < 2; i++) {
+      const a = time * 0.003 + i * Math.PI;
+      const sx = cx + Math.cos(a) * ts * 0.34;
+      const sy = cy - ts * 0.2 + Math.sin(a) * ts * 0.12;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+      drawStarShape(ctx, sx, sy, ts * 0.065, ts * 0.028);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#6d28d9';
+    roundRect(ctx, cx - ts * 0.26, cy + ts * 0.21, ts * 0.52, ts * 0.21, ts * 0.1);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.max(9, Math.round(ts * 0.155))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('终点门', cx, cy + ts * 0.32);
+    return;
+  }
+
+  const wave = Math.sin(time * 0.006) * 2.5;
 
   ctx.fillStyle = '#fb7185';
   roundRect(ctx, cx - ts * 0.18, cy + ts * 0.16, ts * 0.36, ts * 0.22, ts * 0.06);

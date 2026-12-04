@@ -1,5 +1,6 @@
 import { roundRect, drawStarShape } from './canvasUtils.js';
 import { drawCharacterSprite } from './characterArt.js';
+import { preloadSprites } from './spriteLoader.js';
 import {
   THEME_PALETTES,
   drawFloorDetail,
@@ -27,6 +28,7 @@ export class MazeRenderer {
     this.tileSize = 54;
     this.padding = 14;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    preloadSprites();
   }
 
   resizeForGrid(rows, cols) {

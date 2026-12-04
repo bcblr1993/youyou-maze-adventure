@@ -1,3 +1,6 @@
+const ROBOTIC_VOICE_RE = /Flo|Eddy|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
+const PREFERRED_VOICE_RE = /Tingting|Xiaoxiao|Yunxi|Google.*普通话|Meijia|Sinji/i;
+
 export class VoiceGuide {
   constructor(onSubtitle = () => {}) {
     this.onSubtitle = onSubtitle;
@@ -7,6 +10,7 @@ export class VoiceGuide {
     this.lastSpokenAt = 0;
     this.lastKeyAt = {};
     this.zhVoice = null;
+    this.voicesLoaded = false;
     this.currentUtterance = null;
     this.speakTimer = null;
     this.fallbackTimer = null;
@@ -18,9 +22,12 @@ export class VoiceGuide {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const pick = () => {
       const voices = window.speechSynthesis.getVoices() || [];
+      if (voices.length > 0) this.voicesLoaded = true;
+      const naturalZh = voices.filter((v) => /zh/i.test(v.lang) && !ROBOTIC_VOICE_RE.test(v.name));
       this.zhVoice =
-        voices.find((v) => /zh[-_]?CN/i.test(v.lang) && /Ting|Mei|Ya|Flo|Xiaoxiao|Google|Microsoft/i.test(v.name)) ||
-        voices.find((v) => /zh/i.test(v.lang)) ||
+        naturalZh.find((v) => /zh[-_]?CN/i.test(v.lang) && PREFERRED_VOICE_RE.test(v.name)) ||
+        naturalZh.find((v) => /zh[-_]?CN/i.test(v.lang)) ||
+        naturalZh[0] ||
         null;
     };
     pick();
@@ -80,7 +87,7 @@ export class VoiceGuide {
         this.audioEl = new Audio();
       }
       this.audioEl.src = `./audio/voice/${clipKey}.m4a`;
-      this.audioEl.volume = 0.95;
+      this.audioEl.volume = 0.92;
       this.audioEl.play().catch(() => {});
     } catch {
       // ignore
@@ -109,22 +116,22 @@ export class VoiceGuide {
     this._stopAllAudio();
 
     const hasSpeech = 'speechSynthesis' in window;
-    if (!hasSpeech) {
+    // 若无可用自然中文人声，直接播放高质量 Tingting 录音，绝不用机械语音
+    if (!hasSpeech || (this.voicesLoaded && !this.zhVoice && clipKey)) {
       this._playClipFallback(clipKey || this.lastClipKey);
       return;
     }
 
-    // cancel() 后稍等 55ms 再 speak()，避免 macOS Chrome / Safari 吞掉语音
     this.speakTimer = setTimeout(() => {
       if (this.muted) return;
       try {
         const utter = new SpeechSynthesisUtterance(text);
-        this.currentUtterance = utter; // 防止 Chrome GC 回收导致无声
+        this.currentUtterance = utter;
         utter.lang = 'zh-CN';
         if (this.zhVoice) utter.voice = this.zhVoice;
-        utter.rate = 1.02;
-        utter.pitch = 1.12;
-        utter.volume = 1.0;
+        utter.rate = 0.96;
+        utter.pitch = 1.03;
+        utter.volume = 0.95;
 
         let started = false;
         utter.onstart = () => {
@@ -140,7 +147,6 @@ export class VoiceGuide {
 
         window.speechSynthesis.speak(utter);
 
-        // 若浏览器不支持中文 TTS 或未在 420ms 内开始朗读，则自动播放内置中文配音
         if (clipKey) {
           this.fallbackTimer = setTimeout(() => {
             if (!started && !this.muted) {
@@ -151,7 +157,7 @@ export class VoiceGuide {
               }
               this._playClipFallback(clipKey);
             }
-          }, 420);
+          }, 380);
         }
       } catch {
         this._playClipFallback(clipKey);
