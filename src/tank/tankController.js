@@ -173,8 +173,15 @@ export class TankController {
     document.getElementById('btn-tank-test-audio')?.addEventListener('click', () => {
       this.sfx.unlock();
       this.voice.unlock();
-      this.sfx.powerup();
-      this.voice.speak('坦克发动机启动啦！准备保护星鹰基地吧！', { priority: true });
+      this.sfx.tankIntro();
+      this.voice.speak('90坦克经典开场音！准备保卫老鹰大本营！', { priority: true });
+    });
+
+    const openGuide = () => document.getElementById('modal-tank-guide')?.classList.remove('hidden');
+    document.getElementById('btn-tank-guide')?.addEventListener('click', openGuide);
+    document.getElementById('btn-tank-home-guide')?.addEventListener('click', openGuide);
+    document.getElementById('btn-tank-guide-close')?.addEventListener('click', () => {
+      document.getElementById('modal-tank-guide')?.classList.add('hidden');
     });
 
     document.getElementById('btn-tank-start-1p')?.addEventListener('click', () => {
@@ -429,7 +436,8 @@ export class TankController {
     if (this.lanActive && this.lan.peerReady && this.lan.isHost) {
       this.lan.relay({ kind: 'start_stage', snap: this.engine.serializeState() });
     }
-    this.voice.speak(stageDef.introVoice || '保护星鹰基地！', { priority: true });
+    this.sfx.tankIntro();
+    this.voice.speak(stageDef.introVoice || '守卫老鹰大本营！', { priority: true });
   }
 
   _triggerRestart() {
@@ -493,8 +501,10 @@ export class TankController {
     }
   }
 
-  _showResult(won, stars = 3, reason = '') {
+  _showResult(won, stars = 3, reason = '', totalScore = null) {
     const s = this.engine.state;
+    const score =
+      totalScore ?? ((s?.youyou?.score || 0) + (s?.baba?.score || 0));
     if (won && s && !s.stage.isEndless) {
       const prev = this.saveData.starsByStage[s.stage.id] || 0;
       this.saveData.starsByStage[s.stage.id] = Math.max(prev, stars);
@@ -505,13 +515,13 @@ export class TankController {
     }
     document.getElementById('tank-result-stars').textContent = won
       ? '⭐'.repeat(stars) + '☆'.repeat(3 - stars)
-      : '🛡️';
+      : '🦅';
     document.getElementById('tank-result-title').textContent = won
-      ? '太棒啦！守卫基地大获全胜！'
-      : '差点就赢啦，再试一次！';
+      ? '大获全胜！守住老鹰大本营！'
+      : 'GAME OVER · 再战一局！';
     document.getElementById('tank-result-desc').textContent = won
-      ? `成功消灭全部敌方坦克，获得 ${stars} 颗荣誉星！`
-      : reason || '星鹰基地需要佑佑和爸爸再加把劲保护！';
+      ? `总得分 ${score} 分 · 成功消灭全部敌军坦克，获得 ${stars} 颗荣誉星！`
+      : `${reason || '老鹰基地被攻破啦，再来一局守好围墙！'}（本局得分：${score} 分）`;
     document.getElementById('btn-tank-result-next').classList.toggle('hidden', !won);
     setTimeout(() => {
       if (this.active && this.screen === 'tank-game') {
@@ -523,21 +533,25 @@ export class TankController {
   _updateHUD() {
     const s = this.engine.state;
     if (!s) return;
-    document.getElementById('tank-hud-youyou').textContent = `👦 ❤️${s.youyou.lives} ⭐${s.youyou.level}`;
+    const yBoat = s.youyou.hasBoat ? '🚢' : '';
+    document.getElementById('tank-hud-youyou').textContent = `1P ❤️${s.youyou.lives} ★${s.youyou.level}${yBoat}`;
     const bEl = document.getElementById('tank-hud-baba');
     if (s.mode === '2p') {
       bEl.classList.remove('hidden');
-      bEl.textContent = `👨 ❤️${s.baba.lives} ⭐${s.baba.level}`;
+      const bBoat = s.baba.hasBoat ? '🚢' : '';
+      bEl.textContent = `2P ❤️${s.baba.lives} ★${s.baba.level}${bBoat}`;
     } else {
       bEl.classList.add('hidden');
     }
-    const left = s.enemyQueue.length + s.enemies.length;
-    document.getElementById('tank-hud-enemies').textContent = `👾 ${left}`;
+    const left = s.enemyQueue.length + (s.pendingSpawns?.length || 0) + s.enemies.length;
+    document.getElementById('tank-hud-enemies').textContent = `敌 ${left}`;
+    const scEl = document.getElementById('tank-hud-score');
+    if (scEl) scEl.textContent = `🏆 ${(s.youyou.score || 0) + (s.baba.score || 0)}`;
     const swBtn = document.getElementById('btn-tank-touch-actor');
     if (swBtn) {
       const showSwitch = s.mode === '2p' && !this.lanActive;
       swBtn.classList.toggle('hidden', !showSwitch);
-      swBtn.textContent = this.localActor === 'youyou' ? '👦 控佑佑(点切换)' : '👨 控爸爸(点切换)';
+      swBtn.textContent = this.localActor === 'youyou' ? '1P 佑佑(点切换)' : '2P 爸爸(点切换)';
     }
   }
 

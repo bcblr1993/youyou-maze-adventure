@@ -274,48 +274,99 @@ export class SoundFX {
     });
   }
 
+  _playChip({ freq = 440, endFreq = null, type = 'square', duration = 0.09, gain = 0.14, delay = 0 }) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.sfxBus) return;
+
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const vol = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(45, endFreq), now + duration);
+    }
+
+    vol.gain.setValueAtTime(0.0001, now);
+    vol.gain.linearRampToValueAtTime(gain, now + 0.006);
+    vol.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(vol);
+    vol.connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  tankIntro() {
+    // 经典 FC《坦克大战》开场进行曲（柔和 8-bit 方波）
+    const notes = [
+      [261.63, 0.0, 0.11],
+      [329.63, 0.11, 0.11],
+      [392.0, 0.22, 0.11],
+      [261.63, 0.34, 0.11],
+      [329.63, 0.45, 0.11],
+      [392.0, 0.56, 0.11],
+      [440.0, 0.68, 0.11],
+      [392.0, 0.80, 0.12],
+      [349.23, 0.94, 0.12],
+      [329.63, 1.08, 0.12],
+      [293.66, 1.22, 0.12],
+      [261.63, 1.36, 0.28]
+    ];
+    for (const [f, d, dur] of notes) {
+      this._playChip({ freq: f, type: 'square', duration: dur, gain: 0.14, delay: d });
+    }
+  }
+
   tankShot(level = 1) {
-    const base = 360 + level * 80;
-    this._playTone({ freq: base, endFreq: 160, type: 'triangle', duration: 0.11, gain: 0.22, harmonic: 0.18 });
+    const start = 580 + level * 90;
+    const end = 175 + level * 25;
+    this._playChip({ freq: start, endFreq: end, type: 'square', duration: 0.085, gain: 0.15 });
   }
 
   brickBreak() {
-    this._playSoftNoise({ duration: 0.12, gain: 0.18, centerFreq: 540, q: 1.0 });
-    this._playTone({ freq: 240, endFreq: 110, type: 'triangle', duration: 0.1, gain: 0.16 });
+    this._playSoftNoise({ duration: 0.09, gain: 0.2, centerFreq: 480, q: 0.9 });
+    this._playChip({ freq: 210, endFreq: 95, type: 'square', duration: 0.07, gain: 0.13 });
   }
 
   steelClang() {
-    this._playTone({ freq: 920, endFreq: 680, type: 'sine', duration: 0.12, gain: 0.2, harmonic: 0.3 });
+    this._playChip({ freq: 1180, endFreq: 860, type: 'square', duration: 0.08, gain: 0.14 });
+    this._playTone({ freq: 940, endFreq: 680, type: 'triangle', duration: 0.09, gain: 0.12, harmonic: 0.1 });
   }
 
   tankBoom() {
-    this._playTone({ freq: 180, endFreq: 55, type: 'sine', duration: 0.22, gain: 0.28 });
-    this._playSoftNoise({ duration: 0.22, gain: 0.2, centerFreq: 480, q: 0.8 });
-    [523.25, 659.25].forEach((f, i) => {
-      this._playTone({ freq: f, type: 'sine', duration: 0.16, gain: 0.16, delay: 0.06 + i * 0.05 });
-    });
+    this._playChip({ freq: 185, endFreq: 48, type: 'square', duration: 0.24, gain: 0.18 });
+    this._playSoftNoise({ duration: 0.26, gain: 0.24, centerFreq: 380, q: 0.7 });
   }
 
   powerup() {
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-      this._playTone({ freq: f, type: 'sine', duration: 0.22, gain: 0.24, delay: i * 0.055, harmonic: 0.25 });
+      this._playChip({ freq: f, type: 'square', duration: 0.09, gain: 0.14, delay: i * 0.05 });
+    });
+  }
+
+  tank1Up() {
+    [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => {
+      this._playChip({ freq: f, type: 'square', duration: 0.09, gain: 0.15, delay: i * 0.065 });
     });
   }
 
   freezeClock() {
     [1046.5, 987.77, 880, 1174.66].forEach((f, i) => {
-      this._playTone({ freq: f, type: 'sine', duration: 0.18, gain: 0.2, delay: i * 0.06, harmonic: 0.22 });
+      this._playChip({ freq: f, type: 'square', duration: 0.1, gain: 0.14, delay: i * 0.06 });
     });
   }
 
   shovelFortify() {
     [392, 523.25, 659.25, 783.99].forEach((f, i) => {
-      this._playTone({ freq: f, type: 'triangle', duration: 0.18, gain: 0.22, delay: i * 0.05 });
+      this._playChip({ freq: f, type: 'square', duration: 0.1, gain: 0.14, delay: i * 0.05 });
     });
   }
 
   baseAlert() {
-    this._playTone({ freq: 440, endFreq: 220, type: 'triangle', duration: 0.28, gain: 0.28 });
-    this._playTone({ freq: 330, endFreq: 165, type: 'sine', duration: 0.3, gain: 0.25, delay: 0.15 });
+    [392.0, 349.23, 329.63, 293.66, 261.63].forEach((f, i) => {
+      this._playChip({ freq: f, type: 'square', duration: 0.18, gain: 0.16, delay: i * 0.13 });
+    });
   }
 }

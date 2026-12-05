@@ -1,4 +1,5 @@
 export const TANK_GRID_SIZE = 13;
+export const TANK_SUB_GRID_SIZE = 26;
 
 export const TANK_DIRS = {
   up: { dx: 0, dy: -1 },
@@ -7,89 +8,22 @@ export const TANK_DIRS = {
   right: { dx: 1, dy: 0 }
 };
 
-export const TANK_THEMES = {
-  meadow: {
-    name: '青青草地营',
-    bgA: '#eefbe8',
-    bgB: '#e1f7d8',
-    speck: '#bce6a8',
-    brickTop: '#e76f51',
-    brickSide: '#c1492f',
-    mortar: '#fce3d4',
-    steelTop: '#cbd5e1',
-    steelSide: '#64748b'
-  },
-  desert: {
-    name: '金沙峡谷营',
-    bgA: '#fff5e2',
-    bgB: '#fde9c8',
-    speck: '#ecc48d',
-    brickTop: '#d97706',
-    brickSide: '#92400e',
-    mortar: '#fef3c7',
-    steelTop: '#cbd5e1',
-    steelSide: '#475569'
-  },
-  snow: {
-    name: '冰雪堡垒营',
-    bgA: '#eef8ff',
-    bgB: '#ddf0ff',
-    speck: '#b8dcfa',
-    brickTop: '#ef4444',
-    brickSide: '#b91c1c',
-    mortar: '#ffe4e6',
-    steelTop: '#e2e8f0',
-    steelSide: '#64748b'
-  },
-  fortress: {
-    name: '紫晶钢铁城',
-    bgA: '#f4f0ff',
-    bgB: '#e7dfff',
-    speck: '#c9bcf8',
-    brickTop: '#c026d3',
-    brickSide: '#86198f',
-    mortar: '#fae8ff',
-    steelTop: '#e2e8f0',
-    steelSide: '#475569'
-  },
-  night: {
-    name: '星夜巡逻营',
-    bgA: '#e8eefc',
-    bgB: '#dbe4fa',
-    speck: '#b8c7f0',
-    brickTop: '#fb7185',
-    brickSide: '#be123c',
-    mortar: '#ffe4e6',
-    steelTop: '#cbd5e1',
-    steelSide: '#334155'
-  },
-  royal: {
-    name: '皇家荣耀殿',
-    bgA: '#fff8e5',
-    bgB: '#fef0c7',
-    speck: '#f6d57a',
-    brickTop: '#f97316',
-    brickSide: '#c2410c',
-    mortar: '#ffedd5',
-    steelTop: '#e2e8f0',
-    steelSide: '#475569'
-  }
-};
-
 export const ENEMY_SPECS = {
-  basic: { hp: 1, speed: 2.35, fireCd: 1.55, bulletSpd: 6.4, color: '#8b5cf6', accent: '#ddd6fe', label: '小紫兵' },
-  fast: { hp: 1, speed: 3.65, fireCd: 1.25, bulletSpd: 7.4, color: '#0ea5e9', accent: '#bae6fd', label: '闪电兵' },
-  power: { hp: 2, speed: 2.65, fireCd: 1.0, bulletSpd: 8.8, color: '#f97316', accent: '#fed7aa', label: '快炮兵' },
-  armor: { hp: 3, speed: 2.15, fireCd: 1.15, bulletSpd: 7.8, color: '#dc2626', accent: '#fde047', label: '重装王' }
+  basic: { hp: 1, speed: 2.25, fireCd: 1.55, bulletSpd: 6.8, score: 100, label: '普通坦克' },
+  fast: { hp: 1, speed: 3.65, fireCd: 1.25, bulletSpd: 7.8, score: 200, label: '快速战车' },
+  power: { hp: 1, speed: 2.55, fireCd: 0.9, bulletSpd: 10.2, score: 300, label: '快炮战车' },
+  armor: { hp: 4, speed: 2.1, fireCd: 1.15, bulletSpd: 8.2, score: 400, label: '重装坦克' }
 };
 
 export const POWERUP_META = {
-  star: { icon: '⭐', name: '星星升级', color: '#f59e0b', bg: '#fef3c7' },
-  shield: { icon: '🛡️', name: '彩虹护盾', color: '#3b82f6', bg: '#dbeafe' },
-  shovel: { icon: '🧱', name: '钢墙铁壁', color: '#64748b', bg: '#e2e8f0' },
-  clock: { icon: '⏱️', name: '定身时钟', color: '#06b6d4', bg: '#cffafe' },
-  bomb: { icon: '💣', name: '糖果全清', color: '#ef4444', bg: '#fee2e2' },
-  life: { icon: '❤️', name: '加一命', color: '#ec4899', bg: '#fce7f3' }
+  star: { icon: '⭐', name: '星星升级', desc: '火力升1级（2阶快炮 / 3阶双连发 / 4阶破钢墙）', color: '#facc15', bg: '#fef3c7' },
+  pistol: { icon: '🔫', name: '超级手枪', desc: '直接升至满级4阶，双连发且轰碎银色钢墙！', color: '#f97316', bg: '#ffedd5' },
+  ship: { icon: '🚢', name: '渡河轮船', desc: '坦克可直接开过蓝色水面，并额外抵挡1发炮弹！', color: '#38bdf8', bg: '#e0f2fe' },
+  helmet: { icon: '🪖', name: '无敌钢盔', desc: '开启10秒闪烁防护罩，免疫一切敌人炮火！', color: '#e2e8f0', bg: '#f1f5f9' },
+  shovel: { icon: '🪏', name: '基地铁锹', desc: '老鹰基地围墙15秒变坚固钢板（最后3秒闪烁提醒）！', color: '#94a3b8', bg: '#e2e8f0' },
+  clock: { icon: '⏱️', name: '定身时钟', desc: '冻结全屏所有敌军坦克10秒钟，任你火力全开！', color: '#22d3ee', bg: '#cffafe' },
+  bomb: { icon: '💣', name: '全清手雷', desc: '轰隆隆！瞬间炸毁当前屏幕内所有敌方坦克！', color: '#ef4444', bg: '#fee2e2' },
+  tank: { icon: '🛡️', name: '奖命坦克', desc: '生命 +1（1UP），继续守护老鹰大本营！', color: '#4ade80', bg: '#dcfce7' }
 };
 
 export const TANK_STORAGE_KEY = 'youyou_tank_save_v1';

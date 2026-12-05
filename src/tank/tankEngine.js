@@ -1,17 +1,30 @@
 import {
   TANK_GRID_SIZE,
+  TANK_SUB_GRID_SIZE,
   TANK_DIRS,
   ENEMY_SPECS,
   POWERUP_META
 } from './tankConstants.js';
 
-const BASE_RING = [
-  [11, 5],
-  [11, 6],
-  [11, 7],
-  [12, 5],
-  [12, 7]
+// 经典 FC《坦克大战》紧贴老鹰基地的 1 半格厚围墙（26×26 子格坐标系）
+const BASE_SUB_RING = [
+  [23, 11],
+  [23, 12],
+  [23, 13],
+  [23, 14],
+  [24, 11],
+  [24, 14],
+  [25, 11],
+  [25, 14]
 ];
+
+const EAGLE_SUB_CELLS = [
+  [24, 12],
+  [24, 13],
+  [25, 12],
+  [25, 13]
+];
+
 const ENEMY_SPAWNS = [
   { x: 0, y: 0 },
   { x: 6, y: 0 },
@@ -29,8 +42,59 @@ export class TankEngine {
     this.onEvent(type, payload);
   }
 
+  _buildSubGrid(coarseRows) {
+    const sub = Array.from({ length: TANK_SUB_GRID_SIZE }, () =>
+      Array(TANK_SUB_GRID_SIZE).fill('.')
+    );
+    for (let r = 0; r < TANK_GRID_SIZE; r++) {
+      const row = coarseRows[r] || '.............';
+      for (let c = 0; c < TANK_GRID_SIZE; c++) {
+        const ch = row[c] || '.';
+        sub[r * 2][c * 2] = ch;
+        sub[r * 2][c * 2 + 1] = ch;
+        sub[r * 2 + 1][c * 2] = ch;
+        sub[r * 2 + 1][c * 2 + 1] = ch;
+      }
+    }
+    // 先清理基地周围区域，再铺设老鹰与 1 半格经典砖墙圈
+    for (let r = 23; r <= 25; r++) {
+      for (let c = 11; c <= 14; c++) {
+        sub[r][c] = '.';
+      }
+    }
+    for (const [er, ec] of EAGLE_SUB_CELLS) {
+      sub[er][ec] = 'E';
+    }
+    for (const [br, bc] of BASE_SUB_RING) {
+      sub[br][bc] = 'B';
+    }
+    return sub;
+  }
+
+  _syncCoarseGrid() {
+    const s = this.state;
+    if (!s || !s.subGrid) return;
+    for (let r = 0; r < TANK_GRID_SIZE; r++) {
+      for (let c = 0; c < TANK_GRID_SIZE; c++) {
+        const cells = [
+          s.subGrid[r * 2][c * 2],
+          s.subGrid[r * 2][c * 2 + 1],
+          s.subGrid[r * 2 + 1][c * 2],
+          s.subGrid[r * 2 + 1][c * 2 + 1]
+        ];
+        if (cells.includes('E')) s.grid[r][c] = 'E';
+        else {
+          const solid = cells.find((v) => v !== '.');
+          s.grid[r][c] = solid || '.';
+        }
+      }
+    }
+  }
+
   loadStage(stageDef, { mode = '1p' } = {}) {
     const grid = stageDef.grid.map((row) => row.split(''));
+    const subGrid = this._buildSubGrid(stageDef.grid);
+
     const makePlayer = (id, x, y, active) => ({
       id,
       x,
@@ -40,20 +104,24 @@ export class TankEngine {
       dir: 'up',
       lives: active ? 5 : 0,
       level: 1,
+      hasBoat: false,
       shieldTimer: active ? 3.0 : 0,
       fireCd: 0,
       iceSlideTimer: 0,
       respawnTimer: 0,
       alive: active,
-      kills: 0
+      kills: 0,
+      score: 0,
+      animDist: 0
     });
 
     this.state = {
       stage: stageDef,
-      theme: stageDef.theme || 'meadow',
       mode,
       size: TANK_GRID_SIZE,
+      subSize: TANK_SUB_GRID_SIZE,
       grid,
+      subGrid,
       base: { r: 12, c: 6, alive: true },
       youyou: makePlayer('youyou', 4, 12, true),
       baba: makePlayer('baba', 8, 12, mode === '2p'),
@@ -62,21 +130,27 @@ export class TankEngine {
         baba: { dir: null, fire: false }
       },
       enemies: [],
+      pendingSpawns: [],
       enemyQueue: [...(stageDef.waves || [])],
       totalEnemies: (stageDef.waves || []).length,
-      spawnTimer: 0.4,
+      spawnTimer: 0.15,
       spawnCursor: 0,
+      spawnedCount: 0,
       nextId: 1,
       bullets: [],
       powerups: [],
+      explosions: [],
+      scorePopups: [],
       particles: [],
       floatingAlerts: [],
       freezeTimer: 0,
       shovelTimer: 0,
+      introTimer: 0.95,
       won: false,
       lost: false
     };
 
+    this._syncCoarseGrid();
     this.emit('hud');
     return this.state;
   }
@@ -93,21 +167,26 @@ export class TankEngine {
     if (!s) return null;
     return {
       stage: s.stage,
-      theme: s.theme,
       mode: s.mode,
       size: s.size,
+      subSize: s.subSize,
       grid: s.grid.map((r) => r.join('')),
+      subGrid: s.subGrid.map((r) => r.join('')),
       base: { ...s.base },
       youyou: { ...s.youyou },
       baba: { ...s.baba },
       enemies: s.enemies.map((e) => ({ ...e })),
+      pendingSpawns: s.pendingSpawns.map((p) => ({ ...p })),
       enemyQueueLen: s.enemyQueue.length,
       totalEnemies: s.totalEnemies,
       bullets: s.bullets.map((b) => ({ ...b })),
       powerups: s.powerups.map((p) => ({ ...p })),
+      explosions: s.explosions.map((ex) => ({ ...ex })),
+      scorePopups: s.scorePopups.map((sp) => ({ ...sp })),
       floatingAlerts: s.floatingAlerts.map((a) => ({ ...a })),
       freezeTimer: s.freezeTimer,
       shovelTimer: s.shovelTimer,
+      introTimer: s.introTimer,
       won: s.won,
       lost: s.lost
     };
@@ -116,12 +195,18 @@ export class TankEngine {
   applySnapshot(snap) {
     if (!snap) return null;
     const prev = this.state;
+    const grid = (snap.grid || []).map((r) => r.split(''));
+    const subGrid = snap.subGrid
+      ? snap.subGrid.map((r) => r.split(''))
+      : this._buildSubGrid(snap.grid || []);
+
     this.state = {
       stage: snap.stage,
-      theme: snap.theme,
       mode: snap.mode,
       size: snap.size || TANK_GRID_SIZE,
-      grid: snap.grid.map((r) => r.split('')),
+      subSize: snap.subSize || TANK_SUB_GRID_SIZE,
+      grid,
+      subGrid,
       base: { ...snap.base },
       youyou: { ...snap.youyou },
       baba: { ...snap.baba },
@@ -129,18 +214,23 @@ export class TankEngine {
         youyou: { dir: null, fire: false },
         baba: { dir: null, fire: false }
       },
-      enemies: snap.enemies.map((e) => ({ ...e })),
+      enemies: (snap.enemies || []).map((e) => ({ ...e })),
+      pendingSpawns: (snap.pendingSpawns || []).map((p) => ({ ...p })),
       enemyQueue: Array(snap.enemyQueueLen || 0).fill('basic'),
       totalEnemies: snap.totalEnemies,
       spawnTimer: 0,
       spawnCursor: 0,
+      spawnedCount: 0,
       nextId: prev?.nextId || 1,
-      bullets: snap.bullets.map((b) => ({ ...b })),
-      powerups: snap.powerups.map((p) => ({ ...p })),
+      bullets: (snap.bullets || []).map((b) => ({ ...b })),
+      powerups: (snap.powerups || []).map((p) => ({ ...p })),
+      explosions: (snap.explosions || []).map((ex) => ({ ...ex })),
+      scorePopups: (snap.scorePopups || []).map((sp) => ({ ...sp })),
       particles: prev ? prev.particles : [],
       floatingAlerts: snap.floatingAlerts || [],
       freezeTimer: snap.freezeTimer || 0,
       shovelTimer: snap.shovelTimer || 0,
+      introTimer: snap.introTimer || 0,
       won: snap.won,
       lost: snap.lost
     };
@@ -148,27 +238,22 @@ export class TankEngine {
     return this.state;
   }
 
-  spawnParticles(x, y, color, count = 10, shape = 'circle') {
+  spawnExplosion(x, y, size = 'small') {
     const s = this.state;
     if (!s) return;
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 1.0 + Math.random() * 2.8;
-      s.particles.push({
-        x: x + 0.5,
-        y: y + 0.5,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        size: 3 + Math.random() * 4.5,
-        color,
-        shape,
-        life: 0.4 + Math.random() * 0.35,
-        maxLife: 0.75
-      });
-    }
+    const maxLife = size === 'big' ? 0.36 : 0.2;
+    s.explosions.push({ x, y, size, life: maxLife, maxLife });
+    if (s.explosions.length > 24) s.explosions.shift();
   }
 
-  addFloatingAlert(x, y, text, bgColor = '#f59e0b') {
+  addScorePopup(x, y, text) {
+    const s = this.state;
+    if (!s) return;
+    s.scorePopups.push({ x, y, text: String(text), life: 0.9, maxLife: 0.9 });
+    if (s.scorePopups.length > 10) s.scorePopups.shift();
+  }
+
+  addFloatingAlert(x, y, text, bgColor = '#E79C21') {
     const s = this.state;
     if (!s || !text) return;
     s.floatingAlerts.push({
@@ -177,8 +262,8 @@ export class TankEngine {
       y,
       text,
       bgColor,
-      life: 1.4,
-      maxLife: 1.4
+      life: 1.35,
+      maxLife: 1.35
     });
     if (s.floatingAlerts.length > 6) s.floatingAlerts.shift();
   }
@@ -186,12 +271,14 @@ export class TankEngine {
   updateVisualsOnly(dt) {
     const s = this.state;
     if (!s) return;
-    for (let i = s.particles.length - 1; i >= 0; i--) {
-      const pt = s.particles[i];
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.life -= dt;
-      if (pt.life <= 0) s.particles.splice(i, 1);
+    if (s.introTimer > 0) s.introTimer = Math.max(0, s.introTimer - dt);
+    for (let i = s.explosions.length - 1; i >= 0; i--) {
+      s.explosions[i].life -= dt;
+      if (s.explosions[i].life <= 0) s.explosions.splice(i, 1);
+    }
+    for (let i = s.scorePopups.length - 1; i >= 0; i--) {
+      s.scorePopups[i].life -= dt;
+      if (s.scorePopups[i].life <= 0) s.scorePopups.splice(i, 1);
     }
     for (let i = s.floatingAlerts.length - 1; i >= 0; i--) {
       s.floatingAlerts[i].life -= dt;
@@ -199,26 +286,27 @@ export class TankEngine {
     }
   }
 
-  _tileAt(r, c) {
+  _subTileAt(sr, sc) {
     const s = this.state;
-    if (r < 0 || r >= s.size || c < 0 || c >= s.size) return '#';
-    return s.grid[r][c];
+    if (sr < 0 || sr >= s.subSize || sc < 0 || sc >= s.subSize) return '#';
+    return s.subGrid[sr][sc];
   }
 
-  _isSolidForTank(ch) {
-    return ch === '#' || ch === 'B' || ch === 'S' || ch === 'W' || ch === 'E';
+  _isSolidForTank(ch, tank = null) {
+    if (ch === 'W') return !tank?.hasBoat;
+    return ch === '#' || ch === 'B' || ch === 'S' || ch === 'E';
   }
 
   _canOccupy(nx, ny, selfTank = null) {
     const s = this.state;
     if (nx < 0 || ny < 0 || nx > s.size - 1 || ny > s.size - 1) return false;
-    const minC = Math.floor(nx + 0.5 - TANK_HALF);
-    const maxC = Math.floor(nx + 0.5 + TANK_HALF);
-    const minR = Math.floor(ny + 0.5 - TANK_HALF);
-    const maxR = Math.floor(ny + 0.5 + TANK_HALF);
-    for (let r = minR; r <= maxR; r++) {
-      for (let c = minC; c <= maxC; c++) {
-        if (this._isSolidForTank(this._tileAt(r, c))) return false;
+    const minSC = Math.floor((nx + 0.5 - TANK_HALF) * 2);
+    const maxSC = Math.floor((nx + 0.5 + TANK_HALF) * 2);
+    const minSR = Math.floor((ny + 0.5 - TANK_HALF) * 2);
+    const maxSR = Math.floor((ny + 0.5 + TANK_HALF) * 2);
+    for (let sr = minSR; sr <= maxSR; sr++) {
+      for (let sc = minSC; sc <= maxSC; sc++) {
+        if (this._isSolidForTank(this._subTileAt(sr, sc), selfTank)) return false;
       }
     }
     const others = [s.youyou, s.baba, ...s.enemies].filter(
@@ -232,54 +320,56 @@ export class TankEngine {
 
   moveTank(tank, dirName, dt) {
     if (!tank || !tank.alive || !TANK_DIRS[dirName]) return false;
-    const s = this.state;
     const d = TANK_DIRS[dirName];
     const prevDir = tank.dir;
     tank.dir = dirName;
 
-    // 经典《坦克大战》过弯自动吸附对齐：横转竖/竖转横时微调对齐网格，绝不卡砖角！
+    // 经典 FC《90坦克大战》半格走廊过弯自动吸附对齐
     const prevAxisX = prevDir === 'left' || prevDir === 'right';
     const nextAxisX = dirName === 'left' || dirName === 'right';
     if (prevAxisX !== nextAxisX) {
       if (nextAxisX) {
-        const snapY = Math.round(tank.y);
-        if (Math.abs(snapY - tank.y) <= 0.34 && this._canOccupy(tank.x, snapY, tank)) {
+        const snapY = Math.round(tank.y * 2) / 2;
+        if (Math.abs(snapY - tank.y) <= 0.32 && this._canOccupy(tank.x, snapY, tank)) {
           tank.y = snapY;
         }
       } else {
-        const snapX = Math.round(tank.x);
-        if (Math.abs(snapX - tank.x) <= 0.34 && this._canOccupy(snapX, tank.y, tank)) {
+        const snapX = Math.round(tank.x * 2) / 2;
+        if (Math.abs(snapX - tank.x) <= 0.32 && this._canOccupy(snapX, tank.y, tank)) {
           tank.x = snapX;
         }
       }
     }
 
-    const baseSpd = tank.speed || (tank.id === 'youyou' || tank.id === 'baba' ? 4.3 : 2.5);
+    const baseSpd = tank.speed || (tank.id === 'youyou' || tank.id === 'baba' ? 4.25 : 2.5);
     const step = baseSpd * dt;
-    let nx = tank.x + d.dx * step;
-    let ny = tank.y + d.dy * step;
+    const nx = tank.x + d.dx * step;
+    const ny = tank.y + d.dy * step;
 
     if (this._canOccupy(nx, ny, tank)) {
       tank.x = nx;
       tank.y = ny;
-      const under = this._tileAt(Math.round(tank.y), Math.round(tank.x));
-      if (under === 'I') tank.iceSlideTimer = 0.22;
+      tank.animDist = (tank.animDist || 0) + step;
+      const sr = Math.min(25, Math.max(0, Math.round(tank.y * 2)));
+      const sc = Math.min(25, Math.max(0, Math.round(tank.x * 2)));
+      if (this._subTileAt(sr, sc) === 'I') tank.iceSlideTimer = 0.22;
       return true;
     }
 
-    // 若微小错位撞墙且距离整数道 <= 0.28，轻柔侧滑对正
     if (d.dx !== 0) {
-      const snapY = Math.round(tank.y);
-      if (Math.abs(snapY - tank.y) <= 0.28 && this._canOccupy(nx, snapY, tank)) {
+      const snapY = Math.round(tank.y * 2) / 2;
+      if (Math.abs(snapY - tank.y) <= 0.26 && this._canOccupy(nx, snapY, tank)) {
         tank.x = nx;
         tank.y = snapY;
+        tank.animDist = (tank.animDist || 0) + step;
         return true;
       }
     } else if (d.dy !== 0) {
-      const snapX = Math.round(tank.x);
-      if (Math.abs(snapX - tank.x) <= 0.28 && this._canOccupy(snapX, ny, tank)) {
+      const snapX = Math.round(tank.x * 2) / 2;
+      if (Math.abs(snapX - tank.x) <= 0.26 && this._canOccupy(snapX, ny, tank)) {
         tank.x = snapX;
         tank.y = ny;
+        tank.animDist = (tank.animDist || 0) + step;
         return true;
       }
     }
@@ -293,13 +383,14 @@ export class TankEngine {
     const p = s[playerId];
     if (!p || !p.alive || p.fireCd > 0) return null;
 
-    const maxActive = p.level >= 2 ? 2 : 1;
+    // 4 阶武器体系：1级单发慢炮 / 2级单发快炮 / 3级双连发 / 4级双连发+破钢墙
+    const maxActive = p.level >= 3 ? 2 : 1;
     const activeCount = s.bullets.filter((b) => b.owner === playerId).length;
     if (activeCount >= maxActive) return null;
 
     const d = TANK_DIRS[p.dir] || TANK_DIRS.up;
-    const speed = p.level >= 2 ? 10.6 : 8.5;
-    p.fireCd = p.level >= 2 ? 0.22 : 0.36;
+    const speed = p.level >= 4 ? 12.8 : p.level === 3 ? 12.4 : p.level === 2 ? 12.0 : 9.0;
+    p.fireCd = p.level >= 3 ? 0.2 : p.level === 2 ? 0.28 : 0.34;
     const bullet = {
       id: s.nextId++,
       owner: playerId,
@@ -319,7 +410,7 @@ export class TankEngine {
     const s = this.state;
     const d = TANK_DIRS[mon.dir] || TANK_DIRS.down;
     const spec = ENEMY_SPECS[mon.type] || ENEMY_SPECS.basic;
-    const bullet = {
+    s.bullets.push({
       id: s.nextId++,
       owner: `enemy-${mon.id}`,
       isPlayer: false,
@@ -328,8 +419,7 @@ export class TankEngine {
       y: mon.y + 0.5 + d.dy * 0.45,
       vx: d.dx * spec.bulletSpd,
       vy: d.dy * spec.bulletSpd
-    };
-    s.bullets.push(bullet);
+    });
   }
 
   spawnPowerup(type = null, x = null, y = null) {
@@ -356,7 +446,7 @@ export class TankEngine {
       type: chosenType,
       x: px,
       y: py,
-      life: 16
+      life: 18
     };
     s.powerups.push(item);
     return item;
@@ -366,46 +456,56 @@ export class TankEngine {
     const s = this.state;
     const meta = POWERUP_META[item.type] || POWERUP_META.star;
     const whoName = player.id === 'baba' ? '爸爸' : '佑佑';
-    this.spawnParticles(item.x, item.y, meta.color, 16, 'star');
-    this.addFloatingAlert(item.x, item.y, `${meta.icon} ${meta.name}!`, meta.color);
+    player.score = (player.score || 0) + 500;
+    this.addScorePopup(item.x + 0.5, item.y + 0.3, '500');
+    this.addFloatingAlert(item.x, item.y, `${meta.icon} ${meta.name}`, meta.color);
 
     if (item.type === 'star') {
-      player.level = Math.min(3, player.level + 1);
+      player.level = Math.min(4, player.level + 1);
       this.emit('sfx', { name: 'powerup' });
       const msg =
-        player.level >= 3
-          ? `太棒啦！${whoName}升到满级 3 星坦克，银色钢板墙也能打碎喽！`
-          : `${whoName}吃到星星升级成 ${player.level} 级连发坦克！`;
+        player.level >= 4
+          ? `${whoName}升到满级 4 阶战车，银色钢墙也能一炮击碎！`
+          : `${whoName}吃到星星升级至 ${player.level} 阶坦克！`;
       this.emit('voice', { text: msg, opts: { priority: true } });
-    } else if (item.type === 'shield') {
+    } else if (item.type === 'pistol') {
+      player.level = 4;
+      this.emit('sfx', { name: 'powerup' });
+      this.emit('voice', { text: `哇！${whoName}拿到超级手枪，直接满级 4 阶双连发打穿钢板！`, opts: { priority: true } });
+    } else if (item.type === 'ship') {
+      player.hasBoat = true;
+      this.emit('sfx', { name: 'powerup' });
+      this.emit('voice', { text: `${whoName}登上渡河轮船！可以直接开过蓝色水面，还能多挡一炮！`, opts: { priority: true } });
+    } else if (item.type === 'helmet' || item.type === 'shield') {
       player.shieldTimer = 10.0;
       this.emit('sfx', { name: 'powerup' });
-      this.emit('voice', { text: `${whoName}开启 10 秒彩虹无敌护盾！`, opts: { priority: true } });
+      this.emit('voice', { text: `${whoName}戴上无敌钢盔，10 秒内不怕炮弹！`, opts: { priority: true } });
     } else if (item.type === 'shovel') {
       this._setBaseFortress('S');
       s.shovelTimer = 15.0;
       this.emit('sfx', { name: 'shovelFortify' });
-      this.emit('voice', { text: '小铁锹启动！星鹰基地四周变成坚固钢板啦！', opts: { priority: true } });
+      this.emit('voice', { text: '基地铁锹生效！老鹰大本营 15 秒变成坚固钢板防线！', opts: { priority: true } });
     } else if (item.type === 'clock') {
-      s.freezeTimer = 8.0;
+      s.freezeTimer = 10.0;
       this.emit('sfx', { name: 'freezeClock' });
-      this.emit('voice', { text: '嘀嗒！定身时钟生效，坏坦克全部冻住 8 秒钟！', opts: { priority: true } });
-    } else if (item.type === 'bomb') {
+      this.emit('voice', { text: '嘀嗒！定身时钟冻结敌军 10 秒钟！', opts: { priority: true } });
+    } else if (item.type === 'bomb' || item.type === 'grenade') {
       this.emit('sfx', { name: 'tankBoom' });
       for (const e of s.enemies) {
         if (!e.alive) continue;
+        const spec = ENEMY_SPECS[e.type] || ENEMY_SPECS.basic;
         e.hp = 0;
         e.alive = false;
         player.kills += 1;
-        this.spawnParticles(e.x, e.y, '#fbbf24', 18, 'star');
-        this.spawnParticles(e.x, e.y, '#ec4899', 14);
+        player.score = (player.score || 0) + (spec.score || 100);
+        this.spawnExplosion(e.x + 0.5, e.y + 0.5, 'big');
       }
       s.enemies = s.enemies.filter((e) => e.alive);
-      this.emit('voice', { text: '轰隆隆！糖果超级炸弹清光屏幕上的敌人啦！', opts: { priority: true } });
-    } else if (item.type === 'life') {
+      this.emit('voice', { text: '轰隆隆！全清手雷把场上的敌军坦克全部炸飞啦！', opts: { priority: true } });
+    } else if (item.type === 'tank' || item.type === 'life') {
       player.lives = Math.min(9, player.lives + 1);
-      this.emit('sfx', { name: 'powerup' });
-      this.emit('voice', { text: `${whoName}多了一颗红心生命！`, opts: { priority: true } });
+      this.emit('sfx', { name: 'tank1Up' });
+      this.emit('voice', { text: `${whoName}获得 1UP 奖命坦克，生命加一！`, opts: { priority: true } });
     }
 
     this.emit('hud');
@@ -414,82 +514,119 @@ export class TankEngine {
 
   _setBaseFortress(tileChar) {
     const s = this.state;
-    if (!s) return;
-    for (const [r, c] of BASE_RING) {
-      if (s.grid[r] && s.grid[r][c] !== 'E') {
-        s.grid[r][c] = tileChar;
+    if (!s || !s.subGrid) return;
+    for (const [sr, sc] of BASE_SUB_RING) {
+      if (s.subGrid[sr] && s.subGrid[sr][sc] !== 'E') {
+        s.subGrid[sr][sc] = tileChar;
       }
     }
+    this._syncCoarseGrid();
   }
 
-  _trySpawnEnemy() {
+  _queueNextSpawn() {
     const s = this.state;
-    if (!s.enemyQueue.length || s.enemies.length >= 4) return;
+    const activeCount = s.enemies.length + s.pendingSpawns.length;
+    if (!s.enemyQueue.length || activeCount >= 4) return;
     for (let attempt = 0; attempt < ENEMY_SPAWNS.length; attempt++) {
       const sp = ENEMY_SPAWNS[(s.spawnCursor + attempt) % ENEMY_SPAWNS.length];
-      if (!this._canOccupy(sp.x, sp.y)) continue;
+      const occupiedPending = s.pendingSpawns.some(
+        (ps) => Math.abs(ps.x - sp.x) < 0.9 && Math.abs(ps.y - sp.y) < 0.9
+      );
+      if (occupiedPending || !this._canOccupy(sp.x, sp.y)) continue;
       s.spawnCursor = (s.spawnCursor + attempt + 1) % ENEMY_SPAWNS.length;
       const type = s.enemyQueue.shift();
-      const spec = ENEMY_SPECS[type] || ENEMY_SPECS.basic;
-      const id = s.nextId++;
-      const bonusDrop = type === 'armor' || id % 4 === 0;
-      s.enemies.push({
-        id,
+      s.spawnedCount += 1;
+      const bonusDrop = type === 'armor' || s.spawnedCount % 4 === 0;
+      s.pendingSpawns.push({
+        id: s.nextId++,
         type,
         x: sp.x,
         y: sp.y,
-        dir: 'down',
-        hp: spec.hp,
-        maxHp: spec.hp,
-        speed: spec.speed,
-        fireCd: 0.7 + Math.random() * 0.6,
-        turnTimer: 0.8 + Math.random() * 1.4,
         bonusDrop,
-        alive: true
+        timer: 0.55
       });
-      this.spawnParticles(sp.x, sp.y, '#c084fc', 8, 'star');
+      this.emit('hud');
       return;
     }
+  }
+
+  _materializeSpawn(ps) {
+    const s = this.state;
+    const spec = ENEMY_SPECS[ps.type] || ENEMY_SPECS.basic;
+    s.enemies.push({
+      id: ps.id,
+      type: ps.type,
+      x: ps.x,
+      y: ps.y,
+      dir: 'down',
+      hp: spec.hp,
+      maxHp: spec.hp,
+      speed: spec.speed,
+      fireCd: 0.7 + Math.random() * 0.6,
+      turnTimer: 0.8 + Math.random() * 1.4,
+      bonusDrop: ps.bonusDrop,
+      alive: true,
+      animDist: 0
+    });
   }
 
   _hitPlayer(p) {
     const s = this.state;
     if (!p || !p.alive || p.shieldTimer > 0) return;
+
+    // 渡河轮船机制：被击中时先失去轮船保护并短暂无敌，保留生命与武器等级！
+    if (p.hasBoat) {
+      p.hasBoat = false;
+      p.shieldTimer = 1.4;
+      this.emit('sfx', { name: 'steelClang' });
+      this.spawnExplosion(p.x + 0.5, p.y + 0.5, 'small');
+      this.addFloatingAlert(p.x, p.y, '🚢 轮船挡下1炮!', '#38bdf8');
+      this.emit('hud');
+      return;
+    }
+
     this.emit('sfx', { name: 'tankBoom' });
-    this.spawnParticles(p.x, p.y, '#f97316', 18, 'star');
+    this.spawnExplosion(p.x + 0.5, p.y + 0.5, 'big');
     p.lives -= 1;
     p.level = 1;
     p.alive = false;
     if (p.lives > 0) {
       p.respawnTimer = 1.1;
-      this.addFloatingAlert(p.x, p.y, '💫 重整出击!', '#3b82f6');
+      this.addFloatingAlert(p.x, p.y, '💫 重整出击', '#E79C21');
     } else {
-      this.addFloatingAlert(p.x, p.y, '💤 休息啦', '#ef4444');
+      this.addFloatingAlert(p.x, p.y, '💥 战车受损', '#ef4444');
     }
     this.emit('hud');
 
     const anyAliveOrRespawning = [s.youyou, s.baba].some((t) => t.lives > 0);
     if (!anyAliveOrRespawning) {
-      this._triggerDefeat('坦克体力耗尽啦，再试一次马上就能赢！');
+      this._triggerDefeat('坦克生命耗尽啦，再试一次守住老鹰基地！');
     }
   }
 
   _hitEnemy(mon, ownerId) {
     const s = this.state;
+    if (mon.bonusDrop) {
+      mon.bonusDrop = false;
+      this.spawnPowerup();
+      this.emit('sfx', { name: 'powerup' });
+    }
     mon.hp -= 1;
     if (mon.hp > 0) {
       this.emit('sfx', { name: 'steelClang' });
-      this.spawnParticles(mon.x, mon.y, '#fde047', 8);
+      this.spawnExplosion(mon.x + 0.5, mon.y + 0.5, 'small');
       return;
     }
     mon.alive = false;
-    if (s[ownerId]) s[ownerId].kills += 1;
-    this.emit('sfx', { name: 'tankBoom' });
-    this.spawnParticles(mon.x, mon.y, '#ec4899', 18, 'star');
-    this.spawnParticles(mon.x, mon.y, '#fbbf24', 12, 'star');
-    if (mon.bonusDrop) {
-      this.spawnPowerup();
+    const spec = ENEMY_SPECS[mon.type] || ENEMY_SPECS.basic;
+    const pts = spec.score || 100;
+    if (s[ownerId]) {
+      s[ownerId].kills += 1;
+      s[ownerId].score = (s[ownerId].score || 0) + pts;
     }
+    this.emit('sfx', { name: 'tankBoom' });
+    this.spawnExplosion(mon.x + 0.5, mon.y + 0.5, 'big');
+    this.addScorePopup(mon.x + 0.5, mon.y + 0.35, String(pts));
     s.enemies = s.enemies.filter((e) => e.alive);
     this.emit('hud');
     this._checkVictory();
@@ -507,17 +644,17 @@ export class TankEngine {
   _checkVictory() {
     const s = this.state;
     if (!s || s.won || s.lost) return;
-    if (s.enemyQueue.length === 0 && s.enemies.length === 0) {
+    if (s.enemyQueue.length === 0 && s.pendingSpawns.length === 0 && s.enemies.length === 0) {
       s.won = true;
       this.emit('sfx', { name: 'victory' });
-      this.spawnParticles(6, 6, '#fde047', 28, 'star');
-      this.spawnParticles(6, 6, '#38bdf8', 22, 'star');
+      this.spawnExplosion(6.5, 6.5, 'big');
       this.emit('victory', {
         stage: s.stage,
-        stars: this._computeStageStars()
+        stars: this._computeStageStars(),
+        score: (s.youyou.score || 0) + (s.baba.score || 0)
       });
       this.emit('voice', {
-        text: '太厉害啦！全部坏坦克都被打跑啦，星鹰基地平平安安！',
+        text: '太棒啦！全部敌方坦克已被消灭，老鹰大本营安全过关！',
         opts: { priority: true, clipKey: 'victory' }
       });
     }
@@ -532,6 +669,70 @@ export class TankEngine {
     if (lives >= min3) return 3;
     if (lives >= min2) return 2;
     return 1;
+  }
+
+  _resolveBulletTerrain(b) {
+    const s = this.state;
+    const sr = Math.floor(b.y * 2);
+    const sc = Math.floor(b.x * 2);
+    const isHoriz = Math.abs(b.vx) > Math.abs(b.vy);
+
+    const targets = isHoriz
+      ? [
+          [Math.max(0, Math.min(25, Math.floor(b.y * 2 - 0.45))), sc],
+          [Math.max(0, Math.min(25, Math.floor(b.y * 2 + 0.45))), sc]
+        ]
+      : [
+          [sr, Math.max(0, Math.min(25, Math.floor(b.x * 2 - 0.45)))],
+          [sr, Math.max(0, Math.min(25, Math.floor(b.x * 2 + 0.45)))]
+        ];
+
+    let hitAny = false;
+    let brokeBrick = false;
+    let hitSteel = false;
+    let brokeSteel = false;
+    let hitEagle = false;
+
+    for (const [tr, tc] of targets) {
+      const ch = this._subTileAt(tr, tc);
+      if (ch === 'E') {
+        hitEagle = true;
+        hitAny = true;
+      } else if (ch === 'B') {
+        s.subGrid[tr][tc] = '.';
+        brokeBrick = true;
+        hitAny = true;
+      } else if (ch === 'S') {
+        hitAny = true;
+        if (b.isPlayer && b.level >= 4) {
+          s.subGrid[tr][tc] = '.';
+          brokeSteel = true;
+        } else {
+          hitSteel = true;
+        }
+      }
+    }
+
+    if (!hitAny) return false;
+
+    if (hitEagle) {
+      s.base.alive = false;
+      b.dead = true;
+      this.spawnExplosion(6.5, 12.5, 'big');
+      this._triggerDefeat('老鹰大本营被击中啦，记住守好基地再来一局！');
+      return true;
+    }
+
+    this._syncCoarseGrid();
+    if (brokeBrick || brokeSteel) {
+      this.emit('sfx', { name: 'brickBreak' });
+      this.spawnExplosion(b.x, b.y, 'small');
+    } else if (hitSteel) {
+      if (b.isPlayer) this.emit('sfx', { name: 'steelClang' });
+      this.spawnExplosion(b.x, b.y, 'small');
+    }
+    b.dead = true;
+    return true;
   }
 
   update(dt) {
@@ -580,7 +781,7 @@ export class TankEngine {
         inp.fire = false;
       }
 
-      // 捡取地图道具
+      // 捡取道具
       for (let i = s.powerups.length - 1; i >= 0; i--) {
         const item = s.powerups[i];
         if (Math.hypot(item.x - p.x, item.y - p.y) < 0.72) {
@@ -596,15 +797,29 @@ export class TankEngine {
       if (s.powerups[i].life <= 0) s.powerups.splice(i, 1);
     }
 
-    // 3. 敌方刷新与 AI 巡逻开炮
-    if (s.enemyQueue.length > 0 && s.enemies.length < 4) {
-      s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0) {
-        this._trySpawnEnemy();
-        s.spawnTimer = 1.9;
+    // 3. 敌军出生闪烁星与实化
+    for (let i = s.pendingSpawns.length - 1; i >= 0; i--) {
+      const ps = s.pendingSpawns[i];
+      ps.timer -= dt;
+      if (ps.timer <= 0) {
+        if (this._canOccupy(ps.x, ps.y)) {
+          s.pendingSpawns.splice(i, 1);
+          this._materializeSpawn(ps);
+        } else {
+          ps.timer = 0.25;
+        }
       }
     }
 
+    if (s.enemyQueue.length > 0 && s.enemies.length + s.pendingSpawns.length < 4) {
+      s.spawnTimer -= dt;
+      if (s.spawnTimer <= 0) {
+        this._queueNextSpawn();
+        s.spawnTimer = 1.65;
+      }
+    }
+
+    // 4. 敌方巡逻 AI
     if (s.freezeTimer <= 0) {
       const dirList = ['down', 'left', 'right', 'up'];
       for (const mon of s.enemies) {
@@ -612,12 +827,11 @@ export class TankEngine {
         mon.turnTimer -= dt;
         const moved = this.moveTank(mon, mon.dir, dt);
         if (!moved || mon.turnTimer <= 0) {
-          // 轻微偏向南方星鹰基地与玩家方向，保持紧凑趣味战局
           const prefer = [];
           if (mon.y < 11) prefer.push('down');
           if (mon.x < s.base.c) prefer.push('right');
           if (mon.x > s.base.c) prefer.push('left');
-          const pool = Math.random() < 0.55 && prefer.length ? prefer : dirList;
+          const pool = Math.random() < 0.56 && prefer.length ? prefer : dirList;
           mon.dir = pool[Math.floor(Math.random() * pool.length)];
           mon.turnTimer = 0.7 + Math.random() * 1.3;
         }
@@ -630,7 +844,7 @@ export class TankEngine {
       }
     }
 
-    // 4. 子弹移动与碰撞
+    // 5. 子弹步进与半格地形/坦克碰撞
     for (let i = s.bullets.length - 1; i >= 0; i--) {
       const b = s.bullets[i];
       if (!b || b.dead) continue;
@@ -639,39 +853,15 @@ export class TankEngine {
 
       if (b.x < 0 || b.y < 0 || b.x >= s.size || b.y >= s.size) {
         b.dead = true;
+        this.spawnExplosion(
+          Math.max(0.2, Math.min(s.size - 0.2, b.x)),
+          Math.max(0.2, Math.min(s.size - 0.2, b.y)),
+          'small'
+        );
         continue;
       }
 
-      // 撞击地形格子
-      const r = Math.floor(b.y);
-      const c = Math.floor(b.x);
-      const ch = this._tileAt(r, c);
-      if (ch === 'B') {
-        s.grid[r][c] = '.';
-        this.emit('sfx', { name: 'brickBreak' });
-        this.spawnParticles(c, r, '#e76f51', 8);
-        b.dead = true;
-        continue;
-      }
-      if (ch === 'S') {
-        if (b.isPlayer && b.level >= 3) {
-          s.grid[r][c] = '.';
-          this.emit('sfx', { name: 'brickBreak' });
-          this.spawnParticles(c, r, '#cbd5e1', 12, 'star');
-        } else {
-          if (b.isPlayer) this.emit('sfx', { name: 'steelClang' });
-          this.spawnParticles(c, r, '#f8fafc', 5);
-        }
-        b.dead = true;
-        continue;
-      }
-      if (ch === 'E') {
-        s.base.alive = false;
-        b.dead = true;
-        this.spawnParticles(c, r, '#ef4444', 24, 'star');
-        this._triggerDefeat('星鹰大本营被击中啦，记住保护好底部城堡再来一局！');
-        continue;
-      }
+      if (this._resolveBulletTerrain(b)) continue;
 
       // 子弹对撞抵消
       for (let j = i - 1; j >= 0; j--) {
@@ -680,7 +870,7 @@ export class TankEngine {
         if (Math.hypot(o.x - b.x, o.y - b.y) < 0.34) {
           o.dead = true;
           b.dead = true;
-          this.spawnParticles(b.x - 0.5, b.y - 0.5, '#fde047', 6);
+          this.spawnExplosion(b.x, b.y, 'small');
           break;
         }
       }

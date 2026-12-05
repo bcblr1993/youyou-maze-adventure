@@ -1349,6 +1349,14 @@ body {
   padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px));
   gap: 6px;
   overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #27272a 0%, #141418 100%);
+}
+
+.tank-topbar {
+  background: rgba(39, 39, 42, 0.92);
+  border-radius: 16px;
+  padding: 4px 8px;
+  border: 1.5px solid #52525b;
 }
 
 .tank-stage {
@@ -1361,12 +1369,14 @@ body {
 }
 
 #tank-canvas {
-  background: #fff9ef;
-  border-radius: 20px;
-  border: 2px solid #ffffff;
-  box-shadow: var(--shadow-lg);
+  background: #636363;
+  border-radius: 6px;
+  border: 3px solid #9ca3af;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   touch-action: none;
   display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .tank-touch-bar {
@@ -1378,9 +1388,10 @@ body {
   width: 100%;
   margin: 0 auto;
   padding: 6px 14px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(39, 39, 42, 0.94);
+  border: 2px solid #52525b;
   border-radius: 22px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
   gap: 12px;
 }
 
@@ -1393,10 +1404,11 @@ body {
 
 .tank-pad-btn {
   border: none;
-  border-radius: 13px;
-  background: #eff6ff;
+  border-radius: 12px;
+  background: #3f3f46;
+  color: #ffffff;
   font-size: 20px;
-  box-shadow: 0 3px 0 #bfdbfe;
+  box-shadow: 0 3px 0 #18181b;
   cursor: pointer;
   touch-action: none;
   display: flex;
@@ -1406,7 +1418,7 @@ body {
 
 .tank-pad-btn:active {
   transform: translateY(2px);
-  background: #dbeafe;
+  background: #52525b;
 }
 
 .tank-up { grid-column: 2; grid-row: 1; }
@@ -1425,16 +1437,16 @@ body {
   width: 104px;
   height: 76px;
   border-radius: 24px;
-  background: linear-gradient(135deg, #ff8559, #ef4444);
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
   color: #ffffff;
   font-size: 18px;
   font-weight: 900;
-  box-shadow: 0 5px 0 #b91c1c, 0 8px 18px rgba(239, 68, 68, 0.28);
+  box-shadow: 0 5px 0 #7f1d1d, 0 8px 18px rgba(239, 68, 68, 0.32);
 }
 
 .tank-levels-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 12px 0 18px;
 }
