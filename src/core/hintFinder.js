@@ -77,6 +77,142 @@ export function bfsPath(
   return null;
 }
 
+export function findWalkPath(state, startR, startC, targetR, targetC, playerWater = 0) {
+  if (!state || (startR === targetR && startC === targetC)) {
+    return { path: [], exact: true, dest: { r: targetR, c: targetC } };
+  }
+
+  const startW = Math.max(0, Math.min(4, playerWater || 0));
+  const startKey = `${startR},${startC},${startW}`;
+  const bestCost = new Map([[startKey, 0]]);
+  const parent = new Map();
+  const nodes = [{ r: startR, c: startC, w: startW, cost: 0, key: startKey }];
+
+  const reconstruct = (endKey) => {
+    const path = [];
+    let cur = endKey;
+    while (cur && cur !== startKey) {
+      const link = parent.get(cur);
+      if (!link) break;
+      path.unshift({ r: link.stepR, c: link.stepC });
+      cur = link.prevKey;
+    }
+    return path;
+  };
+
+  while (nodes.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < nodes.length; i++) {
+      if (nodes[i].cost < nodes[bestIdx].cost) bestIdx = i;
+    }
+    const cur = nodes.splice(bestIdx, 1)[0];
+    if (cur.cost > (bestCost.get(cur.key) ?? Infinity)) continue;
+
+    if (cur.key !== startKey && cur.r === targetR && cur.c === targetC) {
+      return {
+        path: reconstruct(cur.key),
+        exact: true,
+        dest: { r: targetR, c: targetC }
+      };
+    }
+
+    for (const d of Object.values(DIRS)) {
+      const nr = cur.r + d.dr;
+      const nc = cur.c + d.dc;
+      if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) continue;
+
+      const ch = state.grid[nr][nc];
+      if (ch === '#') continue;
+
+      const isGoalTile = nr === targetR && nc === targetC;
+
+      if (ch === 'T' && !isGoalTile) {
+        const partner = _findPortalPartner(state, nr, nc);
+        if (partner) {
+          const nextCost = cur.cost + 2;
+          const pKey = `${partner.r},${partner.c},${cur.w}`;
+          if (nextCost < (bestCost.get(pKey) ?? Infinity)) {
+            bestCost.set(pKey, nextCost);
+            parent.set(pKey, { prevKey: cur.key, stepR: nr, stepC: nc });
+            nodes.push({ r: partner.r, c: partner.c, w: cur.w, cost: nextCost, key: pKey });
+          }
+          continue;
+        }
+      }
+
+      let nw = cur.w;
+      let stepCost = 1;
+      if (ch === 'V') {
+        if (cur.w >= 1) {
+          nw = cur.w - 1;
+          stepCost = 20; // 尽量优先绕开火山，只有必经之路或绕太远时才消耗魔法药水
+        } else if (isGoalTile && cur.key === startKey) {
+          stepCost = 20; // 就在火山旁直接点它时允许轻轻碰一下提示烫到了
+        } else {
+          continue;
+        }
+      }
+
+      if (!isGoalTile) {
+        if (ch === 'K') continue;
+        if (ch === 'S' && !state.redSpikesOff) continue;
+        if (ch === 's' && !state.blueSpikesOff) continue;
+        if (state.bombs?.some((b) => b.active && b.r === nr && b.c === nc)) continue;
+        if (state.monsters?.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
+      }
+
+      const nextCost = cur.cost + stepCost;
+      const nKey = `${nr},${nc},${nw}`;
+      if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
+        bestCost.set(nKey, nextCost);
+        parent.set(nKey, { prevKey: cur.key, stepR: nr, stepC: nc });
+        nodes.push({ r: nr, c: nc, w: nw, cost: nextCost, key: nKey });
+      }
+    }
+  }
+
+  // 若点击格暂时隔墙/机关过不去，智能走到距离目标最近的可到达格子！
+  const startDist = Math.abs(startR - targetR) + Math.abs(startC - targetC);
+  let fallbackKey = null;
+  let fallbackDest = null;
+  let fallbackScore = null;
+
+  for (const [key, cost] of bestCost.entries()) {
+    if (key === startKey) continue;
+    const [rStr, cStr] = key.split(',');
+    const r = Number(rStr);
+    const c = Number(cStr);
+    if (r === startR && c === startC) continue;
+    const ch = state.grid[r][c];
+    if (ch === '#' || ch === 'K' || ch === 'V') continue;
+    if ((ch === 'S' && !state.redSpikesOff) || (ch === 's' && !state.blueSpikesOff)) continue;
+
+    const manhattan = Math.abs(r - targetR) + Math.abs(c - targetC);
+    if (manhattan >= startDist) continue;
+    const euclid = (r - targetR) ** 2 + (c - targetC) ** 2;
+    const score = [manhattan, euclid, cost];
+    if (
+      !fallbackScore ||
+      score[0] < fallbackScore[0] ||
+      (score[0] === fallbackScore[0] && score[1] < fallbackScore[1]) ||
+      (score[0] === fallbackScore[0] && score[1] === fallbackScore[1] && score[2] < fallbackScore[2])
+    ) {
+      fallbackScore = score;
+      fallbackKey = key;
+      fallbackDest = { r, c };
+    }
+  }
+
+  if (fallbackKey) {
+    return {
+      path: reconstruct(fallbackKey),
+      exact: false,
+      dest: fallbackDest
+    };
+  }
+  return { path: [], exact: false, dest: null };
+}
+
 export function findSmartHint(state) {
   const y = state.youyou;
   let path = null;

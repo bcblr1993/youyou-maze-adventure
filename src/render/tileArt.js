@@ -61,6 +61,26 @@ export const THEME_PALETTES = {
     wallSide: '#9d174d',
     wallHighlight: '#fbcfe8',
     wallOutline: '#831843'
+  },
+  ice: {
+    floorA: '#f0f9ff',
+    floorB: '#e0f2fe',
+    floorSpeck: '#bae6fd',
+    wallTopA: '#60a5fa',
+    wallTopB: '#2563eb',
+    wallSide: '#1e3a8a',
+    wallHighlight: '#dbeafe',
+    wallOutline: '#172554'
+  },
+  royal: {
+    floorA: '#fffbeb',
+    floorB: '#fef3c7',
+    floorSpeck: '#fde68a',
+    wallTopA: '#f59e0b',
+    wallTopB: '#d97706',
+    wallSide: '#92400e',
+    wallHighlight: '#fef08a',
+    wallOutline: '#78350f'
   }
 };
 
@@ -226,6 +246,23 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
     if (seed > 0.66) {
       ctx.fillStyle = seed > 0.84 ? '#fde047' : '#fbcfe8';
       drawStarShape(ctx, cx, cy, ts * 0.095, ts * 0.042);
+      ctx.fill();
+    }
+  } else if (theme === 'ice') {
+    if (seed > 0.66) {
+      ctx.fillStyle = seed > 0.84 ? '#ffffff' : '#bae6fd';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.13);
+      ctx.lineTo(cx + ts * 0.09, cy);
+      ctx.lineTo(cx, cy + ts * 0.13);
+      ctx.lineTo(cx - ts * 0.09, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (theme === 'royal') {
+    if (seed > 0.66) {
+      ctx.fillStyle = seed > 0.84 ? '#fef08a' : '#fde68a';
+      drawStarShape(ctx, cx, cy, ts * 0.1, ts * 0.044);
       ctx.fill();
     }
   }
@@ -552,18 +589,50 @@ export function drawSpikes(ctx, x, y, ts, isRed, disabled, time) {
   const color = isRed ? '#ef4444' : '#3b82f6';
   const dark = isRed ? '#b91c1c' : '#1d4ed8';
 
+  if (disabled) {
+    // 安全收起后的薄荷绿踏板（无文字，纯粹直观的凹槽+嫩芽安全图示）
+    ctx.fillStyle = '#dcfce7';
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = Math.max(1.4, ts * 0.032);
+    roundRect(ctx, x + ts * 0.14, y + ts * 0.14, ts * 0.72, ts * 0.72, ts * 0.18);
+    ctx.fill();
+    ctx.stroke();
+
+    // 四个小铆钉
+    ctx.fillStyle = '#64748b';
+    for (const [rx, ry] of [
+      [-0.24, -0.24],
+      [0.24, -0.24],
+      [-0.24, 0.24],
+      [0.24, 0.24]
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + rx * ts, cy + ry * ts, ts * 0.028, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 三条尖刺缩回地下的平齐凹槽
+    for (const ox of [-ts * 0.18, 0, ts * 0.18]) {
+      ctx.fillStyle = '#94a3b8';
+      roundRect(ctx, cx + ox - ts * 0.06, cy - ts * 0.07, ts * 0.12, ts * 0.16, ts * 0.05);
+      ctx.fill();
+
+      ctx.fillStyle = isRed ? 'rgba(239, 68, 68, 0.28)' : 'rgba(59, 130, 246, 0.28)';
+      ctx.beginPath();
+      ctx.arc(cx + ox, cy + ts * 0.01, ts * 0.036, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 右上角一颗小小的安全嫩绿星点
+    ctx.fillStyle = '#22c55e';
+    drawStarShape(ctx, cx + ts * 0.18, cy - ts * 0.18, ts * 0.068, ts * 0.03);
+    ctx.fill();
+    return;
+  }
+
   ctx.fillStyle = '#cbd5e1';
   roundRect(ctx, x + ts * 0.14, y + ts * 0.14, ts * 0.72, ts * 0.72, ts * 0.16);
   ctx.fill();
-
-  if (disabled) {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `800 ${Math.round(ts * 0.2)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('已关', cx, cy);
-    return;
-  }
 
   const bob = Math.sin(time * 0.008) * (ts * 0.04);
   ctx.fillStyle = color;

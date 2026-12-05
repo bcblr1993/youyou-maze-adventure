@@ -4,8 +4,8 @@ import { LEVELS } from '../src/levels/levels.js';
 import { validateLevel } from '../src/levels/validator.js';
 import { generateEndlessLevel } from '../src/levels/endlessGenerator.js';
 
-test('all 24 handcrafted levels exist and pass strict 1P/2P solvability validation', () => {
-  assert.equal(LEVELS.length, 24);
+test('all 32 handcrafted levels exist and pass strict 1P/2P solvability validation', () => {
+  assert.equal(LEVELS.length, 32);
   for (const level of LEVELS) {
     const result = validateLevel(level);
     assert.equal(
@@ -16,7 +16,7 @@ test('all 24 handcrafted levels exist and pass strict 1P/2P solvability validati
   }
 });
 
-test('every level has 1 water pool, at most 1 spike trap, 1..3 stars, valid portals, and keys on levels 5..16', () => {
+test('every level has 1 water pool, at most 1 spike trap, 1..3 stars, valid portals, and keys on levels 5..32', () => {
   for (const level of LEVELS) {
     const flat = level.grid.join('');
     const wCount = [...flat].filter((c) => c === 'W').length;

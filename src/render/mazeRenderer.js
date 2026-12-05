@@ -82,7 +82,7 @@ export class MazeRenderer {
     return { c, r, fx: gx - c, fy: gy - r };
   }
 
-  render(state, time, walkTarget = null, walkQueue = []) {
+  render(state, time, walkTarget = null, walkQueue = [], activeActor = 'youyou') {
     const ctx = this.ctx;
     const ts = this.tileSize;
     const pad = this.padding;
@@ -113,28 +113,57 @@ export class MazeRenderer {
       }
     }
 
-    // 2. 点击自动行走路径点与目标光圈
+    // 2. 点击自动行走流光虚线路径与目标光圈
     if (walkQueue && walkQueue.length > 0) {
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.34)';
+      const actorPos = state[activeActor] || state.youyou;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.52)';
+      ctx.lineWidth = Math.max(2.5, ts * 0.065);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([5, 6]);
+      ctx.lineDashOffset = -(time * 0.03);
+      ctx.beginPath();
+      let prevR = actorPos.r;
+      let prevC = actorPos.c;
+      ctx.moveTo(pad + (prevC + 0.5) * ts, pad + (prevR + 0.5) * ts);
+      for (const step of walkQueue) {
+        const sx = pad + (step.c + 0.5) * ts;
+        const sy = pad + (step.r + 0.5) * ts;
+        if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) > 1) {
+          ctx.moveTo(sx, sy);
+        } else {
+          ctx.lineTo(sx, sy);
+        }
+        prevR = step.r;
+        prevC = step.c;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
       for (const step of walkQueue) {
         ctx.beginPath();
-        ctx.arc(pad + (step.c + 0.5) * ts, pad + (step.r + 0.5) * ts, ts * 0.1, 0, Math.PI * 2);
+        ctx.arc(pad + (step.c + 0.5) * ts, pad + (step.r + 0.5) * ts, ts * 0.08, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
     }
     if (walkTarget) {
       const pulse = (Math.sin(time * 0.01) + 1) * 0.5;
-      ctx.strokeStyle = `rgba(59, 130, 246, ${0.45 + pulse * 0.45})`;
+      const tx = pad + (walkTarget.c + 0.5) * ts;
+      const ty = pad + (walkTarget.r + 0.5) * ts;
+      ctx.save();
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + pulse * 0.14})`;
+      ctx.beginPath();
+      ctx.arc(tx, ty, ts * (0.34 + pulse * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(14, 165, 233, ${0.55 + pulse * 0.4})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(
-        pad + (walkTarget.c + 0.5) * ts,
-        pad + (walkTarget.r + 0.5) * ts,
-        ts * (0.28 + pulse * 0.08),
-        0,
-        Math.PI * 2
-      );
+      ctx.arc(tx, ty, ts * (0.26 + pulse * 0.06), 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
 
     // 3. 开关导引虚线

@@ -1,6 +1,6 @@
 import { DIRS, GUN_TIERS } from './constants.js';
 import { CHAPTERS } from '../levels/chapters.js';
-import { bfsPath, findSmartHint } from './hintFinder.js';
+import { bfsPath, findWalkPath, findSmartHint } from './hintFinder.js';
 
 export class GameEngine {
   constructor(onEvent = () => {}) {
@@ -285,24 +285,36 @@ export class GameEngine {
     }
   }
 
-  computeWalkPath(playerId, targetR, targetC) {
+  computeWalkPlan(playerId, targetR, targetC) {
     const s = this.state;
-    if (!s || s.won) return null;
+    if (!s || s.won) return { path: [], exact: false, dest: null };
     const p = s[playerId];
-    if (p.r === targetR && p.c === targetC) return [];
-    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true, true, p.water);
-    if (path && path.length > 0) return path;
+    if (p.r === targetR && p.c === targetC) {
+      return { path: [], exact: true, dest: { r: targetR, c: targetC } };
+    }
 
-    // 若未找到无障碍路径，仍然尝试朝相邻点击方向迈一步
+    const plan = findWalkPath(s, p.r, p.c, targetR, targetC, p.water);
+    if (plan.path.length > 0) return plan;
+
+    // 若点击紧邻自己的障碍格（如门前石墙/尖刺），允许迈 1 步触发互动提示
     const dr = targetR - p.r;
     const dc = targetC - p.c;
     if (Math.abs(dr) + Math.abs(dc) === 1) {
-      return [{ r: targetR, c: targetC }];
+      return {
+        path: [{ r: targetR, c: targetC }],
+        exact: false,
+        dest: { r: targetR, c: targetC }
+      };
     }
-    if (Math.abs(dr) >= Math.abs(dc)) {
-      return [{ r: p.r + Math.sign(dr), c: p.c }];
-    }
-    return [{ r: p.r, c: p.c + Math.sign(dc) }];
+    return { path: [], exact: false, dest: null };
+  }
+
+  computeWalkPath(playerId, targetR, targetC) {
+    const s = this.state;
+    if (!s || s.won) return null;
+    const plan = this.computeWalkPlan(playerId, targetR, targetC);
+    if (plan.path.length > 0) return plan.path;
+    return s[playerId].r === targetR && s[playerId].c === targetC ? [] : null;
   }
 
   stepTowardTile(playerId, targetR, targetC) {

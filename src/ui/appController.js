@@ -667,12 +667,12 @@ export class AppController {
         return;
       }
 
-      const path = this.engine.computeWalkPath(actor, tile.r, tile.c);
-      if (!path || path.length === 0) return;
+      const plan = this.engine.computeWalkPlan(actor, tile.r, tile.c);
+      if (!plan || !plan.path || plan.path.length === 0) return;
 
-      // 立即走第一步，剩余步数沿蓝色路径圆点精准连贯走过去
-      this.walkTarget = { r: tile.r, c: tile.c };
-      this.walkQueue = path;
+      // 立即走第一步，剩余步数沿蓝光虚线路径流畅连贯走过去
+      this.walkTarget = plan.dest || { r: tile.r, c: tile.c };
+      this.walkQueue = plan.path;
       this.walkAccum = 0;
       this.walkWaitTicks = 0;
       this._advanceWalkStep(actor);
@@ -1287,7 +1287,7 @@ export class AppController {
       } else if (this.currentScreen === 'game' && this.engine.state) {
         if (this.walkQueue.length > 0 && !this.engine.state.won) {
           this.walkAccum += dt;
-          if (this.walkAccum >= 0.145) {
+          if (this.walkAccum >= 0.125) {
             this.walkAccum = 0;
             this._advanceWalkStep(this._getActiveActor());
           }
@@ -1305,7 +1305,7 @@ export class AppController {
             }
           }
         }
-        this.renderer.render(this.engine.state, now, this.walkTarget, this.walkQueue);
+        this.renderer.render(this.engine.state, now, this.walkTarget, this.walkQueue, this._getActiveActor());
       }
 
       requestAnimationFrame(tick);

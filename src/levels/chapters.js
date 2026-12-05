@@ -90,5 +90,37 @@ export const CHAPTERS = [
       title: '彩虹王者终极城开启！',
       desc: '这是最考验智慧的大迷宫！祝佑佑和爸爸配合默契，打败所有调皮小怪兽成为迷宫大王者！'
     }
+  },
+  {
+    id: 7,
+    title: '第7章 · 冰雪水晶迷宫',
+    shortTitle: '冰雪水晶岛',
+    emoji: '❄️',
+    theme: 'ice',
+    banner: 'starlight',
+    islandColor: '#dbeafe',
+    accentColor: '#2563eb',
+    desc: '踏入更大的冰雪水晶迷阵！巧妙绕路、推开双石门与迎战巡逻怪兽！',
+    tutorial: {
+      emoji: '❄️💎',
+      title: '冰雪水晶岛解锁啦！',
+      desc: '欢迎来到第7章冰雪水晶大迷宫！这里有超宽17列冰原回廊，点一下目的地就能自动绕路走过去哦！'
+    }
+  },
+  {
+    id: 8,
+    title: '第8章 · 星空魔法大师殿',
+    shortTitle: '星光大师殿',
+    emoji: '👑',
+    theme: 'royal',
+    banner: 'canyon',
+    islandColor: '#fef3c7',
+    accentColor: '#d97706',
+    desc: '15×17 传奇终极神殿！多达13座火山与6只怪兽等你创造大冒险传奇！',
+    tutorial: {
+      emoji: '👑✨',
+      title: '星空魔法大师殿开启！',
+      desc: '欢迎挑战最终传奇大师殿！收集星星多装魔法药水，用炫酷追踪手枪击退怪兽冲向皇家终点门吧！'
+    }
   }
 ];

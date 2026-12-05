@@ -361,3 +361,39 @@ test('touching/bumping a monster or tapping it directly fires guided star bolts 
   const corridorMon = s.monsters.find((m) => m.r === 1 && m.c === 5);
   assert.equal(corridorMon.hp, 0);
 });
+
+test('smart computeWalkPlan avoids wasting magic potion when open corridor exists and approaches unreachable targets', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 90,
+    chapter: 1,
+    name: 'Smart Walk Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YWV....#',
+      '#.#..####',
+      '#....#SG#',
+      '#.D...###',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Collect 1 magic potion at (1,2)
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(s.youyou.water, 1);
+
+  // Target (1,4): open corridor (1,2)->(1,1)->(2,1)->(3,1)->(3,2)->(3,3)->(3,4)->(2,4)->(1,4) costs 8 (< 20 via V)
+  const safePlan = engine.computeWalkPlan('youyou', 1, 4);
+  assert.equal(safePlan.exact, true);
+  assert.ok(!safePlan.path.some((pt) => pt.r === 1 && pt.c === 3), 'Should route around V rather than wasting potion');
+
+  // Tap unreachable tile G(3,7) blocked by active spike S(3,6) & walls -> smoothly walks to nearest reachable tile (1,7)!
+  const approachPlan = engine.computeWalkPlan('youyou', 3, 7);
+  assert.equal(approachPlan.exact, false);
+  assert.ok(approachPlan.path.length > 0 && approachPlan.dest);
+  const dStart = Math.abs(1 - 3) + Math.abs(2 - 7);
+  const dDest = Math.abs(approachPlan.dest.r - 3) + Math.abs(approachPlan.dest.c - 7);
+  assert.ok(dDest < dStart, `Expected dest closer than start (${dDest} < ${dStart})`);
+});
