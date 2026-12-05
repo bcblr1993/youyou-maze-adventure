@@ -19,8 +19,9 @@ function getOrCreateClientId() {
 }
 
 export class LanClient {
-  constructor(handlers = {}) {
+  constructor(handlers = {}, { sessionKey = SESSION_KEY } = {}) {
     this.handlers = handlers;
+    this.sessionKey = sessionKey;
     this.clientId = getOrCreateClientId();
     this.ws = null;
     this.connected = false;
@@ -51,7 +52,7 @@ export class LanClient {
     if (typeof localStorage === 'undefined' || !this.roomCode || this.manualLeave) return;
     try {
       localStorage.setItem(
-        SESSION_KEY,
+        this.sessionKey,
         JSON.stringify({
           code: this.roomCode,
           role: this.myRole,
@@ -67,7 +68,7 @@ export class LanClient {
   _clearSession() {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(this.sessionKey);
     } catch {
       // ignore
     }
@@ -76,7 +77,7 @@ export class LanClient {
   loadSavedSession() {
     if (typeof localStorage === 'undefined') return null;
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      const raw = localStorage.getItem(this.sessionKey);
       if (!raw) return null;
       const sess = JSON.parse(raw);
       if (!sess || !sess.code || Date.now() - (sess.ts || 0) > SESSION_TTL_MS) {

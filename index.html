@@ -10,12 +10,54 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./assets/sprite-youyou.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <title>佑佑救爸爸 · 调皮迷宫大冒险</title>
+  <title>佑佑和爸爸的亲子游戏乐园</title>
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- ================= 首页 ================= -->
-    <section id="screen-home" class="screen screen--active" aria-label="游戏首页">
+    <!-- ================= 游戏乐园大厅 ================= -->
+    <section id="screen-hub" class="screen screen--active" aria-label="游戏乐园大厅">
+      <div class="home-bg-decor" aria-hidden="true">
+        <img src="./assets/home-bg.jpg" alt="" class="home-bg-image" />
+        <div class="home-bg-scrim"></div>
+      </div>
+
+      <header class="home-header">
+        <div class="title-pill">3–6岁亲子游戏乐园 · 手机 iPad 全屏可玩</div>
+        <h1 class="game-title">佑佑和爸爸<span class="title-sub">亲子冒险大合集</span></h1>
+        <p class="game-tagline">经典《坦克大战》守卫基地 + 绘本《调皮迷宫》大冒险，任选一款和爸爸双设备扫码联机！</p>
+      </header>
+
+      <main class="hub-grid">
+        <button id="btn-hub-tank" class="hub-card hub-card--tank" type="button">
+          <div class="hub-badge">🆕 全新上线</div>
+          <div class="hub-emoji">🛡️🚀</div>
+          <h2 class="hub-card-title">佑佑坦克大作战</h2>
+          <p class="hub-card-desc">经典《坦克大战》风味！打砖墙、穿草丛、吃星星升级击碎钢板、6大道具、守卫星鹰大本营！</p>
+          <div class="hub-tags">
+            <span>🧱 砖墙/钢墙/冰水草</span>
+            <span>⭐ 6大经典道具</span>
+            <span>📡 双设备联机</span>
+          </div>
+          <span class="hub-cta">🚀 开始坦克大作战</span>
+        </button>
+
+        <button id="btn-hub-maze" class="hub-card hub-card--maze" type="button">
+          <div class="hub-badge hub-badge--maze">20 关绘本</div>
+          <div class="hub-emoji">🌋🧪</div>
+          <h2 class="hub-card-title">调皮迷宫救爸爸</h2>
+          <p class="hub-card-desc">手机看完整全图！喝紫色魔法药水灭火山、三星手枪打土块与大怪兽、超级电钻碎金刚岩！</p>
+          <div class="hub-tags">
+            <span>🧪 紫魔药/金钥匙</span>
+            <span>🔫⚡ 超级电钻</span>
+            <span>🌀 2秒传送门</span>
+          </div>
+          <span class="hub-cta hub-cta--maze">🧭 进入迷宫大冒险</span>
+        </button>
+      </main>
+    </section>
+
+    <!-- ================= 迷宫首页 ================= -->
+    <section id="screen-home" class="screen" aria-label="游戏首页">
       <div class="home-bg-decor" aria-hidden="true">
         <img src="./assets/home-bg.jpg" alt="" class="home-bg-image" />
         <div class="home-bg-scrim"></div>
@@ -77,6 +119,7 @@
             <button id="btn-open-levels" class="btn btn-secondary" type="button">🗺️ 选择关卡</button>
             <button id="btn-start-endless" class="btn btn-accent" type="button">🌈 无限随机迷宫</button>
             <button id="btn-home-voice" class="btn btn-ghost" type="button">🦜 听故事介绍</button>
+            <button id="btn-maze-back-hub" class="btn btn-ghost" type="button">🎮 切换游戏</button>
           </div>
 
           <div class="parent-bar">
@@ -275,6 +318,178 @@
         <div class="modal-actions">
           <button id="btn-victory-replay" class="btn btn-secondary" type="button">🔄 再玩一次</button>
           <button id="btn-victory-next" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">🚀 下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 坦克大战：首页 ================= -->
+    <section id="screen-tank-home" class="screen" aria-label="佑佑坦克大作战首页">
+      <div class="home-bg-decor" aria-hidden="true">
+        <img src="./assets/home-bg.jpg" alt="" class="home-bg-image" />
+        <div class="home-bg-scrim"></div>
+      </div>
+
+      <header class="home-header">
+        <div class="title-pill">经典《坦克大战》风味 · 守卫基地</div>
+        <h1 class="game-title">佑佑坦克大作战<span class="title-sub">守卫荣耀星鹰基地</span></h1>
+        <p class="game-tagline">吃 ⭐ 星星升级穿钢墙、🛡️ 彩虹盾、🧱 小铁锹加固、⏱️ 定身时钟、💣 全清炸弹！</p>
+      </header>
+
+      <main class="tank-home-main">
+        <div class="card mode-card tank-home-card">
+          <h2 class="section-heading">选择出击模式</h2>
+          <div class="mode-buttons">
+            <button id="btn-tank-start-1p" class="btn btn-hero btn-hero--youyou" type="button">
+              <span class="btn-icon">🛡️</span>
+              <span class="btn-text">
+                <strong>单人守卫基地（佑佑坦克）</strong>
+                <small>闯过 10 大经典阵地，保护底部星鹰大本营</small>
+              </span>
+            </button>
+            <button id="btn-tank-start-2p" class="btn btn-hero btn-hero--duo" type="button">
+              <span class="btn-icon">👨‍👦</span>
+              <span class="btn-text">
+                <strong>同屏双人合作（爸爸 + 佑佑）</strong>
+                <small>触屏可一键切换操控，电脑支持 方向键+空格 &amp; WASD+J</small>
+              </span>
+            </button>
+            <button id="btn-tank-open-lan" class="btn btn-hero btn-hero--lan" type="button">
+              <span class="btn-icon">📡</span>
+              <span class="btn-text">
+                <strong>双设备在线联机（扫码进同一战场）</strong>
+                <small>爸爸手机 + 佑佑 iPad 并肩守卫，支持切后台重连</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="home-actions-row">
+            <button id="btn-tank-open-levels" class="btn btn-secondary" type="button">🗺️ 选择阵地关卡</button>
+            <button id="btn-tank-endless" class="btn btn-accent" type="button">♾️ 无限守卫波</button>
+            <button id="btn-tank-test-audio" class="btn btn-ghost" type="button">🔊 测试音效</button>
+            <button id="btn-tank-back-hub" class="btn btn-ghost" type="button">🎮 切换游戏</button>
+          </div>
+
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-tank-unlock">
+              <input type="checkbox" id="toggle-tank-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部 10 关阵地</span>
+            </label>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 坦克大战：主战场 ================= -->
+    <section id="screen-tank-game" class="screen" aria-label="坦克大战战场">
+      <header class="game-topbar">
+        <div class="topbar-left">
+          <button id="btn-tank-home" class="btn btn-icon-pill" type="button" title="坦克首页" aria-label="返回坦克首页">🏠</button>
+          <button id="btn-tank-levels-in-game" class="btn btn-icon-pill" type="button" title="选关" aria-label="选择阵地">🗺️</button>
+          <div class="level-badge" id="tank-hud-stage">第 1 关</div>
+        </div>
+
+        <div class="hud-inline-group">
+          <div id="tank-hud-youyou" class="hud-chip hud-chip--youyou">👦 ❤️5 ⭐1</div>
+          <div id="tank-hud-baba" class="hud-chip hud-chip--baba hidden">👨 ❤️5 ⭐1</div>
+          <div id="tank-hud-enemies" class="hud-chip hud-chip--key">👾 8</div>
+          <div id="tank-lan-bar" class="hud-chip hud-chip--lan hidden">
+            <span id="tank-lan-bar-text">📡 1234</span>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="btn-tank-autofire" class="btn btn-pill btn-sm" type="button" title="自动连射开关">⚡连射开</button>
+          <button id="btn-tank-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔈</button>
+          <button id="btn-tank-restart" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩">🔄</button>
+          <button id="btn-tank-leave-lan" class="btn btn-icon-pill hidden" type="button" title="退出联机" aria-label="退出联机">🚪</button>
+        </div>
+      </header>
+
+      <div class="tank-stage">
+        <div id="tank-voice-banner" class="voice-toast" role="status" aria-live="polite">
+          <span class="voice-avatar">🛡️</span>
+          <span id="tank-voice-text" class="voice-text">保护底部星鹰基地！</span>
+        </div>
+        <canvas id="tank-canvas"></canvas>
+      </div>
+
+      <div class="tank-touch-bar" aria-label="坦克操控区">
+        <div class="tank-dpad">
+          <button class="tank-pad-btn tank-up" data-tank-dir="up" type="button" aria-label="向上">⬆️</button>
+          <button class="tank-pad-btn tank-left" data-tank-dir="left" type="button" aria-label="向左">⬅️</button>
+          <button class="tank-pad-btn tank-down" data-tank-dir="down" type="button" aria-label="向下">⬇️</button>
+          <button class="tank-pad-btn tank-right" data-tank-dir="right" type="button" aria-label="向右">➡️</button>
+        </div>
+
+        <div class="tank-touch-right">
+          <button id="btn-tank-touch-actor" class="btn btn-chip hidden" type="button">👦 控佑佑(点切换)</button>
+          <button id="btn-tank-fire-btn" class="btn tank-fire-btn" type="button">💥 开炮</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 坦克选关弹窗 ================= -->
+    <div id="modal-tank-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tank-levels-title">
+      <div class="modal-card modal-card--guide">
+        <div class="modal-emoji">🗺️</div>
+        <h3 id="tank-levels-title" class="modal-title">选择坦克大战阵地</h3>
+        <div id="tank-levels-grid" class="tank-levels-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-tank-levels-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 坦克在线联机弹窗 ================= -->
+    <div id="modal-tank-lan" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tank-lan-title">
+      <div class="modal-card modal-card--lan">
+        <div class="modal-emoji">📡</div>
+        <h3 id="tank-lan-title" class="modal-title">坦克大战 · 双设备联机</h3>
+        <p class="modal-desc-sm">爸爸和佑佑两台设备扫码或输房间号一起守卫基地！</p>
+        <div class="mode-switch-pill lan-tabs">
+          <button id="tab-tank-lan-create" class="mode-tab mode-tab--active" type="button">创建房间</button>
+          <button id="tab-tank-lan-join" class="mode-tab" type="button">加入房间</button>
+        </div>
+        <div id="panel-tank-lan-create" class="lan-panel">
+          <div class="lan-role-row">
+            <button id="btn-tank-role-youyou" class="mode-tab mode-tab--active" type="button">我操控：👦 佑佑</button>
+            <button id="btn-tank-role-baba" class="mode-tab" type="button">我操控：👨 爸爸</button>
+          </div>
+          <button id="btn-tank-lan-create" class="btn btn-hero btn-hero--lan modal-ok-btn" type="button">✨ 生成 4 位房间号</button>
+          <div id="tank-lan-created-box" class="lan-created-box hidden">
+            <div class="lan-code-label">房间号</div>
+            <div id="tank-lan-room-code" class="lan-room-code">0000</div>
+            <img id="tank-lan-qr-img" class="lan-qr-img" alt="扫码加入坦克房间" />
+            <div class="lan-url-row">
+              <code id="tank-lan-join-url" class="lan-join-url"></code>
+              <button id="btn-tank-lan-copy-url" class="btn btn-chip" type="button">复制链接</button>
+            </div>
+            <p id="tank-lan-host-status" class="lan-status-text">等待伙伴加入…</p>
+            <button id="btn-tank-lan-start-play" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button" disabled>🚀 一起出击！</button>
+          </div>
+        </div>
+        <div id="panel-tank-lan-join" class="lan-panel hidden">
+          <input id="input-tank-lan-code" class="lan-code-input" type="tel" maxlength="4" placeholder="输入 4 位房间号" />
+          <button id="btn-tank-lan-join" class="btn btn-hero btn-hero--duo modal-ok-btn" type="button">🚪 加入战场</button>
+          <p id="tank-lan-join-status" class="lan-status-text">输入房主屏幕上的 4 位数字房间号</p>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-tank-lan-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 坦克胜负弹窗 ================= -->
+    <div id="modal-tank-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tank-result-title">
+      <div class="modal-card modal-card--victory">
+        <div class="victory-stars" id="tank-result-stars">⭐⭐⭐</div>
+        <h3 id="tank-result-title" class="modal-title">太棒啦！守卫基地大获全胜！</h3>
+        <p id="tank-result-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-tank-result-replay" class="btn btn-secondary" type="button">🔄 再玩一局</button>
+          <button id="btn-tank-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
+          <button id="btn-tank-result-next" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">🚀 下一关</button>
         </div>
       </div>
     </div>

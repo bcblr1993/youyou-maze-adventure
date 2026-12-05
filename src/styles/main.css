@@ -1204,4 +1204,237 @@ body {
   .voice-text {
     font-size: 12px;
   }
+
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tank-levels-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ==================== 游戏乐园大厅与坦克大战样式 ==================== */
+#screen-hub,
+#screen-tank-home {
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow-x: hidden;
+  gap: 16px;
+}
+
+.hub-grid {
+  z-index: 1;
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hub-card {
+  position: relative;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  border-radius: 28px;
+  padding: 22px 20px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-family: inherit;
+  color: var(--ink);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hub-card:hover {
+  transform: translateY(-3px);
+}
+
+.hub-card:active {
+  transform: scale(0.98);
+}
+
+.hub-card--tank {
+  background: linear-gradient(160deg, rgba(255, 247, 237, 0.96), rgba(239, 246, 255, 0.96));
+  border-color: #fdba74;
+}
+
+.hub-card--maze {
+  background: linear-gradient(160deg, rgba(245, 243, 255, 0.96), rgba(236, 253, 245, 0.96));
+  border-color: #c4b5fd;
+}
+
+.hub-badge {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.hub-badge--maze {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+}
+
+.hub-emoji {
+  font-size: 52px;
+  line-height: 1.1;
+}
+
+.hub-card-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.hub-card-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.hub-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.hub-tags span {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hub-cta {
+  margin-top: 4px;
+  background: linear-gradient(135deg, #ff8559, #ea580c);
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 4px 0 #c2410c;
+}
+
+.hub-cta--maze {
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  box-shadow: 0 4px 0 #5b21b6;
+}
+
+.tank-home-main {
+  z-index: 1;
+  width: 100%;
+  max-width: 580px;
+}
+
+#screen-tank-game {
+  width: 100%;
+  height: 100vh;
+  min-height: 100dvh;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px));
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tank-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#tank-canvas {
+  background: #fff9ef;
+  border-radius: 20px;
+  border: 2px solid #ffffff;
+  box-shadow: var(--shadow-lg);
+  touch-action: none;
+  display: block;
+}
+
+.tank-touch-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 22px;
+  box-shadow: var(--shadow-sm);
+  gap: 12px;
+}
+
+.tank-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 40px);
+  gap: 4px;
+}
+
+.tank-pad-btn {
+  border: none;
+  border-radius: 13px;
+  background: #eff6ff;
+  font-size: 20px;
+  box-shadow: 0 3px 0 #bfdbfe;
+  cursor: pointer;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tank-pad-btn:active {
+  transform: translateY(2px);
+  background: #dbeafe;
+}
+
+.tank-up { grid-column: 2; grid-row: 1; }
+.tank-left { grid-column: 1; grid-row: 2; }
+.tank-right { grid-column: 3; grid-row: 2; }
+.tank-down { grid-column: 2; grid-row: 3; }
+
+.tank-touch-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tank-fire-btn {
+  width: 104px;
+  height: 76px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #ff8559, #ef4444);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow: 0 5px 0 #b91c1c, 0 8px 18px rgba(239, 68, 68, 0.28);
+}
+
+.tank-levels-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 12px 0 18px;
 }

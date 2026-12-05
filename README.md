@@ -1,11 +1,12 @@
-# 🌋 佑佑救爸爸 · 调皮迷宫大冒险 (Youyou Maze Adventure)
+# 🎮 佑佑和爸爸的亲子游戏乐园 (`佑佑坦克大作战` + `调皮迷宫大冒险`)
 
 [![CI & Deploy Pages](https://github.com/bcblr1993/youyou-maze-adventure/actions/workflows/ci-deploy.yml/badge.svg)](https://github.com/bcblr1993/youyou-maze-adventure/actions/workflows/ci-deploy.yml)
 ![Ages 3-6 Friendly](https://img.shields.io/badge/Ages-3--6%20Kids%20Friendly-ff6b4a)
-![Zero Game Over](https://img.shields.io/badge/Design-Zero%20Game%20Over-20c997)
 ![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)
 
-专为 **3–6 岁儿童与亲子陪伴** 打造的网页绘本迷宫游戏：小英雄**佑佑**和暖男**爸爸**一起闯关！去拿**紫色魔法药水**浇灭火山、用**星星手枪**打碎松软土块墙与怪兽、用**咔哒电钻**或**超级电钻合体**击破岩石与金刚岩、通过 **2 秒魔法传送门**并集齐星星与金钥匙到达城堡终点门！
+同一入口网址自由切换两款 **3–6 岁亲子大作**：
+1. **🛡️ 《佑佑坦克大作战》**：致敬经典《坦克大战》（Battle City）的童趣绘本版——10 大经典阵地关卡 + 无限守卫波、红砖/银钢/绿草丛/小河/滑冰道、6 大经典道具（⭐ 3 星穿钢墙 / 🛡️ 彩虹盾 / 🧱 铁锹钢壁 / ⏱️ 定身时钟 / 💣 清屏炸弹 / ❤️ 加命）、守卫底部星鹰基地，支持 **单人 / 同屏双人 / 双设备在线扫码联机**！
+2. **🌋 《佑佑救爸爸 · 调皮迷宫大冒险》**：紫色魔法药水（`W`）、星星手枪打松软土块墙与大怪兽、咔哒电钻与超级电钻合体、2 秒点到点魔法传送门、金钥匙与 20 个全独立手工关卡。手机端默认显示 **100% 完整全图迷宫**（右上角 `🔍` 仍支持手动放大）。
 
 🌐 **官方在线版（支持手机/iPad 扫码跨网联机 + 添加到主屏幕）**：https://youyou.light.baizhiedu.xin  
 🪞 **静态镜像（GitHub Pages）**：https://bcblr1993.github.io/youyou-maze-adventure/

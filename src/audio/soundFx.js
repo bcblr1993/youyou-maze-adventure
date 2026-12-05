@@ -273,4 +273,49 @@ export class SoundFX {
       this._playTone({ freq: f, type: 'sine', duration: 0.34, gain: 0.26, delay: delays[i], harmonic: 0.28 });
     });
   }
+
+  tankShot(level = 1) {
+    const base = 360 + level * 80;
+    this._playTone({ freq: base, endFreq: 160, type: 'triangle', duration: 0.11, gain: 0.22, harmonic: 0.18 });
+  }
+
+  brickBreak() {
+    this._playSoftNoise({ duration: 0.12, gain: 0.18, centerFreq: 540, q: 1.0 });
+    this._playTone({ freq: 240, endFreq: 110, type: 'triangle', duration: 0.1, gain: 0.16 });
+  }
+
+  steelClang() {
+    this._playTone({ freq: 920, endFreq: 680, type: 'sine', duration: 0.12, gain: 0.2, harmonic: 0.3 });
+  }
+
+  tankBoom() {
+    this._playTone({ freq: 180, endFreq: 55, type: 'sine', duration: 0.22, gain: 0.28 });
+    this._playSoftNoise({ duration: 0.22, gain: 0.2, centerFreq: 480, q: 0.8 });
+    [523.25, 659.25].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.16, gain: 0.16, delay: 0.06 + i * 0.05 });
+    });
+  }
+
+  powerup() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.22, gain: 0.24, delay: i * 0.055, harmonic: 0.25 });
+    });
+  }
+
+  freezeClock() {
+    [1046.5, 987.77, 880, 1174.66].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.18, gain: 0.2, delay: i * 0.06, harmonic: 0.22 });
+    });
+  }
+
+  shovelFortify() {
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'triangle', duration: 0.18, gain: 0.22, delay: i * 0.05 });
+    });
+  }
+
+  baseAlert() {
+    this._playTone({ freq: 440, endFreq: 220, type: 'triangle', duration: 0.28, gain: 0.28 });
+    this._playTone({ freq: 330, endFreq: 165, type: 'sine', duration: 0.3, gain: 0.25, delay: 0.15 });
+  }
 }

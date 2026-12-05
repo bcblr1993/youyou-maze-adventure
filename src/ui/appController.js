@@ -12,7 +12,9 @@ import { renderLevelMap } from './mapView.js';
 import { LanClient } from '../net/lanClient.js';
 
 export class AppController {
-  constructor() {
+  constructor({ deferInitialScreen = false, onBackToHub = null } = {}) {
+    this.onBackToHub = onBackToHub;
+    this.active = !deferInitialScreen;
     this.storage = new GameStorage();
     this.saveData = this.storage.load();
 
@@ -71,11 +73,25 @@ export class AppController {
     this._syncParentToggle();
     this._syncMuteButton();
     this._syncBgmButton();
+    if (this.active) {
+      this.activate();
+    }
+    this._startLoop();
+  }
+
+  activate() {
+    this.active = true;
+    this.showScreen('home');
     const openedFromUrl = this._checkUrlRoomParam();
     if (!openedFromUrl) {
       this.lan.tryRestoreSession();
     }
-    this._startLoop();
+  }
+
+  deactivate() {
+    this.active = false;
+    this._clearWalkQueue();
+    this._leaveLanIfActive();
   }
 
   _showVoiceToast(text) {
@@ -337,6 +353,12 @@ export class AppController {
       this._syncLevelModeTabs();
     });
 
+    document.getElementById('btn-maze-back-hub')?.addEventListener('click', () => {
+      if (typeof this.onBackToHub === 'function') {
+        this.onBackToHub();
+      }
+    });
+
     document.getElementById('btn-game-home').addEventListener('click', () => this.showScreen('home'));
     document.getElementById('btn-game-levels').addEventListener('click', () => this.showScreen('levels'));
     document.getElementById('btn-hint').addEventListener('click', () => {
@@ -480,6 +502,7 @@ export class AppController {
 
   _bindInput() {
     window.addEventListener('keydown', (e) => {
+      if (!this.active) return;
       const s = this.engine.state;
       if (this.currentScreen !== 'game' || !s || s.won) return;
       const modalOpen =
@@ -819,6 +842,8 @@ export class AppController {
   // ==================== 局域网房间管理 ====================
   _checkUrlRoomParam() {
     const params = new URLSearchParams(window.location.search);
+    const game = params.get('game');
+    if (game && game !== 'maze') return false;
     const roomCode = params.get('room');
     if (roomCode && /^\d{4}$/.test(roomCode)) {
       this._openLanModal('join');
@@ -849,13 +874,13 @@ export class AppController {
     const isLocalLoopback = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
     let joinUrl;
     if (!isLocalLoopback) {
-      joinUrl = `${window.location.origin}/?room=${code}`;
+      joinUrl = `${window.location.origin}/?game=maze&room=${code}`;
     } else {
       const info = await this.lan.fetchLanInfo();
       const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
       const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
       const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
-      joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${code}`;
+      joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?game=maze&room=${code}`;
     }
     document.getElementById('lan-join-url').textContent = joinUrl;
 
@@ -1156,7 +1181,7 @@ export class AppController {
   }
 
   _shouldDefaultZoomFollow() {
-    return window.innerWidth <= 520 && window.innerHeight > window.innerWidth * 1.3;
+    return false;
   }
 
   _syncZoomButton() {
@@ -1425,6 +1450,11 @@ export class AppController {
     const tick = (now) => {
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
+
+      if (!this.active) {
+        requestAnimationFrame(tick);
+        return;
+      }
 
       if (this.currentScreen === 'home') {
         drawCharacterPreview(
