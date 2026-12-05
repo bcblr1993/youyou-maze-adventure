@@ -52,11 +52,43 @@ export const CHAPTERS = [
     theme: 'starlight',
     islandColor: '#ede9fe',
     accentColor: '#8b5cf6',
-    desc: '拿起玩具星星手枪打跑小怪兽，星星越多威力越强大！',
+    desc: '拿起玩具星星手枪，直接点怪兽就能打跑它，星星越多威力越强！',
     tutorial: {
       emoji: '🔫👾',
       title: '星星玩具手枪解锁啦！',
-      desc: '迷宫里出现了调皮小怪兽！先捡起地上的星星手枪，按空格键或发射按钮打跑它们！个人星星越多，子弹就越厉害哦！'
+      desc: '迷宫里出现了调皮小怪兽！先捡起地上的星星手枪，不用找按钮——直接用手指点一下小怪兽或者走过去撞它就能打跑！个人星星越多威力越大！'
+    }
+  },
+  {
+    id: 5,
+    title: '第5章 · 珊瑚秘境大师岛',
+    shortTitle: '珊瑚水晶岛',
+    emoji: '🐚',
+    theme: 'ocean',
+    banner: 'garden',
+    islandColor: '#cffafe',
+    accentColor: '#06b6d4',
+    desc: '更大更复杂的珊瑚迷阵！巧妙配合传送门、炸弹与手枪闯出迷宫！',
+    tutorial: {
+      emoji: '🐚🌀',
+      title: '欢迎来到珊瑚秘境大师岛！',
+      desc: '这里的迷宫更宏大复杂！记得观察传送门连线、推炸弹炸开秘道，再找金钥匙打开城堡门吧！'
+    }
+  },
+  {
+    id: 6,
+    title: '第6章 · 彩虹王者终极城',
+    shortTitle: '彩虹云端城',
+    emoji: '🌈',
+    theme: 'rainbow',
+    banner: 'starlight',
+    islandColor: '#fce7f3',
+    accentColor: '#ec4899',
+    desc: '最终巅峰大挑战！火山、传送门、双炸弹与怪兽齐聚一堂！',
+    tutorial: {
+      emoji: '🌈👑',
+      title: '彩虹王者终极城开启！',
+      desc: '这是最考验智慧的大迷宫！祝佑佑和爸爸配合默契，打败所有调皮小怪兽成为迷宫大王者！'
     }
   }
 ];

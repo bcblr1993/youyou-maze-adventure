@@ -535,12 +535,25 @@ export class AppController {
       if (this.currentScreen !== 'game' || !s || s.won) return;
       e.preventDefault();
       this._unlockAudio();
+
+      const actor = this._getActiveActor();
+      const tappedMonster = this._findTappedMonster(s, e.clientX, e.clientY);
+      if (tappedMonster && s[actor]?.hasGun) {
+        this._clearWalkQueue();
+        this.pointerState = null;
+        this._handlePlayerFireInput(actor, {
+          id: tappedMonster.id,
+          r: tappedMonster.r,
+          c: tappedMonster.c
+        });
+        return;
+      }
+
       try {
         this.canvas.setPointerCapture?.(e.pointerId);
       } catch {
         // ignore if unsupported
       }
-      const actor = this._getActiveActor();
       const p = s[actor];
       const startTile = this.renderer.screenToTile(e.clientX, e.clientY);
       const nearPlayer = p && Math.abs(startTile.r - p.r) + Math.abs(startTile.c - p.c) <= 1;
@@ -643,10 +656,14 @@ export class AppController {
       if (!tile) return;
 
       const actor = this._getActiveActor();
-      const clickedMonster = s.monsters.find((m) => m.hp > 0 && m.r === tile.r && m.c === tile.c);
+      const clickedMonster = this._findTappedMonster(s, e.clientX, e.clientY);
       if (clickedMonster && s[actor].hasGun) {
         this._clearWalkQueue();
-        this._handlePlayerFireInput(actor, clickedMonster);
+        this._handlePlayerFireInput(actor, {
+          id: clickedMonster.id,
+          r: clickedMonster.r,
+          c: clickedMonster.c
+        });
         return;
       }
 
@@ -669,6 +686,24 @@ export class AppController {
         this._resizeCanvas();
       }
     });
+  }
+
+  _findTappedMonster(state, clientX, clientY) {
+    if (!state || !state.monsters || !state.monsters.length) return null;
+    const pt = this.renderer.screenToPoint(clientX, clientY);
+    const gx = pt.c + pt.fx;
+    const gy = pt.r + pt.fy;
+    let best = null;
+    let bestDist = 0.95;
+    for (const m of state.monsters) {
+      if (m.hp <= 0) continue;
+      const dist = Math.hypot(m.vx + 0.5 - gx, m.vy + 0.5 - gy);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        best = m;
+      }
+    }
+    return best;
   }
 
   _dirBetween(from, to) {
@@ -1162,23 +1197,22 @@ export class AppController {
 
     const yGun = document.getElementById('hud-youyou-gun');
     const yFireBtn = document.getElementById('btn-fire-youyou');
+    yFireBtn.classList.add('hidden');
     if (y.hasGun) {
       const tier = GUN_TIERS[Math.min(3, y.stars)];
       yGun.textContent = `🔫Lv.${tier.level}`;
       yGun.classList.remove('hidden');
-      yFireBtn.classList.remove('hidden');
     } else {
       yGun.classList.add('hidden');
-      yFireBtn.classList.add('hidden');
     }
 
     const bStats = document.getElementById('hud-baba-stats');
     const bTag = document.getElementById('hud-baba-tag');
     const bFireBtn = document.getElementById('btn-fire-baba');
+    bFireBtn.classList.add('hidden');
 
     if (s.mode === '1p') {
       bStats.classList.add('hidden');
-      bFireBtn.classList.add('hidden');
       bTag.classList.remove('hidden');
       bTag.textContent = s.dadRescued ? '🤝已救' : '🫧待救';
     } else {
@@ -1191,10 +1225,8 @@ export class AppController {
         const tier = GUN_TIERS[Math.min(3, b.stars)];
         bGun.textContent = `🔫Lv.${tier.level}`;
         bGun.classList.remove('hidden');
-        bFireBtn.classList.remove('hidden');
       } else {
         bGun.classList.add('hidden');
-        bFireBtn.classList.add('hidden');
       }
     }
   }

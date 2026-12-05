@@ -321,3 +321,43 @@ test('bidirectional portals T show target beam, wait 2s before warping, cancel o
   assert.equal(s.baba.r, 1);
   assert.equal(s.baba.c, 4);
 });
+
+test('touching/bumping a monster or tapping it directly fires guided star bolts without a button', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 91,
+    chapter: 4,
+    name: 'Direct Zap Test',
+    introVoice: '',
+    grid: [
+      '#######',
+      '#YP..m#',
+      '#W.m..#',
+      '#D...G#',
+      '#######'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Pick up blaster at (1,2)
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(s.youyou.hasGun, true);
+
+  // Tap diagonal monster at (2,3) directly -> spawns guided shot and defeats it across wall/diagonal
+  const diagMon = s.monsters.find((m) => m.r === 2 && m.c === 3);
+  assert.ok(diagMon);
+  const shot = engine.fireBlaster('youyou', { id: diagMon.id, r: diagMon.r, c: diagMon.c });
+  assert.ok(shot && shot.targetId === diagMon.id);
+  for (let i = 0; i < 12; i++) engine.update(0.05);
+  assert.equal(diagMon.hp, 0);
+
+  // Walk right onto (1,3), (1,4), then bump monster at (1,5) -> automatically fires & defeats it!
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  const bumped = engine.tryMovePlayer('youyou', 'right');
+  assert.equal(bumped, true);
+  assert.ok(s.projectiles.length > 0);
+  for (let i = 0; i < 6; i++) engine.update(0.05);
+  const corridorMon = s.monsters.find((m) => m.r === 1 && m.c === 5);
+  assert.equal(corridorMon.hp, 0);
+});

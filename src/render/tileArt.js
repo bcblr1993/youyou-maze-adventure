@@ -41,6 +41,26 @@ export const THEME_PALETTES = {
     wallSide: '#423991',
     wallHighlight: '#cfc9ff',
     wallOutline: '#312973'
+  },
+  ocean: {
+    floorA: '#effefb',
+    floorB: '#def7f7',
+    floorSpeck: '#99e6e6',
+    wallTopA: '#38bdf8',
+    wallTopB: '#0284c7',
+    wallSide: '#075985',
+    wallHighlight: '#bae6fd',
+    wallOutline: '#0c4a6e'
+  },
+  rainbow: {
+    floorA: '#fff5f8',
+    floorB: '#fce7f3',
+    floorSpeck: '#f9a8d4',
+    wallTopA: '#f472b6',
+    wallTopB: '#db2777',
+    wallSide: '#9d174d',
+    wallHighlight: '#fbcfe8',
+    wallOutline: '#831843'
   }
 };
 
@@ -189,6 +209,23 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
     if (seed > 0.68) {
       ctx.fillStyle = seed > 0.85 ? '#fde047' : '#f472b6';
       drawStarShape(ctx, cx, cy, ts * 0.1, ts * 0.045);
+      ctx.fill();
+    }
+  } else if (theme === 'ocean') {
+    if (seed > 0.66) {
+      ctx.fillStyle = seed > 0.84 ? '#fef08a' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.arc(cx - ts * 0.025, cy - ts * 0.025, ts * 0.03, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'rainbow') {
+    if (seed > 0.66) {
+      ctx.fillStyle = seed > 0.84 ? '#fde047' : '#fbcfe8';
+      drawStarShape(ctx, cx, cy, ts * 0.095, ts * 0.042);
       ctx.fill();
     }
   }

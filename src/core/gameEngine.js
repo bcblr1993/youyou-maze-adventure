@@ -404,12 +404,17 @@ export class GameEngine {
 
     const hitMon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
     if (hitMon) {
+      if (p.hasGun) {
+        this.fireBlaster(playerId, { id: hitMon.id, r: hitMon.r, c: hitMon.c });
+        this.emit('hud');
+        return true;
+      }
       this.emit('sfx', { name: 'boing' });
       p.bounceScale = 1.25;
       this.spawnParticles(nr, nc, '#c084fc', 10);
       this.addFloatingAlert(p.r, p.c, '😱 救命啊！', '#8b5cf6');
       this.emit('voice', {
-        text: p.hasGun ? '救命啊！前面有调皮小怪兽！快按发射按钮打跑它！' : '救命啊！小怪兽挡路啦！先去捡玩具星星手枪吧！',
+        text: '救命啊！小怪兽挡路啦！先去捡玩具星星手枪，再点怪兽就能打跑它！',
         opts: { key: 'monster-bump', priority: true }
       });
       return false;
@@ -605,7 +610,7 @@ export class GameEngine {
       this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
       const tier = GUN_TIERS[Math.min(3, p.stars)];
       this.emit('voice', {
-        text: `${whoName}抢到唯一的玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
+        text: `${whoName}抢到唯一的玩具星星手枪：${tier.name}！直接点小怪兽或者走过去就能打跑它！`,
         opts: { priority: true, clipKey: 'gun_pickup' }
       });
     }
@@ -656,17 +661,47 @@ export class GameEngine {
     if (!p.hasGun) return null;
 
     const tier = GUN_TIERS[Math.min(3, p.stars)];
-    let dir = DIRS[p.dir] || DIRS.right;
-
+    let targetMon = null;
     if (preferredTarget) {
-      const dr = preferredTarget.r - p.r;
-      const dc = preferredTarget.c - p.c;
-      if (Math.abs(dr) >= Math.abs(dc)) dir = { dr: Math.sign(dr) || 0, dc: 0 };
-      else dir = { dr: 0, dc: Math.sign(dc) || 0 };
-    } else {
-      const autoDir = this._findAutoAimDir(p.r, p.c);
-      if (autoDir) dir = autoDir;
+      if (preferredTarget.id != null) {
+        targetMon = s.monsters.find((m) => m.hp > 0 && m.id === preferredTarget.id) || null;
+      }
+      if (!targetMon && preferredTarget.r != null && preferredTarget.c != null) {
+        targetMon = s.monsters.find((m) => m.hp > 0 && m.r === preferredTarget.r && m.c === preferredTarget.c) || null;
+      }
     }
+
+    if (targetMon) {
+      const dx = targetMon.vx + 0.5 - (p.c + 0.5);
+      const dy = targetMon.vy + 0.5 - (p.r + 0.5);
+      const dist = Math.hypot(dx, dy);
+      const ux = dist > 0.01 ? dx / dist : 1;
+      const uy = dist > 0.01 ? dy / dist : 0;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        p.dir = dy >= 0 ? 'down' : 'up';
+      } else {
+        p.dir = dx >= 0 ? 'right' : 'left';
+      }
+      const speed = tier.speed * 1.2;
+      this.emit('sfx', { name: 'shoot', arg: tier.level });
+      const shot = {
+        x: p.c + 0.5,
+        y: p.r + 0.5,
+        vx: ux * speed,
+        vy: uy * speed,
+        speed,
+        level: tier.level,
+        damage: tier.damage,
+        owner: playerId,
+        targetId: targetMon.id
+      };
+      s.projectiles.push(shot);
+      return shot;
+    }
+
+    let dir = DIRS[p.dir] || DIRS.right;
+    const autoDir = this._findAutoAimDir(p.r, p.c);
+    if (autoDir) dir = autoDir;
 
     this.emit('sfx', { name: 'shoot', arg: tier.level });
     const shot = {
@@ -674,9 +709,11 @@ export class GameEngine {
       y: p.r + 0.5,
       vx: dir.dc * tier.speed,
       vy: dir.dr * tier.speed,
+      speed: tier.speed,
       level: tier.level,
       damage: tier.damage,
-      owner: playerId
+      owner: playerId,
+      targetId: null
     };
     s.projectiles.push(shot);
     return shot;
@@ -774,7 +811,7 @@ export class GameEngine {
       this.emit('voice', { text: message, opts: { priority: true } });
     } else if (s.youyou.hasGun && s.monsters.some((m) => m.hp > 0)) {
       this.emit('voice', {
-        text: '按下空格键或发射按钮，打跑前面挡路的小怪兽吧！',
+        text: '直接点一下调皮小怪兽或者走上去撞它，星星手枪就会嗖地打跑它啦！',
         opts: { priority: true }
       });
     } else {
@@ -914,6 +951,33 @@ export class GameEngine {
 
     for (let i = s.projectiles.length - 1; i >= 0; i--) {
       const shot = s.projectiles[i];
+
+      if (shot.targetId != null) {
+        const targetMon = s.monsters.find((m) => m.hp > 0 && m.id === shot.targetId);
+        if (!targetMon) {
+          s.projectiles.splice(i, 1);
+          continue;
+        }
+        const tx = targetMon.vx + 0.5;
+        const ty = targetMon.vy + 0.5;
+        const dx = tx - shot.x;
+        const dy = ty - shot.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = shot.speed || 10;
+        if (dist < 0.62 || dist <= speed * dt) {
+          shot.x = tx;
+          shot.y = ty;
+          this._damageMonster(targetMon, shot);
+          s.projectiles.splice(i, 1);
+          continue;
+        }
+        shot.vx = (dx / dist) * speed;
+        shot.vy = (dy / dist) * speed;
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        continue;
+      }
+
       shot.x += shot.vx * dt;
       shot.y += shot.vy * dt;
 

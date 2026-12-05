@@ -29,7 +29,7 @@ export function renderLevelMap(container, saveData, onSelectLevel) {
     const bannerWrap = document.createElement('div');
     bannerWrap.className = 'island-banner-wrap';
     const bannerImg = document.createElement('img');
-    bannerImg.src = `./assets/island-${chap.theme}.png`;
+    bannerImg.src = `./assets/island-${chap.banner || chap.theme}.png`;
     bannerImg.alt = chap.shortTitle;
     bannerImg.className = 'island-banner-img';
     bannerWrap.appendChild(bannerImg);
