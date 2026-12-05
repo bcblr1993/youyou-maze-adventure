@@ -962,3 +962,85 @@ export function drawProjectile(ctx, px, py, ts, shot, time) {
   }
   ctx.restore();
 }
+
+/**
+ * 双向魔法传送门联机虚线（方便宝宝一眼看出哪两扇传送门互通）
+ */
+export function drawPortalConduitLines(ctx, state, ts, pad, time) {
+  const portals = [];
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      if (state.grid[r][c] === 'T') portals.push({ r, c });
+    }
+  }
+  if (portals.length !== 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(139, 92, 246, 0.34)';
+  ctx.lineWidth = 2.6;
+  ctx.setLineDash([5, 6]);
+  ctx.lineDashOffset = -(time * 0.025);
+  ctx.beginPath();
+  ctx.moveTo(pad + (portals[0].c + 0.5) * ts, pad + (portals[0].r + 0.5) * ts);
+  ctx.lineTo(pad + (portals[1].c + 0.5) * ts, pad + (portals[1].r + 0.5) * ts);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * 双向魔法传送门地砖
+ */
+export function drawPortal(ctx, x, y, ts, time) {
+  const cx = x + ts / 2;
+  const cy = y + ts / 2;
+  const pulse = (Math.sin(time * 0.006) + 1) * 0.5;
+  const rot = time * 0.003;
+  const r = ts * 0.38;
+
+  ctx.save();
+  const aura = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.15);
+  aura.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+  aura.addColorStop(0.6, 'rgba(168, 85, 247, 0.38)');
+  aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+  grad.addColorStop(0, '#a5f3fc');
+  grad.addColorStop(0.55, '#8b5cf6');
+  grad.addColorStop(1, '#4c1d95');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * (0.9 + pulse * 0.06), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ddd6fe';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 旋转魔法漩涡光弧
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = Math.max(1.6, ts * 0.045);
+  for (let i = 0; i < 2; i++) {
+    const startA = rot + i * Math.PI;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.62, startA, startA + Math.PI * 0.65);
+    ctx.stroke();
+  }
+
+  // 两颗环绕小星点
+  ctx.fillStyle = '#fde047';
+  for (let i = 0; i < 2; i++) {
+    const a = -rot * 1.3 + i * Math.PI;
+    drawStarShape(ctx, cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85, ts * 0.065, ts * 0.028);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.max(9, Math.round(ts * 0.19))}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('传送', cx, cy + ts * 0.01);
+  ctx.restore();
+}

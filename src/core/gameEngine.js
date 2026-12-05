@@ -283,7 +283,7 @@ export class GameEngine {
     if (!s || s.won) return null;
     const p = s[playerId];
     if (p.r === targetR && p.c === targetC) return [];
-    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true, true);
+    const path = bfsPath(s, p.r, p.c, (r, c) => r === targetR && c === targetC, true, true, p.water);
     if (path && path.length > 0) return path;
 
     // 若未找到无障碍路径，仍然尝试朝相邻点击方向迈一步
@@ -491,6 +491,19 @@ export class GameEngine {
     return false;
   }
 
+  findPortalPartner(r, c) {
+    const s = this.state;
+    if (!s) return null;
+    for (let rr = 0; rr < s.rows; rr++) {
+      for (let cc = 0; cc < s.cols; cc++) {
+        if ((rr !== r || cc !== c) && s.grid[rr][cc] === 'T') {
+          return { r: rr, c: cc };
+        }
+      }
+    }
+    return null;
+  }
+
   _handleTileInteractions(playerId) {
     const s = this.state;
     const p = s[playerId];
@@ -604,6 +617,36 @@ export class GameEngine {
         this.emit('voice', {
           text: '太棒啦！佑佑把爸爸从泡泡里救出来啦！爸爸牵着佑佑一起去彩虹终点吧！',
           opts: { priority: true, clipKey: 'rescue_dad' }
+        });
+      }
+    }
+
+    // 双向魔法传送门：踩上去立刻传送到另一扇传送门（可来回传送）
+    if (tile === 'T') {
+      const partner = this.findPortalPartner(p.r, p.c);
+      if (partner) {
+        this.spawnParticles(p.r, p.c, '#a855f7', 12, 'star');
+        p.r = partner.r;
+        p.c = partner.c;
+        p.vx = partner.c;
+        p.vy = partner.r;
+        p.bounceScale = 1.24;
+        p.hopTimer = 0.16;
+
+        if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
+          s.baba.r = partner.r;
+          s.baba.c = partner.c;
+          s.baba.vx = partner.c;
+          s.baba.vy = partner.r;
+          s.baba.hopTimer = 0.16;
+        }
+
+        this.spawnParticles(partner.r, partner.c, '#38bdf8', 14, 'star');
+        this.emit('sfx', { name: 'portal' });
+        this.addFloatingAlert(partner.r, partner.c, '🌀 嗖—传送啦！', '#8b5cf6');
+        this.emit('voice', {
+          text: `嗖——！${whoName}穿过魔法传送门啦！`,
+          opts: { key: `portal-${playerId}`, cooldownMs: 2000 }
         });
       }
     }

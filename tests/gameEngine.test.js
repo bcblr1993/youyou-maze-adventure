@@ -254,3 +254,48 @@ test('golden key E is required to unlock finish gate G when present', () => {
   engine.tryMovePlayer('youyou', 'right');
   assert.equal(s.won, true);
 });
+
+test('bidirectional portals T warp players back and forth cleanly and support tap-to-walk', () => {
+  const sfxPlayed = [];
+  const engine = new GameEngine((type, payload) => {
+    if (type === 'sfx') sfxPlayed.push(payload.name);
+  });
+  const custom = {
+    id: 92,
+    chapter: 2,
+    name: 'Portal Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YW.T#TD#',
+      '#....#.*#',
+      '#....#.G#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Tap-to-walk from Y(1,1) to D(1,7) across wall via portal T(1,4)->T(1,6)
+  const pathAcrossPortal = engine.computeWalkPath('youyou', 1, 7);
+  assert.ok(Array.isArray(pathAcrossPortal) && pathAcrossPortal.length === 4);
+  assert.deepEqual(pathAcrossPortal[2], { r: 1, c: 4 }); // steps onto portal T1
+  assert.deepEqual(pathAcrossPortal[3], { r: 1, c: 7 }); // walks right from T2(1,6) to D(1,7)
+
+  // Step onto T1(1,4) -> teleports to T2(1,6) without looping
+  engine.tryMovePlayer('youyou', 'right'); // (1,2) W
+  engine.tryMovePlayer('youyou', 'right'); // (1,3) .
+  engine.tryMovePlayer('youyou', 'right'); // (1,4) T1 -> warps to (1,6) T2
+  assert.equal(s.youyou.r, 1);
+  assert.equal(s.youyou.c, 6);
+  assert.ok(sfxPlayed.includes('portal'));
+  assert.ok(s.floatingAlerts.some((a) => a.text.includes('传送')));
+
+  // Rescue Dad at (1,7), then step left back onto T2(1,6) -> both warp back to T1(1,4)
+  engine.tryMovePlayer('youyou', 'right'); // (1,7) rescues Dad
+  assert.equal(s.dadRescued, true);
+  engine.tryMovePlayer('youyou', 'left'); // (1,6) T2 -> warps back to (1,4) T1 with Dad
+  assert.equal(s.youyou.r, 1);
+  assert.equal(s.youyou.c, 4);
+  assert.equal(s.baba.r, 1);
+  assert.equal(s.baba.c, 4);
+});

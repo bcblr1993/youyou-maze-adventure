@@ -10,6 +10,8 @@ import {
   drawCooledVolcano,
   drawPuddle,
   drawSwitchConduitLines,
+  drawPortalConduitLines,
+  drawPortal,
   drawSpikes,
   drawSwitch,
   drawCrackedRock,
@@ -121,8 +123,9 @@ export class MazeRenderer {
       ctx.stroke();
     }
 
-    // 3. 开关导引虚线
+    // 3. 开关导引虚线 & 传送门联机虚线
     drawSwitchConduitLines(ctx, state, ts, pad, time);
+    drawPortalConduitLines(ctx, state, ts, pad, time);
 
     // 4. 墙体与各类机关
     for (let r = 0; r < state.rows; r++) {
@@ -141,6 +144,8 @@ export class MazeRenderer {
           drawCooledVolcano(ctx, x, y, ts);
         } else if (ch === '~') {
           drawPuddle(ctx, x, y, ts, time);
+        } else if (ch === 'T') {
+          drawPortal(ctx, x, y, ts, time);
         } else if (ch === 'S' || ch === 's') {
           const isRed = ch === 'S';
           const disabled = isRed ? state.redSpikesOff : state.blueSpikesOff;

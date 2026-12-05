@@ -180,6 +180,12 @@ export class SoundFX {
     this._playTone({ freq: 1046.5, type: 'sine', duration: 0.26, gain: 0.22, delay: 0.11, harmonic: 0.2 });
   }
 
+  portal() {
+    [440, 587.33, 783.99, 1046.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.16, gain: 0.2, delay: i * 0.045, harmonic: 0.2 });
+    });
+  }
+
   boing() {
     this._playTone({ freq: 260, endFreq: 540, type: 'sine', duration: 0.16, gain: 0.26, harmonic: 0.1 });
     this._playTone({ freq: 520, endFreq: 310, type: 'sine', duration: 0.14, gain: 0.2, delay: 0.1, harmonic: 0 });
