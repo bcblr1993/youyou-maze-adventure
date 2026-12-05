@@ -31,6 +31,12 @@ const lanMiddleware = createLanMiddleware(() => PORT);
 const server = http.createServer((req, res) => {
   lanMiddleware(req, res, () => {
     const reqPath = (req.url || '/').split('?')[0];
+    if (reqPath === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     const safeRel = path.normalize(reqPath === '/' ? '/index.html' : reqPath).replace(/^(\.\.[/\\])+/, '');
     let filePath = path.join(distDir, safeRel);
     if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -38,6 +44,11 @@ const server = http.createServer((req, res) => {
     }
     const ext = path.extname(filePath).toLowerCase();
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+    if (safeRel.startsWith('/assets/') || safeRel.startsWith('/audio/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (path.basename(filePath) === 'index.html') {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
     fs.createReadStream(filePath).pipe(res);
   });
 });

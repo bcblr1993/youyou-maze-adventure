@@ -1,0 +1,28 @@
+name: youyou-maze
+
+services:
+  app:
+    build: .
+    image: youyou-maze:latest
+    restart: unless-stopped
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4173/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.youyou-maze.rule: 'Host(`youyou.light.baizhiedu.xin`)'
+      traefik.http.routers.youyou-maze.entrypoints: websecure
+      traefik.http.routers.youyou-maze.tls: "true"
+      traefik.http.routers.youyou-maze.tls.certresolver: le-http
+      traefik.http.routers.youyou-maze.service: youyou-maze
+      traefik.http.services.youyou-maze.loadbalancer.server.port: "4173"
+
+networks:
+  proxy:
+    external: true

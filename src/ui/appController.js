@@ -801,11 +801,17 @@ export class AppController {
     document.getElementById('lan-created-box').classList.remove('hidden');
     document.getElementById('lan-room-code').textContent = code;
 
-    const info = await this.lan.fetchLanInfo();
-    const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
-    const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
-    const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
-    const joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${code}`;
+    const isLocalLoopback = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+    let joinUrl;
+    if (!isLocalLoopback) {
+      joinUrl = `${window.location.origin}/?room=${code}`;
+    } else {
+      const info = await this.lan.fetchLanInfo();
+      const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
+      const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
+      const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
+      joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${code}`;
+    }
     document.getElementById('lan-join-url').textContent = joinUrl;
 
     try {
