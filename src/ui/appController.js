@@ -30,9 +30,10 @@ export class AppController {
       onJoined: (msg) => this._onLanJoined(msg),
       onReady: (msg) => this._onLanReady(msg),
       onRelay: (payload) => this._onLanRelay(payload),
-      onPeerLeft: () => this._onLanPeerLeft(),
+      onPeerLeft: (msg) => this._onLanPeerLeft(msg),
+      onReconnecting: (code) => this._onLanReconnecting(code),
       onError: (message) => this._onLanError(message),
-      onClose: () => this._onLanPeerLeft()
+      onClose: () => this._onLanClosed()
     });
 
     this.currentScreen = 'home';
@@ -91,7 +92,7 @@ export class AppController {
   }
 
   _isLanGuest() {
-    return this.lanActive && this.lan.peerReady && !this.lan.isHost;
+    return this.lanActive && !this.lan.isHost;
   }
 
   _isLanHost() {
@@ -99,7 +100,7 @@ export class AppController {
   }
 
   _getActiveActor() {
-    return this.lanActive && this.lan.peerReady ? this.lan.myRole : 'youyou';
+    return this.lanActive && this.lan.myRole ? this.lan.myRole : 'youyou';
   }
 
   _clearWalkQueue() {
@@ -282,6 +283,15 @@ export class AppController {
     });
 
     document.getElementById('btn-cheer-heart').addEventListener('click', () => this._sendLanCheer('💖 加油加油！'));
+    document.getElementById('lan-bar-text').addEventListener('click', async () => {
+      if (!this.lanActive || !this.lan.roomCode) return;
+      await this._populateLanHostModal(this.lan.roomCode);
+      document.getElementById('lan-host-status').textContent = this.lan.peerReady
+        ? `房间 ${this.lan.roomCode} 联机中！伙伴可随时扫码重连。`
+        : `伙伴暂时离开，房间 ${this.lan.roomCode} 保持开启，扫码即可回到本局！`;
+      document.getElementById('btn-lan-start-play').disabled = !this.lan.peerReady;
+      this._openLanModal('create');
+    });
 
     document.getElementById('toggle-parent-unlock').addEventListener('change', (e) => {
       this.saveData.parentUnlock = e.target.checked;
@@ -483,7 +493,7 @@ export class AppController {
 
       const lower = key.toLowerCase();
 
-      if (this.lanActive && this.lan.peerReady) {
+      if (this.lanActive && this.lan.myRole) {
         const mine = this.lan.myRole;
         if (key === 'ArrowUp' || lower === 'w') this._handlePlayerMoveInput(mine, 'up');
         else if (key === 'ArrowDown' || lower === 's') this._handlePlayerMoveInput(mine, 'down');
@@ -636,18 +646,15 @@ export class AppController {
     document.getElementById('panel-lan-join').classList.toggle('hidden', isCreate);
   }
 
-  async _onLanCreated(msg) {
-    this.lanActive = true;
+  async _populateLanHostModal(code) {
     document.getElementById('lan-created-box').classList.remove('hidden');
-    document.getElementById('lan-room-code').textContent = msg.code;
-    document.getElementById('lan-host-status').textContent = '等待另一台设备扫码或输入房间号加入…';
-    document.getElementById('btn-lan-start-play').disabled = true;
+    document.getElementById('lan-room-code').textContent = code;
 
     const info = await this.lan.fetchLanInfo();
     const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
     const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
     const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
-    const joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${msg.code}`;
+    const joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?room=${code}`;
     document.getElementById('lan-join-url').textContent = joinUrl;
 
     try {
@@ -660,6 +667,23 @@ export class AppController {
     } catch {
       // ignore
     }
+  }
+
+  async _onLanCreated(msg) {
+    this.lanActive = true;
+    await this._populateLanHostModal(msg.code);
+
+    if (msg.rejoined && this.currentScreen === 'game' && this.engine.state) {
+      this._syncLanStatusBar();
+      this._syncTouchPads();
+      this._resizeCanvas();
+      this.voice.speak(`已重新连回房间 ${msg.code}，等待伙伴加入！`, { priority: true });
+      return;
+    }
+
+    document.getElementById('lan-host-status').textContent = '等待另一台设备扫码或输入房间号加入…';
+    document.getElementById('btn-lan-start-play').disabled = true;
+    this._syncLanStatusBar();
     this.sfx.star(1);
   }
 
@@ -667,6 +691,7 @@ export class AppController {
     this.lanActive = true;
     const roleLabel = msg.role === 'youyou' ? '👦 佑佑' : '👨 爸爸';
     document.getElementById('lan-join-status').textContent = `已加入房间 ${msg.code}！你操控：${roleLabel}，等待房主开始…`;
+    this._syncLanStatusBar();
     this.sfx.star(2);
   }
 
@@ -674,6 +699,18 @@ export class AppController {
     this.lanActive = true;
     this.selectedMode = '2p';
     const myLabel = this.lan.myRole === 'youyou' ? '👦 佑佑' : '👨 爸爸';
+    this._syncLanStatusBar();
+    this._syncTouchPads();
+    this._resizeCanvas();
+
+    if (this.lan.isHost && this.currentScreen === 'game' && this.engine.state) {
+      document.getElementById('modal-lan-room').classList.add('hidden');
+      this.lan.relay({ kind: 'start_level', snap: this.engine.serializeState(), resumed: true });
+      this.sfx.rescue();
+      this.voice.speak('欢迎回来！伙伴重新加入房间啦，继续一起闯关吧！', { priority: true });
+      return;
+    }
+
     this.sfx.rescue();
     this.voice.speak(`联机成功啦！你来操控${myLabel}，一起出发吧！`, { priority: true });
 
@@ -683,7 +720,6 @@ export class AppController {
     } else {
       document.getElementById('lan-join-status').textContent = `🎉 已连接！你操控 ${myLabel}，房主正在打开迷宫…`;
     }
-    this._syncLanStatusBar();
   }
 
   _onLanRelay(payload) {
@@ -695,6 +731,10 @@ export class AppController {
       document.getElementById('modal-tutorial').classList.add('hidden');
       this._clearWalkQueue();
       this.selectedMode = '2p';
+      this.isEndless = !!payload.snap.level.isEndless;
+      if (!this.isEndless && payload.snap.level.id) {
+        this.currentLevelIndex = Math.max(0, payload.snap.level.id - 1);
+      }
       this.engine.applySnapshot(payload.snap);
       this.showScreen('game');
       this._syncTouchPads();
@@ -704,7 +744,10 @@ export class AppController {
       document.getElementById('hud-level-badge').textContent = payload.snap.level.isEndless
         ? payload.snap.level.name
         : `第 ${payload.snap.level.id} 关`;
-      this.voice.speak(payload.snap.level.introVoice || '出发啦！', { priority: true, clipKey: 'level_start' });
+      this.voice.speak(
+        payload.resumed ? '已重新回到房间，继续和伙伴一起闯关啦！' : payload.snap.level.introVoice || '出发啦！',
+        { priority: true, clipKey: payload.resumed ? undefined : 'level_start' }
+      );
       return;
     }
 
@@ -759,13 +802,41 @@ export class AppController {
     this.lan.relay({ kind: 'chat_cheer', text });
   }
 
-  _onLanPeerLeft() {
+  async _onLanPeerLeft(msg) {
+    if (!this.lanActive) return;
+    // 保持房间和当前联机状态，不退回普通模式，等待另一台设备随时重新加入
+    this.selectedMode = '2p';
+    if (msg?.promotedToHost && this.lan.roomCode) {
+      await this._populateLanHostModal(this.lan.roomCode);
+    }
+    const code = this.lan.roomCode || '';
+    document.getElementById('lan-host-status').textContent =
+      `伙伴暂时离开，房间 ${code} 保持开启，随时可重新加入！`;
+    document.getElementById('btn-lan-start-play').disabled = true;
+
+    this._syncLanStatusBar();
+    this._syncTouchPads();
+    this._resizeCanvas();
+    this.voice.speak(`伙伴暂时离开啦，房间 ${code} 还保留着，随时可以回来继续玩哦！`, { priority: true });
+  }
+
+  _onLanReconnecting(code) {
+    if (!this.lanActive) return;
+    this._syncLanStatusBar();
+    this.voice.speak(`网络暂时断开，正在自动重连房间 ${code}…`, {
+      key: 'lan-reconnect',
+      cooldownMs: 6000,
+      priority: true
+    });
+  }
+
+  _onLanClosed() {
     if (!this.lanActive) return;
     this.lanActive = false;
     this._syncLanStatusBar();
     this._syncTouchPads();
     this._resizeCanvas();
-    this.voice.speak('另一台设备已离开房间，已回到普通模式！', { priority: true });
+    this.voice.speak('房间连接已结束，如要继续联机请重新创建或加入房间。', { priority: true });
   }
 
   _onLanError(message) {
@@ -784,8 +855,17 @@ export class AppController {
   _syncLanStatusBar() {
     const bar = document.getElementById('lan-status-bar');
     const leaveBtn = document.getElementById('btn-lan-leave');
-    if (this.lanActive && this.lan.peerReady) {
-      document.getElementById('lan-bar-text').textContent = `📡 ${this.lan.roomCode}`;
+    const barText = document.getElementById('lan-bar-text');
+    const cheerBtn = document.getElementById('btn-cheer-heart');
+    if (this.lanActive && this.lan.roomCode) {
+      if (!this.lan.connected) {
+        barText.textContent = `🔄 ${this.lan.roomCode} 重连中`;
+      } else if (!this.lan.peerReady) {
+        barText.textContent = `📡 ${this.lan.roomCode} · 等伙伴`;
+      } else {
+        barText.textContent = `📡 ${this.lan.roomCode}`;
+      }
+      cheerBtn.classList.toggle('hidden', !this.lan.peerReady);
       bar.classList.remove('hidden');
       leaveBtn.classList.remove('hidden');
     } else {
@@ -824,7 +904,7 @@ export class AppController {
 
   _getVisiblePadCount() {
     if (!this.showTouchPads) return 0;
-    if (this.lanActive && this.lan.peerReady) return 1;
+    if (this.lanActive && this.lan.myRole) return 1;
     const s = this.engine.state;
     return s && s.mode === '2p' ? 2 : 1;
   }
@@ -834,7 +914,7 @@ export class AppController {
     const show = this.showTouchPads;
     document.getElementById('btn-toggle-pads').textContent = show ? '🎮 方向键开' : '🎮 方向键关';
 
-    if (this.lanActive && this.lan.peerReady) {
+    if (this.lanActive && this.lan.myRole) {
       document.getElementById('pad-youyou').classList.toggle('hidden', !(show && this.lan.myRole === 'youyou'));
       document.getElementById('pad-baba').classList.toggle('hidden', !(show && this.lan.myRole === 'baba'));
       return;
@@ -885,7 +965,7 @@ export class AppController {
   }
 
   _startWithLevelDef(levelDef) {
-    if (this.lanActive && this.lan.peerReady) {
+    if (this.lanActive) {
       this.selectedMode = '2p';
     }
     this._clearWalkQueue();

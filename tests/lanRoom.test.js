@@ -109,3 +109,89 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('LAN room persists when peer leaves, allows rejoin with same code, and promotes guest when host leaves', async () => {
+  const server = http.createServer();
+  attachRoomRelay(server);
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+  const hostWs = new WebSocket(wsUrl);
+  const guestWs = new WebSocket(wsUrl);
+  let guestRejoinWs = null;
+  let hostRejoinWs = null;
+
+  try {
+    await Promise.all([
+      new Promise((r) => hostWs.once('open', r)),
+      new Promise((r) => guestWs.once('open', r))
+    ]);
+
+    const createdPromise = waitForMessage(hostWs, (m) => m.type === 'room_created');
+    hostWs.send(JSON.stringify({ type: 'create_room', role: 'youyou', costume: 'explorer' }));
+    const { code } = await createdPromise;
+
+    const firstReady = waitForMessage(hostWs, (m) => m.type === 'room_ready');
+    guestWs.send(JSON.stringify({ type: 'join_room', code, costume: 'classic' }));
+    await firstReady;
+
+    // 1. Guest disconnects -> Host gets peer_left (promotedToHost: false), room remains active
+    const hostPeerLeftPromise = waitForMessage(hostWs, (m) => m.type === 'peer_left');
+    guestWs.close();
+    const peerLeft = await hostPeerLeftPromise;
+    assert.equal(peerLeft.code, code);
+    assert.equal(peerLeft.promotedToHost, false);
+
+    // 2. Guest rejoins SAME room code -> both receive room_ready with rejoined=true
+    guestRejoinWs = new WebSocket(wsUrl);
+    await new Promise((r) => guestRejoinWs.once('open', r));
+
+    const hostRejoinReadyPromise = waitForMessage(hostWs, (m) => m.type === 'room_ready');
+    const guestJoinedPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_joined');
+    const guestRejoinReadyPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_ready');
+    guestRejoinWs.send(JSON.stringify({ type: 'join_room', code, costume: 'chef' }));
+    const [guestJoined, hostRejoinReady, guestRejoinReady] = await Promise.all([
+      guestJoinedPromise,
+      hostRejoinReadyPromise,
+      guestRejoinReadyPromise
+    ]);
+
+    assert.equal(guestJoined.role, 'baba');
+    assert.equal(guestJoined.rejoined, true);
+    assert.equal(hostRejoinReady.rejoined, true);
+    assert.equal(guestRejoinReady.code, code);
+
+    // 3. Host disconnects while Guest stays -> Guest is promoted to Host on the same room code!
+    const guestPromotedPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'peer_left');
+    hostWs.close();
+    const promoted = await guestPromotedPromise;
+    assert.equal(promoted.code, code);
+    assert.equal(promoted.promotedToHost, true);
+    assert.equal(promoted.newHostRole, 'baba');
+
+    // 4. Original Host rejoins SAME room code -> rejoins as youyou (opposite of promoted Host baba)
+    hostRejoinWs = new WebSocket(wsUrl);
+    await new Promise((r) => hostRejoinWs.once('open', r));
+
+    const newHostReadyPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_ready');
+    const rejoinedAsGuestPromise = waitForMessage(hostRejoinWs, (m) => m.type === 'room_joined');
+    hostRejoinWs.send(JSON.stringify({ type: 'join_room', code, costume: 'hero' }));
+    const [rejoinedAsGuest, newHostReady] = await Promise.all([
+      rejoinedAsGuestPromise,
+      newHostReadyPromise
+    ]);
+
+    assert.equal(rejoinedAsGuest.role, 'youyou');
+    assert.equal(newHostReady.rejoined, true);
+    assert.equal(newHostReady.hostRole, 'baba');
+    assert.equal(newHostReady.guestRole, 'youyou');
+  } finally {
+    hostWs.close();
+    guestWs.close();
+    guestRejoinWs?.close();
+    hostRejoinWs?.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

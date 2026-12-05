@@ -712,6 +712,10 @@ body {
   color: #4c1d95;
 }
 
+#lan-bar-text {
+  cursor: pointer;
+}
+
 .hud-chip--key {
   border: 2px solid #fbbf24;
   background: #fffbeb;
