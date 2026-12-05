@@ -134,6 +134,15 @@ export class GameEngine {
     return false;
   }
 
+  getEffectiveGunStars(playerId) {
+    const s = this.state;
+    if (!s) return 0;
+    if (s.mode === '2p') {
+      return Math.min(3, (s.youyou?.stars || 0) + (s.baba?.stars || 0));
+    }
+    return Math.min(3, s[playerId]?.stars || 0);
+  }
+
   addFloatingAlert(r, c, text, bgColor = '#ef4444') {
     if (!this.state || !text) return;
     this.state.floatingAlerts.push({
@@ -401,7 +410,7 @@ export class GameEngine {
         this.addFloatingAlert(nr, nc, '🪛 钻碎岩石！', '#d97706');
         this.emit('voice', {
           text: `咔哒滋滋——！${whoName}用电钻把大岩石钻碎啦！`,
-          opts: { key: 'drill-break', cooldownMs: 1400 }
+          opts: { key: 'drill-break', cooldownMs: 1400, clipKey: 'drill_break' }
         });
       } else {
         this.emit('sfx', { name: 'bump' });
@@ -426,7 +435,7 @@ export class GameEngine {
         this.addFloatingAlert(nr, nc, '⚡ 击碎金刚岩！', '#7c3aed');
         this.emit('voice', {
           text: `轰隆隆——！${whoName}用超级电钻击碎了闪亮的金刚岩石！`,
-          opts: { key: 'super-drill-break', cooldownMs: 1400 }
+          opts: { key: 'super-drill-break', cooldownMs: 1400, clipKey: 'super_break' }
         });
       } else {
         this.emit('sfx', { name: 'boing' });
@@ -582,9 +591,11 @@ export class GameEngine {
       this.spawnParticles(p.r, p.c, '#fbbf24', 16, 'star');
       this.addFloatingAlert(p.r, p.c, '⭐ +1滴魔药！', '#d97706');
       let bonusTip = '';
-      if (p.hasGun && p.stars >= 3) {
+      const teamGunStars = this.getEffectiveGunStars(playerId);
+      const anyHasGun = s.youyou.hasGun || (s.mode === '2p' && s.baba.hasGun);
+      if (anyHasGun && teamGunStars >= 3) {
         bonusTip = '满级三星手枪解锁啦，大怪兽也能一发打倒喽！';
-      } else if (p.hasGun) {
+      } else if (anyHasGun) {
         bonusTip = `集齐3颗星星就能打大怪兽哦！`;
       }
       this.emit('voice', {
@@ -640,7 +651,7 @@ export class GameEngine {
         this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
         this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
         const extra =
-          p.stars >= 3
+          this.getEffectiveGunStars(playerId) >= 3
             ? '已经满3颗星啦，大小怪兽都能打倒！'
             : '收集满3颗星就能打倒大怪兽！';
         this.emit('voice', {
@@ -664,7 +675,7 @@ export class GameEngine {
         this.addFloatingAlert(p.r, p.c, '🪛 咔哒电钻！', '#d97706');
         this.emit('voice', {
           text: `${whoName}拿到咔哒电钻啦！直接走过去就能钻碎挡路的大岩石！`,
-          opts: { priority: true }
+          opts: { priority: true, clipKey: 'drill_pickup' }
         });
       }
     }
@@ -701,7 +712,7 @@ export class GameEngine {
         this.addFloatingAlert(p.r, p.c, '🌀 2秒后传送…', '#8b5cf6');
         this.emit('voice', {
           text: `${whoName}站上传送门啦，马上就传到对面去哦！`,
-          opts: { key: `portal-charge-${playerId}`, cooldownMs: 2500 }
+          opts: { key: `portal-charge-${playerId}`, cooldownMs: 2500, clipKey: 'portal_charge' }
         });
       }
     }
@@ -719,7 +730,7 @@ export class GameEngine {
     this.addFloatingAlert(r, c, '🔫 打碎土块！', '#d97706');
     this.emit('voice', {
       text: `砰砰——！${whoName}用星星手枪把松软土块打碎啦！`,
-      opts: { key: 'dirt-break', cooldownMs: 1400 }
+      opts: { key: 'dirt-break', cooldownMs: 1400, clipKey: 'dirt_break' }
     });
     return true;
   }
@@ -733,7 +744,7 @@ export class GameEngine {
     this.addFloatingAlert(p.r, p.c, '⚡ 超级电钻合体！', '#7c3aed');
     this.emit('voice', {
       text: '哇——！手枪和电钻合体成超级电钻啦！既能打怪兽，还能直接击碎金刚岩石！',
-      opts: { priority: true }
+      opts: { priority: true, clipKey: 'super_fuse' }
     });
   }
 
@@ -743,7 +754,7 @@ export class GameEngine {
     const p = s[playerId];
     if (!p.hasGun && !this.hasSuperDrill(playerId)) return null;
 
-    const tier = GUN_TIERS[Math.min(3, p.stars)];
+    const tier = GUN_TIERS[Math.min(3, this.getEffectiveGunStars(playerId))];
 
     if (preferredTarget && preferredTarget.kind === 'dirt') {
       const { r, c } = preferredTarget;
@@ -1139,8 +1150,10 @@ export class GameEngine {
     const s = this.state;
     const owner = s[shot.owner];
 
-    // 大怪兽必须先收集满 3 颗星星升级满级手枪才能打倒！
-    if (mon.type === 'M' && (!owner || owner.stars < 3)) {
+    const effectiveStars = this.getEffectiveGunStars(shot.owner);
+
+    // 大怪兽必须先收集满 3 颗星星升级满级手枪才能打倒！（双人合作按全队星星总数判定）
+    if (mon.type === 'M' && (!owner || effectiveStars < 3)) {
       this.emit('sfx', { name: 'boing' });
       this.spawnParticles(mon.r, mon.c, '#a855f7', 12, 'star');
       this.addFloatingAlert(mon.r, mon.c, '⭐ 需3星手枪！', '#7c3aed');

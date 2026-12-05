@@ -1,0 +1,22 @@
+{
+  "name": "佑佑救爸爸 · 调皮迷宫大冒险",
+  "short_name": "佑佑迷宫",
+  "description": "3-6岁亲子绘本冒险迷宫：紫色魔法药水、三星手枪、咔哒电钻合体、双设备扫码联机",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#dff4ff",
+  "theme_color": "#8b5cf6",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./assets/sprite-youyou.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

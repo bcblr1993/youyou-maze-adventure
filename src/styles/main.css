@@ -50,7 +50,7 @@ body {
 .screen {
   display: none;
   min-height: 100vh;
-  padding: 16px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
 }
 
 .screen--active {
@@ -642,7 +642,7 @@ body {
   width: 100%;
   height: 100vh;
   min-height: 100dvh;
-  padding: 4px;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px));
   gap: 4px;
   overflow: hidden;
 }
@@ -704,6 +704,15 @@ body {
 .hud-chip--baba {
   border: 2px solid #93c5fd;
   color: #1e3a8a;
+}
+
+.hud-chip--clickable {
+  cursor: pointer;
+}
+
+.hud-chip--selected {
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85), 0 4px 10px rgba(139, 92, 246, 0.25);
+  transform: scale(1.04);
 }
 
 .hud-chip--lan {
@@ -893,61 +902,49 @@ body {
   text-overflow: ellipsis;
 }
 
-/* 紧凑触屏遥控区 */
-.touch-pad {
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 22px;
-  padding: 8px;
-  box-shadow: var(--shadow-sm);
+/* ==================== 道具小百科弹窗 ==================== */
+.modal-card--guide {
+  max-width: 520px;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+  text-align: left;
+  margin: 10px 0 18px;
+}
+
+.guide-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 8px 12px;
+}
+
+.guide-icon {
+  font-size: 26px;
+  line-height: 1;
   flex-shrink: 0;
 }
 
-.dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 46px);
-  grid-template-rows: repeat(3, 46px);
-  gap: 5px;
+.guide-item strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink);
 }
 
-.dpad-btn {
-  border: none;
-  border-radius: 14px;
-  background: #f1f5ff;
-  font-size: 20px;
-  box-shadow: 0 3px 0 #d3dff7;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  touch-action: none;
+.guide-item small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
 }
 
-.dpad-btn:active {
-  transform: translateY(2px);
-  background: #dce8ff;
-}
-
-.dpad-up { grid-column: 2; grid-row: 1; }
-.dpad-left { grid-column: 1; grid-row: 2; }
-.dpad-center { grid-column: 2; grid-row: 2; background: #fff4df; box-shadow: none; cursor: default; font-size: 18px; }
-.dpad-right { grid-column: 3; grid-row: 2; }
-.dpad-down { grid-column: 2; grid-row: 3; }
-
-.btn-fire {
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #a78bfa, #7c3aed);
-  color: #fff;
-  font-size: 14px;
-  box-shadow: 0 3px 0 #5b21b6;
-}
-
-/* ==================== 弹窗与局域网房间UI ==================== */
+/* ==================== 弹窗与在线联机房间UI ==================== */
 .modal {
   position: fixed;
   inset: 0;
@@ -1131,20 +1128,6 @@ body {
     order: 1;
     width: 100%;
     flex-basis: 100%;
-  }
-
-  .touch-pad--baba {
-    order: 2;
-  }
-
-  .touch-pad--youyou {
-    order: 3;
-  }
-
-  .dpad {
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(3, 40px);
-    gap: 4px;
   }
 }
 

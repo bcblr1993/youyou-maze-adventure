@@ -37,7 +37,35 @@ export class MazeRenderer {
     this.camX = 0;
     this.camY = 0;
     this._snapCamNextFrame = false;
+    this.confetti = [];
+    this._lastRenderTime = 0;
     preloadSprites();
+  }
+
+  triggerConfetti() {
+    const w = this.canvas.width / this.dpr || 360;
+    const h = this.canvas.height / this.dpr || 360;
+    const colors = ['#ff6b4a', '#fbbf24', '#34d399', '#38bdf8', '#a855f7', '#f472b6'];
+    this.confetti = [];
+    for (let i = 0; i < 68; i++) {
+      const side = i % 2 === 0 ? 0.25 : 0.75;
+      this.confetti.push({
+        x: w * side + (Math.random() - 0.5) * 40,
+        y: h * 0.42 + (Math.random() - 0.5) * 30,
+        vx: (Math.random() - 0.5) * 290,
+        vy: -140 - Math.random() * 230,
+        size: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        color: colors[i % colors.length],
+        life: 2.6 + Math.random() * 0.9,
+        maxLife: 3.5
+      });
+    }
+  }
+
+  clearConfetti() {
+    this.confetti = [];
   }
 
   setZoomFollow(enabled) {
@@ -304,9 +332,34 @@ export class MazeRenderer {
       state.mode === '2p' &&
       (state.youyou.hasGun || state.baba.hasGun) &&
       (state.youyou.hasDrill || state.baba.hasDrill);
+    const teamGunStars =
+      state.mode === '2p' ? Math.min(3, (state.youyou.stars || 0) + (state.baba.stars || 0)) : 0;
+
+    if (state.mode === '2p' && state[activeActor]) {
+      const sel = state[activeActor];
+      const pulse = (Math.sin(time * 0.008) + 1) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = activeActor === 'baba' ? '#3b82f6' : '#ff6b4a';
+      ctx.lineWidth = Math.max(2.2, ts * 0.055);
+      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -(time * 0.025);
+      ctx.beginPath();
+      ctx.ellipse(
+        pad + (sel.vx + 0.5) * ts,
+        pad + (sel.vy + 0.8) * ts,
+        ts * (0.38 + pulse * 0.04),
+        ts * (0.14 + pulse * 0.02),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
 
     for (const p of [state.baba, state.youyou]) {
       const fused = (p.hasGun && p.hasDrill) || (coopFused && (p.hasGun || p.hasDrill));
+      const effStars = state.mode === '2p' ? teamGunStars : p.stars;
       drawCharacterSprite(ctx, pad + (p.vx + 0.5) * ts, pad + (p.vy + 0.5) * ts, ts * 0.92, {
         who: p.id,
         costume: p.costume,
@@ -317,7 +370,7 @@ export class MazeRenderer {
         hasGun: p.hasGun,
         hasDrill: p.hasDrill,
         hasSuperDrill: fused,
-        gunLevel: 1 + p.stars,
+        gunLevel: 1 + effStars,
         trappedInBubble: state.mode === '1p' && p.id === 'baba' && !state.dadRescued,
         bounceScale: p.bounceScale || 1,
         hopTimer: p.hopTimer || 0
@@ -350,10 +403,37 @@ export class MazeRenderer {
 
     ctx.restore(); // end world camera translation
 
-    // 10. 主题环境漂浮粒子
+    // 10. 主题环境漂浮粒子 & 过关彩带礼花
     this._drawAmbientMotes(ctx, w, h, state.theme, time);
+    this._updateAndDrawConfetti(ctx, time);
 
     ctx.restore();
+  }
+
+  _updateAndDrawConfetti(ctx, time) {
+    const dt = this._lastRenderTime ? Math.min(0.05, (time - this._lastRenderTime) / 1000) : 0.016;
+    this._lastRenderTime = time;
+    if (!this.confetti || this.confetti.length === 0) return;
+
+    for (let i = this.confetti.length - 1; i >= 0; i--) {
+      const c = this.confetti[i];
+      c.vy += 380 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+      c.life -= dt;
+      if (c.life <= 0) {
+        this.confetti.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, c.life / 0.8));
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.size / 2, -c.size * 0.35, c.size, c.size * 0.7);
+      ctx.restore();
+    }
   }
 
   _drawFloatingAlerts(ctx, alerts, ts, pad, canvasW) {

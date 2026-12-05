@@ -44,12 +44,16 @@ export function createLanMiddleware(getPort) {
   };
 }
 
-export function attachRoomRelay(httpServer, { graceMs = 20000, emptyRoomMs = 30 * 60 * 1000 } = {}) {
+export function attachRoomRelay(
+  httpServer,
+  { graceMs = 20000, emptyRoomMs = 30 * 60 * 1000, maxRooms = 500, maxCreatesPerMin = 30 } = {}
+) {
   if (!httpServer) return null;
   if (httpServer.__roomRelayAttached) return httpServer.__roomRelayAttached;
 
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const rooms = new Map();
+  const createRate = new Map();
 
   function sendJson(ws, data) {
     if (ws && ws.readyState === 1) {
@@ -211,6 +215,21 @@ export function attachRoomRelay(httpServer, { graceMs = 20000, emptyRoomMs = 30 
 
       if (msg.type === 'create_room') {
         cleanupSocket(ws, { explicit: true });
+        if (rooms.size >= maxRooms) {
+          sendJson(ws, { type: 'room_error', message: '当前在线房间较多，请稍后再试！' });
+          return;
+        }
+        const ip = ws.__clientIp || 'local';
+        const now = Date.now();
+        const recent = (createRate.get(ip) || []).filter((t) => now - t < 60_000);
+        if (recent.length >= maxCreatesPerMin) {
+          sendJson(ws, { type: 'room_error', message: '创建房间太频繁啦，请稍等一会再试！' });
+          return;
+        }
+        recent.push(now);
+        createRate.set(ip, recent);
+        if (createRate.size > 1000) createRate.clear();
+
         const role = msg.role === 'baba' ? 'baba' : 'youyou';
         const costume = msg.costume || (role === 'baba' ? 'classic' : 'explorer');
         const clientId = String(msg.clientId || `${Date.now()}-${Math.random()}`);
@@ -381,7 +400,11 @@ export function attachRoomRelay(httpServer, { graceMs = 20000, emptyRoomMs = 30 
   httpServer.on('upgrade', (req, socket, head) => {
     const urlPath = (req.url || '').split('?')[0];
     if (urlPath !== '/ws') return;
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'local')
+      .split(',')[0]
+      .trim();
     wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.__clientIp = clientIp;
       wss.emit('connection', ws, req);
     });
   });

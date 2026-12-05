@@ -534,3 +534,41 @@ test('crumbly dirt wall C blocks without blaster P, and blasts away via walk or 
   assert.equal(s.grid[1][2], '.');
   assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 2 });
 });
+
+test('2P split stars (2 + 1 = 3) unlock max blaster to defeat Big Monster M while keeping potion capacity personal', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 88,
+    chapter: 2,
+    name: '2P Split Stars Boss',
+    introVoice: '',
+    grid: [
+      '##########',
+      '#YP**..MG#',
+      '#D*W.....#',
+      '##########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '2p' });
+
+  // Youyou picks up P and 2 stars; Baba picks up 1 star -> 3 team stars!
+  engine.tryMovePlayer('youyou', 'right'); // P
+  engine.tryMovePlayer('youyou', 'right'); // * #1
+  engine.tryMovePlayer('youyou', 'right'); // * #2
+  engine.tryMovePlayer('baba', 'right'); // * #3
+
+  assert.equal(s.youyou.stars, 2);
+  assert.equal(s.baba.stars, 1);
+  // Water bucket max remains strictly personal
+  assert.equal(s.youyou.maxWater, 3);
+  assert.equal(s.baba.maxWater, 2);
+  // Team effective stars reach 3 -> Big Monster M takes damage & drops!
+  assert.equal(engine.getEffectiveGunStars('youyou'), 3);
+
+  const bigMon = s.monsters.find((m) => m.type === 'M');
+  assert.ok(bigMon);
+  const shot = engine.fireBlaster('youyou', { id: bigMon.id, r: bigMon.r, c: bigMon.c });
+  assert.equal(shot.damage, 4);
+  for (let i = 0; i < 12; i++) engine.update(0.05);
+  assert.equal(bigMon.hp <= 0, true);
+});

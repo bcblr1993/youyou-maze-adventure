@@ -1354,53 +1354,6 @@ export function drawDrillPickup(ctx, cx, cy, ts, time) {
   ctx.restore();
 }
 
-export function drawBomb(ctx, cx, cy, ts, bomb, time) {
-  ctx.save();
-  const shake = bomb.lit ? Math.sin(time * 0.04) * 2.5 : 0;
-  ctx.translate(cx + shake, cy);
-  ctx.fillStyle = bomb.lit ? '#dc2626' : '#334155';
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(0, ts * 0.06, ts * 0.27, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  if (!bomb.lit) {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(-ts * 0.07, ts * 0.03, ts * 0.055, 0, Math.PI * 2);
-    ctx.arc(ts * 0.07, ts * 0.03, ts * 0.055, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-ts * 0.07, ts * 0.03, ts * 0.025, 0, Math.PI * 2);
-    ctx.arc(ts * 0.07, ts * 0.03, ts * 0.025, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.strokeStyle = '#f59e0b';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(0, -ts * 0.2);
-  ctx.quadraticCurveTo(ts * 0.1, -ts * 0.34, ts * 0.18, -ts * 0.28);
-  ctx.stroke();
-
-  ctx.fillStyle = bomb.lit ? '#fde047' : '#fb923c';
-  ctx.beginPath();
-  ctx.arc(ts * 0.18, -ts * 0.28, ts * (bomb.lit ? 0.085 : 0.05), 0, Math.PI * 2);
-  ctx.fill();
-
-  if (bomb.lit) {
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `800 ${Math.round(ts * 0.24)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(Math.ceil(bomb.timer).toString(), 0, ts * 0.06);
-  }
-  ctx.restore();
-}
-
 export function drawMonster(ctx, cx, cy, ts, mon, time) {
   const isBig = mon.type === 'M';
   const r = ts * (isBig ? 0.34 : 0.26);

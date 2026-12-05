@@ -110,6 +110,35 @@ test('LAN room relay pairs two devices, supports ping/pong, and caches state sna
   }
 });
 
+test('room relay enforces maxRooms limit cleanly with room_error', async () => {
+  const server = http.createServer();
+  attachRoomRelay(server, { maxRooms: 1 });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+  const ws1 = new WebSocket(wsUrl);
+  const ws2 = new WebSocket(wsUrl);
+  try {
+    await Promise.all([
+      new Promise((r) => ws1.once('open', r)),
+      new Promise((r) => ws2.once('open', r))
+    ]);
+    const c1 = waitForMessage(ws1, (m) => m.type === 'room_created');
+    ws1.send(JSON.stringify({ type: 'create_room', clientId: 'r1' }));
+    await c1;
+
+    const err2 = waitForMessage(ws2, (m) => m.type === 'room_error');
+    ws2.send(JSON.stringify({ type: 'create_room', clientId: 'r2' }));
+    const errMsg = await err2;
+    assert.ok(errMsg.message.includes('房间'));
+  } finally {
+    ws1.close();
+    ws2.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('LAN room silently holds seat during grace window, restores lastSnap on clientId rejoin, and promotes guest after grace timeout', async () => {
   const server = http.createServer();
   // Short graceMs=120ms for fast deterministic test

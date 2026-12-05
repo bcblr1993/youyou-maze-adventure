@@ -1,6 +1,5 @@
 const SPRITE_URLS = {
   volcano: './assets/sprite-volcano.png',
-  pool: './assets/sprite-pool.png',
   gate: './assets/sprite-gate.png',
   youyou: './assets/sprite-youyou.png',
   baba: './assets/sprite-baba.png'

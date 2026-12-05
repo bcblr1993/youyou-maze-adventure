@@ -2,7 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="佑佑迷宫" />
+  <meta name="theme-color" content="#8b5cf6" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/sprite-youyou.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <title>佑佑救爸爸 · 调皮迷宫大冒险</title>
 </head>
@@ -11,7 +17,7 @@
     <!-- ================= 首页 ================= -->
     <section id="screen-home" class="screen screen--active" aria-label="游戏首页">
       <div class="home-bg-decor" aria-hidden="true">
-        <img src="./assets/home-bg.png" alt="" class="home-bg-image" />
+        <img src="./assets/home-bg.jpg" alt="" class="home-bg-image" />
         <div class="home-bg-scrim"></div>
       </div>
 
@@ -55,14 +61,14 @@
               <span class="btn-icon">👨‍👦</span>
               <span class="btn-text">
                 <strong>同屏双人（爸爸和佑佑）</strong>
-                <small>一台设备用方向键 + WASD 或双触屏一起玩</small>
+                <small>触屏点人物可切换操控，电脑也支持方向键 + WASD</small>
               </span>
             </button>
             <button id="btn-open-lan" class="btn btn-hero btn-hero--lan" type="button">
               <span class="btn-icon">📡</span>
               <span class="btn-text">
-                <strong>双设备局域网联机（进同一房间）</strong>
-                <small>爸爸手机 + 佑佑 iPad 同 Wi-Fi 扫码进房一起闯关</small>
+                <strong>双设备在线联机（扫码进同一房间）</strong>
+                <small>爸爸手机 + 佑佑 iPad 扫码或输房间号即可一起闯关</small>
               </span>
             </button>
           </div>
@@ -146,6 +152,7 @@
           <div class="more-menu-wrap">
             <button id="btn-more-menu" class="btn btn-icon-pill" type="button" title="更多设置" aria-label="设置">⚙️</button>
             <div id="game-more-popover" class="more-popover hidden">
+              <button id="btn-open-guide" class="btn btn-menu-item" type="button">📖 道具小百科</button>
               <button id="btn-toggle-bgm" class="btn btn-menu-item" type="button">🎵 音乐开</button>
               <button id="btn-replay-voice" class="btn btn-menu-item" type="button">🔊 再听一遍</button>
               <button id="btn-lan-leave" class="btn btn-menu-item hidden" type="button">🚪 退出联机</button>
@@ -169,8 +176,8 @@
     <div id="modal-lan-room" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lan-modal-title">
       <div class="modal-card modal-card--lan">
         <div class="modal-emoji">📡</div>
-        <h3 id="lan-modal-title" class="modal-title">双设备局域网联机</h3>
-        <p class="modal-desc-sm">让爸爸和佑佑的两台设备连在同一个 Wi-Fi 下，进入同一个房间一起冒险！</p>
+        <h3 id="lan-modal-title" class="modal-title">双设备在线联机</h3>
+        <p class="modal-desc-sm">爸爸和佑佑的两台设备无论同 Wi-Fi 还是 4G/5G，扫码或输入房间号就能进入同一房间冒险！</p>
 
         <div class="mode-switch-pill lan-tabs">
           <button id="tab-lan-create" class="mode-tab mode-tab--active" type="button">创建房间</button>
@@ -218,6 +225,43 @@
         <div class="modal-actions">
           <button id="btn-tutorial-voice" class="btn btn-secondary" type="button">🔊 再听讲解</button>
           <button id="btn-tutorial-ok" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">我知道啦，出发！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 道具小百科弹窗 ================= -->
+    <div id="modal-guide" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+      <div class="modal-card modal-card--guide">
+        <div class="modal-emoji">📖</div>
+        <h3 id="guide-modal-title" class="modal-title">冒险道具小百科</h3>
+        <div class="guide-grid">
+          <div class="guide-item">
+            <span class="guide-icon">🧪</span>
+            <div><strong>紫色魔法药水</strong><small>踩进去装满魔药浇灭火山；每捡 1 颗星星个人上限 +1 滴（最多 4 滴）！</small></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🔫</span>
+            <div><strong>玩具星星手枪</strong><small>直接点松软土块墙或小怪兽就能开枪打跑！集齐 3 颗星解锁满级打倒皇冠大怪兽。</small></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🪛</span>
+            <div><strong>黄色咔哒电钻</strong><small>直接走过去就能钻碎硬邦邦的灰白色裂纹大岩石！</small></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">⚡</span>
+            <div><strong>超级电钻合体</strong><small>同时拿手枪+电钻（或双人各拿一把）自动合体，可直接击碎闪耀金刚岩！</small></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🌀</span>
+            <div><strong>2秒魔法传送门</strong><small>站上去会亮起点到点能量连线，倒计时 2 秒传送到对面。</small></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🔑</span>
+            <div><strong>闪亮金钥匙</strong><small>每关记得找到金钥匙解锁城堡大门，再救出泡泡里的爸爸过关！</small></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-guide-close" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">我记住啦！</button>
         </div>
       </div>
     </div>

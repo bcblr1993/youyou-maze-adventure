@@ -47,11 +47,13 @@ export class AppController {
     this.currentEndlessLevel = null;
     this.zoomFollow = false;
     this.zoomUserOverridden = false;
+    this.localActiveActor = 'youyou';
 
     this.lanPreferredRole = 'youyou';
     this.lanActive = false;
     this.lanPeerReconnecting = false;
     this.lanSyncAccum = 0;
+    this._lastSyncSig = '';
 
     // 高精度全屏触屏操控状态（智能寻路、跟指滑行）
     this.walkQueue = [];
@@ -105,7 +107,19 @@ export class AppController {
   }
 
   _getActiveActor() {
-    return this.lanActive && this.lan.myRole ? this.lan.myRole : 'youyou';
+    if (this.lanActive && this.lan.myRole) return this.lan.myRole;
+    if (this.engine.state?.mode === '2p') return this.localActiveActor || 'youyou';
+    return 'youyou';
+  }
+
+  _setLocalActiveActor(who) {
+    if (who !== 'youyou' && who !== 'baba') return;
+    if (this.localActiveActor === who) return;
+    this.localActiveActor = who;
+    this._clearWalkQueue();
+    this._updateHUD();
+    if (this.zoomFollow) this.renderer.snapCamera();
+    this.sfx.step();
   }
 
   _clearWalkQueue() {
@@ -351,6 +365,24 @@ export class AppController {
       this._closeMoreMenu();
       this.voice.repeatLast();
     });
+    document.getElementById('btn-open-guide')?.addEventListener('click', () => {
+      this._closeMoreMenu();
+      document.getElementById('modal-guide')?.classList.remove('hidden');
+      this.sfx.step();
+    });
+    document.getElementById('btn-guide-close')?.addEventListener('click', () => {
+      document.getElementById('modal-guide')?.classList.add('hidden');
+    });
+    document.getElementById('hud-youyou')?.addEventListener('click', () => {
+      if (this.engine.state?.mode === '2p' && !this.lanActive) {
+        this._setLocalActiveActor('youyou');
+      }
+    });
+    document.getElementById('hud-baba')?.addEventListener('click', () => {
+      if (this.engine.state?.mode === '2p' && !this.lanActive) {
+        this._setLocalActiveActor('baba');
+      }
+    });
     document.getElementById('btn-toggle-bgm').addEventListener('click', () => {
       this.saveData.bgmEnabled = !this.saveData.bgmEnabled;
       this.storage.save(this.saveData);
@@ -452,7 +484,8 @@ export class AppController {
       if (this.currentScreen !== 'game' || !s || s.won) return;
       const modalOpen =
         !document.getElementById('modal-tutorial').classList.contains('hidden') ||
-        !document.getElementById('modal-victory').classList.contains('hidden');
+        !document.getElementById('modal-victory').classList.contains('hidden') ||
+        (document.getElementById('modal-guide') && !document.getElementById('modal-guide').classList.contains('hidden'));
       if (modalOpen) return;
 
       const key = e.key;
@@ -496,6 +529,19 @@ export class AppController {
       e.preventDefault();
       this._unlockAudio();
 
+      const downPt = this.renderer.screenToPoint(e.clientX, e.clientY);
+      if (s.mode === '2p' && !this.lanActive) {
+        const gx = downPt.c + downPt.fx;
+        const gy = downPt.r + downPt.fy;
+        const dy = Math.hypot(s.youyou.vx + 0.5 - gx, s.youyou.vy + 0.5 - gy);
+        const db = Math.hypot(s.baba.vx + 0.5 - gx, s.baba.vy + 0.5 - gy);
+        if (dy <= 0.65 && dy <= db && this.localActiveActor !== 'youyou') {
+          this._setLocalActiveActor('youyou');
+        } else if (db <= 0.65 && db < dy && this.localActiveActor !== 'baba') {
+          this._setLocalActiveActor('baba');
+        }
+      }
+
       const actor = this._getActiveActor();
       const canShoot = !!(s[actor]?.hasGun || this.engine.hasSuperDrill(actor));
       const tappedMonster = this._findTappedMonster(s, e.clientX, e.clientY);
@@ -510,7 +556,6 @@ export class AppController {
         return;
       }
 
-      const downPt = this.renderer.screenToPoint(e.clientX, e.clientY);
       if (
         canShoot &&
         downPt.r >= 0 &&
@@ -1171,6 +1216,9 @@ export class AppController {
     if (this.lanActive) {
       this.selectedMode = '2p';
     }
+    this.localActiveActor = 'youyou';
+    this._lastSyncSig = '';
+    this.renderer.clearConfetti();
     this._clearWalkQueue();
     this.engine.loadLevel(levelDef, {
       mode: this.selectedMode,
@@ -1235,6 +1283,15 @@ export class AppController {
       keyBadge.classList.add('hidden');
     }
 
+    const yChip = document.getElementById('hud-youyou');
+    const bChip = document.getElementById('hud-baba');
+    const showLocalSelect = s.mode === '2p' && !this.lanActive;
+    yChip.classList.toggle('hud-chip--selected', showLocalSelect && this.localActiveActor === 'youyou');
+    bChip.classList.toggle('hud-chip--selected', showLocalSelect && this.localActiveActor === 'baba');
+    yChip.classList.toggle('hud-chip--clickable', showLocalSelect);
+    bChip.classList.toggle('hud-chip--clickable', showLocalSelect);
+
+    const teamGunStars = this.engine.getEffectiveGunStars('youyou');
     const yFused = this.engine.hasSuperDrill('youyou');
     const yGun = document.getElementById('hud-youyou-gun');
     const yDrill = document.getElementById('hud-youyou-drill');
@@ -1246,7 +1303,7 @@ export class AppController {
     } else {
       yDrill.classList.remove('hud-chip-drill--super');
       if (y.hasGun) {
-        yGun.textContent = y.stars >= 3 ? '🔫满级' : '🔫';
+        yGun.textContent = teamGunStars >= 3 ? '🔫满级' : '🔫';
         yGun.classList.remove('hidden');
       } else {
         yGun.classList.add('hidden');
@@ -1282,7 +1339,7 @@ export class AppController {
       } else {
         bDrill.classList.remove('hud-chip-drill--super');
         if (b.hasGun) {
-          bGun.textContent = b.stars >= 3 ? '🔫满级' : '🔫';
+          bGun.textContent = teamGunStars >= 3 ? '🔫满级' : '🔫';
           bGun.classList.remove('hidden');
         } else {
           bGun.classList.add('hidden');
@@ -1297,7 +1354,39 @@ export class AppController {
     }
   }
 
+  _computeSyncSig(s) {
+    if (!s) return '';
+    const mon = (s.monsters || []).map((m) => `${m.r},${m.c},${m.hp}`).join(';');
+    const pCount = (s.projectiles || []).length;
+    const tCount = Object.keys(s.portalTransfers || {}).length;
+    return [
+      s.youyou.r,
+      s.youyou.c,
+      s.youyou.dir,
+      s.youyou.water,
+      s.youyou.stars,
+      s.youyou.hasGun ? 1 : 0,
+      s.youyou.hasDrill ? 1 : 0,
+      s.baba.r,
+      s.baba.c,
+      s.baba.dir,
+      s.baba.water,
+      s.baba.stars,
+      s.baba.hasGun ? 1 : 0,
+      s.baba.hasDrill ? 1 : 0,
+      s.hasKey ? 1 : 0,
+      s.redSpikesOff ? 1 : 0,
+      s.blueSpikesOff ? 1 : 0,
+      s.extinguishedVolcanoes ? s.extinguishedVolcanoes.size : 0,
+      s.won ? 1 : 0,
+      pCount,
+      tCount,
+      mon
+    ].join('|');
+  }
+
   _onVictory(totalStars) {
+    this.renderer.triggerConfetti();
     const s = this.engine.state;
     const shownStars = Math.max(1, totalStars);
 
@@ -1365,8 +1454,15 @@ export class AppController {
           this.engine.update(dt);
           if (this._isLanHost()) {
             this.lanSyncAccum += dt;
-            if (this.lanSyncAccum >= 0.14) {
+            const sNow = this.engine.state;
+            const sig = this._computeSyncSig(sNow);
+            const activeMotion =
+              (sNow.projectiles && sNow.projectiles.length > 0) ||
+              Object.keys(sNow.portalTransfers || {}).length > 0;
+            const dirty = sig !== this._lastSyncSig || activeMotion;
+            if ((dirty && this.lanSyncAccum >= 0.12) || this.lanSyncAccum >= 1.5) {
               this.lanSyncAccum = 0;
+              this._lastSyncSig = sig;
               this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });
             }
           }
