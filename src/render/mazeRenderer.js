@@ -15,11 +15,12 @@ import {
   drawSpikes,
   drawSwitch,
   drawCrackedRock,
+  drawDiamondRock,
   drawFinishGate,
   drawStarItem,
   drawKeyItem,
   drawGunPickup,
-  drawBomb,
+  drawDrillPickup,
   drawMonster,
   drawProjectile
 } from './tileArt.js';
@@ -31,33 +32,41 @@ export class MazeRenderer {
     this.tileSize = 54;
     this.padding = 6;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.lastPadCount = 0;
+    this.zoomFollow = false;
+    this.camX = 0;
+    this.camY = 0;
     preloadSprites();
   }
 
-  resizeForGrid(rows, cols, visiblePadCount = this.lastPadCount) {
-    this.lastPadCount = visiblePadCount;
+  setZoomFollow(enabled) {
+    this.zoomFollow = !!enabled;
+    if (!this.zoomFollow) {
+      this.camX = 0;
+      this.camY = 0;
+    }
+  }
+
+  resizeForGrid(rows, cols) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const isStacked = vw <= 900;
+    const maxW = Math.max(280, vw - 8);
+    const maxH = Math.max(260, vh - 52);
 
-    let maxW;
-    let maxH;
-    if (isStacked) {
-      maxW = Math.max(280, vw - 12);
-      const bottomPadH = visiblePadCount > 0 ? 156 : 12;
-      maxH = Math.max(240, vh - 64 - bottomPadH);
+    const fitTile = Math.floor(
+      Math.min((maxW - this.padding * 2) / cols, (maxH - this.padding * 2) / rows)
+    );
+
+    if (this.zoomFollow) {
+      const targetTile = Math.floor(Math.min(maxW, maxH) / 6.2);
+      this.tileSize = Math.max(fitTile, Math.min(72, Math.max(48, targetTile)));
     } else {
-      const sidePadsW = visiblePadCount * 168;
-      maxW = Math.max(360, vw - 28 - sidePadsW);
-      maxH = Math.max(300, vh - 72);
+      this.tileSize = Math.max(28, Math.min(112, fitTile));
     }
 
-    const t = Math.floor(Math.min((maxW - this.padding * 2) / cols, (maxH - this.padding * 2) / rows));
-    this.tileSize = Math.max(26, Math.min(104, t));
-
-    const cssW = cols * this.tileSize + this.padding * 2;
-    const cssH = rows * this.tileSize + this.padding * 2;
+    const fullW = cols * this.tileSize + this.padding * 2;
+    const fullH = rows * this.tileSize + this.padding * 2;
+    const cssW = this.zoomFollow ? Math.min(maxW, fullW) : fullW;
+    const cssH = this.zoomFollow ? Math.min(maxH, fullH) : fullH;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.canvas.style.width = `${cssW}px`;
@@ -73,8 +82,8 @@ export class MazeRenderer {
 
   screenToPoint(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    const x = clientX - rect.left - this.padding;
-    const y = clientY - rect.top - this.padding;
+    const x = clientX - rect.left + (this.camX || 0) - this.padding;
+    const y = clientY - rect.top + (this.camY || 0) - this.padding;
     const gx = x / this.tileSize;
     const gy = y / this.tileSize;
     const c = Math.floor(gx);
@@ -89,12 +98,30 @@ export class MazeRenderer {
     const palette = THEME_PALETTES[state.theme] || THEME_PALETTES.volcano;
     const w = this.canvas.width / this.dpr;
     const h = this.canvas.height / this.dpr;
+    const worldW = state.cols * ts + pad * 2;
+    const worldH = state.rows * ts + pad * 2;
+
+    if (this.zoomFollow) {
+      const actor = state[activeActor] || state.youyou;
+      const targetCamX =
+        worldW > w ? Math.max(0, Math.min(worldW - w, pad + (actor.vx + 0.5) * ts - w / 2)) : -(w - worldW) / 2;
+      const targetCamY =
+        worldH > h ? Math.max(0, Math.min(worldH - h, pad + (actor.vy + 0.5) * ts - h / 2)) : -(h - worldH) / 2;
+      this.camX += (targetCamX - this.camX) * 0.28;
+      this.camY += (targetCamY - this.camY) * 0.28;
+    } else {
+      this.camX = 0;
+      this.camY = 0;
+    }
 
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
     ctx.fillStyle = '#fff9ef';
     ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(-this.camX, -this.camY);
 
     // 1. 地板
     for (let r = 0; r < state.rows; r++) {
@@ -117,7 +144,7 @@ export class MazeRenderer {
     if (walkQueue && walkQueue.length > 0) {
       const actorPos = state[activeActor] || state.youyou;
       ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.52)';
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
       ctx.lineWidth = Math.max(2.5, ts * 0.065);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -141,10 +168,10 @@ export class MazeRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+      ctx.fillStyle = 'rgba(147, 51, 234, 0.45)';
       for (const step of walkQueue) {
         ctx.beginPath();
-        ctx.arc(pad + (step.c + 0.5) * ts, pad + (step.r + 0.5) * ts, ts * 0.08, 0, Math.PI * 2);
+        ctx.arc(pad + (step.c + 0.5) * ts, pad + (step.r + 0.5) * ts, ts * 0.075, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -154,11 +181,11 @@ export class MazeRenderer {
       const tx = pad + (walkTarget.c + 0.5) * ts;
       const ty = pad + (walkTarget.r + 0.5) * ts;
       ctx.save();
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + pulse * 0.14})`;
+      ctx.fillStyle = `rgba(168, 85, 247, ${0.18 + pulse * 0.14})`;
       ctx.beginPath();
       ctx.arc(tx, ty, ts * (0.34 + pulse * 0.06), 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(14, 165, 233, ${0.55 + pulse * 0.4})`;
+      ctx.strokeStyle = `rgba(147, 51, 234, ${0.55 + pulse * 0.4})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(tx, ty, ts * (0.26 + pulse * 0.06), 0, Math.PI * 2);
@@ -198,6 +225,8 @@ export class MazeRenderer {
           drawSwitch(ctx, x, y, ts, isRed, pressed, time);
         } else if (ch === 'K') {
           drawCrackedRock(ctx, x, y, ts);
+        } else if (ch === 'X') {
+          drawDiamondRock(ctx, x, y, ts, time);
         } else if (ch === 'G') {
           drawFinishGate(ctx, x, y, ts, time, !state.hasKey);
         }
@@ -216,7 +245,7 @@ export class MazeRenderer {
       }
     }
 
-    // 6. 星星、金钥匙、玩具手枪、炸弹、怪兽
+    // 6. 星星、金钥匙、玩具手枪、电钻、怪兽
     for (const star of state.stars) {
       if (!star.collected) {
         drawStarItem(ctx, pad + (star.c + 0.5) * ts, pad + (star.r + 0.5) * ts, ts, time);
@@ -233,9 +262,9 @@ export class MazeRenderer {
       }
     }
 
-    for (const bomb of state.bombs) {
-      if (bomb.active) {
-        drawBomb(ctx, pad + (bomb.c + 0.5) * ts, pad + (bomb.r + 0.5) * ts, ts, bomb, time);
+    for (const drill of state.drillPickups || []) {
+      if (drill.available) {
+        drawDrillPickup(ctx, pad + (drill.c + 0.5) * ts, pad + (drill.r + 0.5) * ts, ts, time);
       }
     }
 
@@ -250,7 +279,13 @@ export class MazeRenderer {
     }
 
     // 7. 爸爸和佑佑
+    const coopFused =
+      state.mode === '2p' &&
+      (state.youyou.hasGun || state.baba.hasGun) &&
+      (state.youyou.hasDrill || state.baba.hasDrill);
+
     for (const p of [state.baba, state.youyou]) {
+      const fused = (p.hasGun && p.hasDrill) || (coopFused && (p.hasGun || p.hasDrill));
       drawCharacterSprite(ctx, pad + (p.vx + 0.5) * ts, pad + (p.vy + 0.5) * ts, ts * 0.92, {
         who: p.id,
         costume: p.costume,
@@ -259,6 +294,8 @@ export class MazeRenderer {
         water: p.water,
         maxWater: p.maxWater,
         hasGun: p.hasGun,
+        hasDrill: p.hasDrill,
+        hasSuperDrill: fused,
         gunLevel: 1 + p.stars,
         trappedInBubble: state.mode === '1p' && p.id === 'baba' && !state.dadRescued,
         bounceScale: p.bounceScale || 1,
@@ -285,10 +322,12 @@ export class MazeRenderer {
       ctx.restore();
     }
 
-    // 9. 卡通对话弹出泡泡（“🔥 烫到了！” / “😱 救命啊！”）
+    // 9. 卡通对话弹出泡泡
     if (state.floatingAlerts && state.floatingAlerts.length > 0) {
       this._drawFloatingAlerts(ctx, state.floatingAlerts, ts, pad, w);
     }
+
+    ctx.restore(); // end world camera translation
 
     // 10. 主题环境漂浮粒子
     this._drawAmbientMotes(ctx, w, h, state.theme, time);
@@ -312,8 +351,10 @@ export class MazeRenderer {
       const pillH = fontSize + 14;
 
       let cx = pad + (alert.c + 0.5) * ts;
-      cx = Math.max(pillW / 2 + 6, Math.min(canvasW - pillW / 2 - 6, cx));
-      const cy = Math.max(pillH / 2 + 6, pad + alert.r * ts - 10 - liftY);
+      const minX = this.camX + pillW / 2 + 6;
+      const maxX = this.camX + canvasW - pillW / 2 - 6;
+      cx = Math.max(minX, Math.min(maxX, cx));
+      const cy = Math.max(this.camY + pillH / 2 + 6, pad + alert.r * ts - 10 - liftY);
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -340,7 +381,9 @@ export class MazeRenderer {
       volcano: 'rgba(251, 146, 60, 0.35)',
       garden: 'rgba(244, 114, 182, 0.35)',
       canyon: 'rgba(250, 204, 21, 0.35)',
-      starlight: 'rgba(192, 132, 252, 0.45)'
+      starlight: 'rgba(192, 132, 252, 0.45)',
+      ocean: 'rgba(103, 232, 249, 0.4)',
+      royal: 'rgba(253, 224, 71, 0.4)'
     };
     ctx.fillStyle = colors[theme] || colors.volcano;
     for (let i = 0; i < 8; i++) {
@@ -365,6 +408,8 @@ export function drawCharacterPreview(canvas, who, costume, time) {
     water: 0,
     maxWater: 0,
     hasGun: false,
+    hasDrill: false,
+    hasSuperDrill: false,
     trappedInBubble: false
   });
 }

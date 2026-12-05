@@ -5,7 +5,7 @@ export function generateEndlessLevel(roundIndex = 1) {
   const cols = 11;
   const rows = 9;
 
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < 24; attempt++) {
     const grid = Array.from({ length: rows }, () => Array(cols).fill('#'));
 
     function carve(r, c) {
@@ -32,7 +32,7 @@ export function generateEndlessLevel(roundIndex = 1) {
 
     carve(1, 1);
 
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 6; k++) {
       const rr = 1 + Math.floor(Math.random() * (rows - 2));
       const cc = 1 + Math.floor(Math.random() * (cols - 2));
       if (grid[rr][cc] === '#') {
@@ -91,16 +91,29 @@ export function generateEndlessLevel(roundIndex = 1) {
     const keyCell = pickFree(Math.max(3, Math.floor(goalCell.d * 0.45)), 999);
     if (keyCell) grid[keyCell.r][keyCell.c] = 'E';
 
-    // 一对双向魔法传送门 T <-> T
-    const portalA = pickFree(2, Math.max(4, Math.floor(goalCell.d * 0.45)));
-    const portalB = pickFree(Math.max(5, Math.floor(goalCell.d * 0.55)), 999);
-    if (portalA && portalB && (portalA.r !== portalB.r || portalA.c !== portalB.c)) {
-      grid[portalA.r][portalA.c] = 'T';
-      grid[portalB.r][portalB.c] = 'T';
+    // 仅在死胡同凹槽(deg=1)处生成双向魔法传送门 T <-> T
+    const alcoves = freeCells().filter((p) => {
+      let deg = 0;
+      for (const [dr, dc] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1]
+      ]) {
+        if (grid[p.r + dr]?.[p.c + dc] !== '#') deg++;
+      }
+      return deg === 1 && p.d >= 2;
+    });
+    if (alcoves.length >= 2) {
+      grid[alcoves[0].r][alcoves[0].c] = 'T';
+      grid[alcoves[alcoves.length - 1].r][alcoves[alcoves.length - 1].c] = 'T';
     }
 
     const gunCell = pickFree(2, Math.max(4, Math.floor(goalCell.d * 0.45)));
     if (gunCell) grid[gunCell.r][gunCell.c] = 'P';
+
+    const drillCell = pickFree(2, Math.max(5, Math.floor(goalCell.d * 0.5)));
+    if (drillCell) grid[drillCell.r][drillCell.c] = 'L';
 
     const swCell = pickFree(2, Math.max(5, Math.floor(goalCell.d * 0.55)));
     const spikeCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.5)), 999);
@@ -114,6 +127,14 @@ export function generateEndlessLevel(roundIndex = 1) {
       if (vCell) grid[vCell.r][vCell.c] = 'V';
     }
 
+    const rockCell = pickFree(3, 999);
+    if (rockCell) grid[rockCell.r][rockCell.c] = 'K';
+
+    if (roundIndex >= 2) {
+      const diamondCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.5)), 999);
+      if (diamondCell) grid[diamondCell.r][diamondCell.c] = 'X';
+    }
+
     const monsterCount = roundIndex >= 2 ? 2 : 1;
     for (let m = 0; m < monsterCount; m++) {
       const mCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.45)), 999);
@@ -125,9 +146,9 @@ export function generateEndlessLevel(roundIndex = 1) {
 
     const level = {
       id: `endless-${roundIndex}`,
-      chapter: ((roundIndex - 1) % 4) + 1,
+      chapter: ((roundIndex - 1) % 5) + 1,
       name: `无限迷宫 #${roundIndex}`,
-      introVoice: `随机冒险第${roundIndex}关！记得先拿魔法药水、踩传送门找金钥匙，再和爸爸一起过关哦！`,
+      introVoice: `随机冒险第${roundIndex}关！拿紫色魔法药水、电钻和手枪，找金钥匙过关哦！`,
       grid: grid.map((r) => r.join('')),
       isEndless: true
     };

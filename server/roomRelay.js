@@ -20,7 +20,6 @@ export function getLanAddresses() {
       }
     }
   }
-  // 优先返回标准局域网 IP (192.168.x.x / 10.x.x.x / 172.16-31.x.x)
   candidates.sort((a, b) => Number(isPrivateLanIp(b)) - Number(isPrivateLanIp(a)));
   return [...new Set(candidates)];
 }
@@ -29,7 +28,7 @@ export function createLanMiddleware(getPort) {
   return (req, res, next) => {
     const urlPath = (req.url || '').split('?')[0];
     if (urlPath === '/api/lan-info') {
-      const port = Number(getPort?.() || (req.headers.host?.split(':')[1]) || 4173);
+      const port = Number(getPort?.() || req.headers.host?.split(':')[1] || 4173);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(
@@ -45,7 +44,7 @@ export function createLanMiddleware(getPort) {
   };
 }
 
-export function attachRoomRelay(httpServer) {
+export function attachRoomRelay(httpServer, { graceMs = 20000, emptyRoomMs = 30 * 60 * 1000 } = {}) {
   if (!httpServer) return null;
   if (httpServer.__roomRelayAttached) return httpServer.__roomRelayAttached;
 
@@ -66,6 +65,65 @@ export function attachRoomRelay(httpServer) {
     return String(Date.now()).slice(-4);
   }
 
+  function clearSeatTimers(seat) {
+    if (seat?.graceTimer) {
+      clearTimeout(seat.graceTimer);
+      seat.graceTimer = null;
+    }
+  }
+
+  function scheduleEmptyCleanup(room) {
+    if (room.emptyTimer) clearTimeout(room.emptyTimer);
+    room.emptyTimer = setTimeout(() => {
+      const cur = rooms.get(room.code);
+      if (cur && !cur.host && !cur.guest) {
+        rooms.delete(room.code);
+      }
+    }, emptyRoomMs);
+    room.emptyTimer.unref?.();
+  }
+
+  function finalizeRemoval(room, seatKind) {
+    const seat = room[seatKind];
+    if (!seat || seat.ws) return;
+    clearSeatTimers(seat);
+
+    const leftRole = seat.role;
+    if (seatKind === 'guest') {
+      room.guest = null;
+      if (room.host?.ws) {
+        sendJson(room.host.ws, {
+          type: 'peer_left',
+          code: room.code,
+          role: leftRole,
+          promotedToHost: false
+        });
+      }
+    } else if (seatKind === 'host') {
+      if (room.guest) {
+        room.host = room.guest;
+        room.guest = null;
+        room.lastHostRole = room.host.role;
+        room.lastHostCostume = room.host.costume;
+        if (room.host.ws) {
+          sendJson(room.host.ws, {
+            type: 'peer_left',
+            code: room.code,
+            role: leftRole,
+            promotedToHost: true,
+            newHostRole: room.host.role
+          });
+        }
+      } else {
+        room.host = null;
+      }
+    }
+
+    if (!room.host && !room.guest) {
+      scheduleEmptyCleanup(room);
+    }
+  }
+
   function cleanupSocket(ws, { explicit = false } = {}) {
     const code = ws.__roomCode;
     if (!code) return;
@@ -73,53 +131,67 @@ export function attachRoomRelay(httpServer) {
     ws.__roomCode = null;
     if (!room) return;
 
-    if (room.guest && room.guest.ws === ws) {
-      const leftRole = room.guest.role;
-      room.guest = null;
-      if (room.host) {
-        sendJson(room.host.ws, {
-          type: 'peer_left',
-          code,
-          role: leftRole,
-          promotedToHost: false
-        });
-      }
-    } else if (room.host && room.host.ws === ws) {
-      const leftRole = room.host.role;
-      if (room.guest) {
-        // 房主离开时，将仍在房间里的伙伴升为房主，保持同一个房间号继续游玩！
-        room.host = room.guest;
-        room.guest = null;
-        room.lastHostRole = room.host.role;
-        room.lastHostCostume = room.host.costume;
-        sendJson(room.host.ws, {
-          type: 'peer_left',
-          code,
-          role: leftRole,
-          promotedToHost: true,
-          newHostRole: room.host.role
-        });
-      } else {
-        room.host = null;
-      }
-    }
+    const seatKind =
+      room.guest && room.guest.ws === ws
+        ? 'guest'
+        : room.host && room.host.ws === ws
+          ? 'host'
+          : null;
+    if (!seatKind) return;
 
-    if (!room.host && !room.guest) {
-      if (explicit) {
+    const seat = room[seatKind];
+    const other = seatKind === 'host' ? room.guest : room.host;
+
+    if (explicit) {
+      clearSeatTimers(seat);
+      seat.ws = null;
+      finalizeRemoval(room, seatKind);
+      if (!room.host && !room.guest) {
         if (room.emptyTimer) clearTimeout(room.emptyTimer);
         rooms.delete(code);
-      } else {
-        // 意外断线时短暂保留空房间 5 分钟，方便切后台/锁屏重连
-        if (room.emptyTimer) clearTimeout(room.emptyTimer);
-        room.emptyTimer = setTimeout(() => {
-          const cur = rooms.get(code);
-          if (cur && !cur.host && !cur.guest) {
-            rooms.delete(code);
-          }
-        }, 5 * 60 * 1000);
-        room.emptyTimer.unref?.();
       }
+      return;
     }
+
+    // 切后台 / 网络抖动断线：进入静默宽限期，不踢人也不打断房间
+    seat.ws = null;
+    seat.disconnectedAt = Date.now();
+    if (other?.ws) {
+      sendJson(other.ws, {
+        type: 'peer_reconnecting',
+        code,
+        role: seat.role
+      });
+    }
+
+    clearSeatTimers(seat);
+    seat.graceTimer = setTimeout(() => {
+      finalizeRemoval(room, seatKind);
+    }, graceMs);
+    seat.graceTimer.unref?.();
+  }
+
+  function bindSocketToRoom(ws, room, code, role) {
+    ws.__roomCode = code;
+    ws.__roomRole = role;
+    if (room.emptyTimer) {
+      clearTimeout(room.emptyTimer);
+      room.emptyTimer = null;
+    }
+  }
+
+  function makeReadyPayload(room, rejoined = false) {
+    return {
+      type: 'room_ready',
+      code: room.code,
+      hostRole: room.host.role,
+      guestRole: room.guest.role,
+      rejoined,
+      costumes: {
+        [room.host.role]: room.host.costume,
+        [room.guest.role]: room.guest.costume
+      }
+    };
   }
 
   wss.on('connection', (ws) => {
@@ -132,24 +204,77 @@ export function attachRoomRelay(httpServer) {
       }
       if (!msg || typeof msg.type !== 'string') return;
 
+      if (msg.type === 'ping') {
+        sendJson(ws, { type: 'pong', ts: msg.ts || Date.now() });
+        return;
+      }
+
       if (msg.type === 'create_room') {
         cleanupSocket(ws, { explicit: true });
         const role = msg.role === 'baba' ? 'baba' : 'youyou';
         const costume = msg.costume || (role === 'baba' ? 'classic' : 'explorer');
+        const clientId = String(msg.clientId || `${Date.now()}-${Math.random()}`);
         const code = generateCode();
         rooms.set(code, {
           code,
-          host: { ws, role, costume },
+          host: { ws, clientId, role, costume, disconnectedAt: null, graceTimer: null },
           guest: null,
           hadPeer: false,
           lastHostRole: role,
           lastHostCostume: costume,
+          lastSnap: null,
           emptyTimer: null
         });
         ws.__roomCode = code;
         ws.__roomRole = role;
-        sendJson(ws, { type: 'room_created', code, role });
+        sendJson(ws, { type: 'room_created', code, role, clientId });
         return;
+      }
+
+      if (msg.type === 'rejoin_room') {
+        const code = String(msg.code || '').trim();
+        const clientId = String(msg.clientId || '');
+        const room = rooms.get(code);
+        if (!room) {
+          sendJson(ws, { type: 'room_error', message: '没有找到这个房间号，请检查后再试！' });
+          return;
+        }
+
+        const seatKind =
+          room.host && room.host.clientId === clientId
+            ? 'host'
+            : room.guest && room.guest.clientId === clientId
+              ? 'guest'
+              : null;
+
+        if (seatKind) {
+          const seat = room[seatKind];
+          clearSeatTimers(seat);
+          seat.ws = ws;
+          seat.disconnectedAt = null;
+          if (msg.costume) seat.costume = msg.costume;
+          bindSocketToRoom(ws, room, code, seat.role);
+
+          const other = seatKind === 'host' ? room.guest : room.host;
+          const peerOnline = !!(other && other.ws && other.ws.readyState === 1);
+          sendJson(ws, {
+            type: 'room_rejoined',
+            code,
+            role: seat.role,
+            isHost: seatKind === 'host',
+            peerReady: peerOnline,
+            lastSnap: room.lastSnap
+          });
+          if (peerOnline) {
+            sendJson(other.ws, { type: 'peer_back', code, role: seat.role });
+            const ready = makeReadyPayload(room, true);
+            sendJson(room.host.ws, ready);
+            sendJson(room.guest.ws, ready);
+          }
+          return;
+        }
+        // Fallback to join_room if seat expired after >graceMs
+        msg.type = 'join_room';
       }
 
       if (msg.type === 'join_room') {
@@ -160,38 +285,57 @@ export function attachRoomRelay(httpServer) {
           sendJson(ws, { type: 'room_error', message: '没有找到这个房间号，请检查后再试！' });
           return;
         }
-        if (room.emptyTimer) {
-          clearTimeout(room.emptyTimer);
-          room.emptyTimer = null;
-        }
+        const clientId = String(msg.clientId || `${Date.now()}-${Math.random()}`);
 
-        // 若房间暂时为空（双方都短时息屏重连），第一位回来的成为房主继续等伙伴
         if (!room.host) {
           const restoredRole =
             msg.role === 'youyou' || msg.role === 'baba' ? msg.role : room.lastHostRole;
           const costume =
             msg.costume || room.lastHostCostume || (restoredRole === 'baba' ? 'classic' : 'explorer');
-          room.host = { ws, role: restoredRole, costume };
+          room.host = {
+            ws,
+            clientId,
+            role: restoredRole,
+            costume,
+            disconnectedAt: null,
+            graceTimer: null
+          };
           room.lastHostRole = restoredRole;
           room.lastHostCostume = costume;
-          ws.__roomCode = code;
-          ws.__roomRole = restoredRole;
-          sendJson(ws, { type: 'room_created', code, role: restoredRole, rejoined: true });
+          bindSocketToRoom(ws, room, code, restoredRole);
+          sendJson(ws, {
+            type: 'room_created',
+            code,
+            role: restoredRole,
+            rejoined: true,
+            lastSnap: room.lastSnap
+          });
           return;
         }
 
         if (room.guest) {
-          sendJson(ws, { type: 'room_error', message: '这个房间已经满员啦！' });
-          return;
+          // If old guest is still in 20s grace window with another clientId or dead ws, only reject if active
+          if (room.guest.ws && room.guest.ws.readyState === 1 && room.guest.clientId !== clientId) {
+            sendJson(ws, { type: 'room_error', message: '这个房间已经满员啦！' });
+            return;
+          }
+          clearSeatTimers(room.guest);
+          room.guest = null;
         }
 
         const guestRole = room.host.role === 'youyou' ? 'baba' : 'youyou';
         const costume = msg.costume || (guestRole === 'baba' ? 'classic' : 'explorer');
         const rejoined = !!room.hadPeer;
         room.hadPeer = true;
-        room.guest = { ws, role: guestRole, costume };
-        ws.__roomCode = code;
-        ws.__roomRole = guestRole;
+        room.guest = {
+          ws,
+          clientId,
+          role: guestRole,
+          costume,
+          disconnectedAt: null,
+          graceTimer: null
+        };
+        bindSocketToRoom(ws, room, code, guestRole);
 
         sendJson(ws, {
           type: 'room_joined',
@@ -199,20 +343,11 @@ export function attachRoomRelay(httpServer) {
           role: guestRole,
           peerRole: room.host.role,
           peerCostume: room.host.costume,
-          rejoined
+          rejoined,
+          lastSnap: room.lastSnap
         });
 
-        const readyPayload = {
-          type: 'room_ready',
-          code,
-          hostRole: room.host.role,
-          guestRole,
-          rejoined,
-          costumes: {
-            [room.host.role]: room.host.costume,
-            [guestRole]: costume
-          }
-        };
+        const readyPayload = makeReadyPayload(room, rejoined);
         sendJson(room.host.ws, readyPayload);
         sendJson(room.guest.ws, readyPayload);
         return;
@@ -226,6 +361,9 @@ export function attachRoomRelay(httpServer) {
       if (msg.type === 'relay') {
         const room = rooms.get(ws.__roomCode);
         if (!room) return;
+        if (msg.payload?.kind === 'start_level' || msg.payload?.kind === 'state_sync') {
+          if (msg.payload.snap) room.lastSnap = msg.payload.snap;
+        }
         const target = room.host?.ws === ws ? room.guest?.ws : room.host?.ws;
         if (target) {
           sendJson(target, {
@@ -237,7 +375,7 @@ export function attachRoomRelay(httpServer) {
       }
     });
 
-    ws.on('close', () => cleanupSocket(ws));
+    ws.on('close', () => cleanupSocket(ws, { explicit: false }));
   });
 
   httpServer.on('upgrade', (req, socket, head) => {

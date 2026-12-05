@@ -18,7 +18,7 @@
       <header class="home-header">
         <div class="title-pill">3–6岁亲子绘本冒险迷宫</div>
         <h1 class="game-title">佑佑救爸爸<span class="title-sub">调皮迷宫大冒险</span></h1>
-        <p class="game-tagline">去拿魔法药水浇灭火山、捡星星多装药水、关掉调皮机关、拿起星星手枪保护爸爸！</p>
+        <p class="game-tagline">拿紫色魔法药水灭火山、集星星升级手枪与电钻合体、全屏直接触屏冒险！</p>
       </header>
 
       <main class="home-main">
@@ -113,18 +113,20 @@
         <div class="hud-inline-group">
           <div id="hud-youyou" class="hud-chip hud-chip--youyou">
             <span class="hud-chip-icon">👦</span>
-            <span id="hud-youyou-water" class="hud-chip-val">🫧</span>
+            <span id="hud-youyou-water" class="hud-chip-val"></span>
             <span id="hud-youyou-stars" class="hud-chip-star">⭐0</span>
             <span id="hud-youyou-gun" class="hud-chip-gun hidden">🔫</span>
+            <span id="hud-youyou-drill" class="hud-chip-drill hidden">🪛</span>
           </div>
 
           <div id="hud-baba" class="hud-chip hud-chip--baba">
             <span class="hud-chip-icon">👨</span>
             <span id="hud-baba-tag" class="hud-chip-val">🫧</span>
             <span id="hud-baba-stats" class="hud-chip-duo hidden">
-              <span id="hud-baba-water" class="hud-chip-val">🫧</span>
+              <span id="hud-baba-water" class="hud-chip-val"></span>
               <span id="hud-baba-stars" class="hud-chip-star">⭐0</span>
               <span id="hud-baba-gun" class="hud-chip-gun hidden">🔫</span>
+              <span id="hud-baba-drill" class="hud-chip-drill hidden">🪛</span>
             </span>
           </div>
 
@@ -138,6 +140,7 @@
 
         <div class="topbar-controls">
           <button id="btn-hint" class="btn btn-icon-pill btn-warm" type="button" title="发光小脚印提示" aria-label="提示">👣</button>
+          <button id="btn-toggle-zoom" class="btn btn-icon-pill" type="button" title="放大跟随视角" aria-label="放大视角">🔍</button>
           <button id="btn-toggle-mute" class="btn btn-icon-pill" type="button" title="静音开关" aria-label="声音开关">🔈</button>
           <button id="btn-restart-level" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩">🔄</button>
           <div class="more-menu-wrap">
@@ -145,7 +148,6 @@
             <div id="game-more-popover" class="more-popover hidden">
               <button id="btn-toggle-bgm" class="btn btn-menu-item" type="button">🎵 音乐开</button>
               <button id="btn-replay-voice" class="btn btn-menu-item" type="button">🔊 再听一遍</button>
-              <button id="btn-toggle-pads" class="btn btn-menu-item" type="button">🎮 方向键开</button>
               <button id="btn-lan-leave" class="btn btn-menu-item hidden" type="button">🚪 退出联机</button>
             </div>
           </div>
@@ -153,34 +155,12 @@
       </header>
 
       <div class="play-stage">
-        <div id="pad-baba" class="touch-pad touch-pad--baba hidden" aria-label="爸爸方向键">
-          <div class="dpad">
-            <button class="dpad-btn dpad-up" data-player="baba" data-dir="up" type="button">⬆️</button>
-            <button class="dpad-btn dpad-left" data-player="baba" data-dir="left" type="button">⬅️</button>
-            <button class="dpad-btn dpad-center" type="button" tabindex="-1">👨</button>
-            <button class="dpad-btn dpad-right" data-player="baba" data-dir="right" type="button">➡️</button>
-            <button class="dpad-btn dpad-down" data-player="baba" data-dir="down" type="button">⬇️</button>
-          </div>
-          <button id="btn-fire-baba" class="btn btn-fire hidden" data-player="baba" type="button">🔫 发射</button>
-        </div>
-
         <div class="canvas-wrapper">
           <div id="voice-banner" class="voice-toast" role="status" aria-live="polite">
             <span class="voice-avatar">🦜</span>
-            <span id="voice-text" class="voice-text">出发啦！先去拿魔法药水吧！</span>
+            <span id="voice-text" class="voice-text">出发啦！先去拿紫色魔法药水吧！</span>
           </div>
           <canvas id="game-canvas"></canvas>
-        </div>
-
-        <div id="pad-youyou" class="touch-pad touch-pad--youyou hidden" aria-label="佑佑方向键">
-          <div class="dpad">
-            <button class="dpad-btn dpad-up" data-player="youyou" data-dir="up" type="button">⬆️</button>
-            <button class="dpad-btn dpad-left" data-player="youyou" data-dir="left" type="button">⬅️</button>
-            <button class="dpad-btn dpad-center" type="button" tabindex="-1">👦</button>
-            <button class="dpad-btn dpad-right" data-player="youyou" data-dir="right" type="button">➡️</button>
-            <button class="dpad-btn dpad-down" data-player="youyou" data-dir="down" type="button">⬇️</button>
-          </div>
-          <button id="btn-fire-youyou" class="btn btn-fire hidden" data-player="youyou" type="button">🔫 发射</button>
         </div>
       </div>
     </section>

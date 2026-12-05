@@ -642,8 +642,8 @@ body {
   width: 100%;
   height: 100vh;
   min-height: 100dvh;
-  padding: 6px 8px;
-  gap: 6px;
+  padding: 4px;
+  gap: 4px;
   overflow: hidden;
 }
 
@@ -651,8 +651,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  min-height: 44px;
+  gap: 5px;
+  min-height: 40px;
   flex-shrink: 0;
   z-index: 10;
 }
@@ -736,6 +736,45 @@ body {
 
 .hud-chip-gun {
   color: #6d28d9;
+}
+
+.hud-chip-drill {
+  color: #b45309;
+}
+
+.hud-chip-drill--super {
+  color: #7c3aed;
+  background: linear-gradient(135deg, #f3e8ff, #fef3c7);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.hud-drop-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud-drop-dot {
+  display: inline-block;
+  width: 8px;
+  height: 11px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  clip-path: polygon(50% 0%, 88% 45%, 100% 72%, 82% 96%, 50% 100%, 18% 96%, 0% 72%, 12% 45%);
+}
+
+.hud-drop-dot--full {
+  background: linear-gradient(180deg, #c084fc, #7e22ce);
+}
+
+.hud-drop-dot--empty {
+  background: #d8b4fe;
+  opacity: 0.42;
+}
+
+.btn-zoom--active {
+  background: #ede9fe !important;
+  border: 2px solid #8b5cf6 !important;
 }
 
 .btn-mini-cheer {
@@ -1143,6 +1182,17 @@ body {
   }
 
   .game-topbar {
+    gap: 4px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .hud-inline-group {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: center;
     gap: 4px;
   }
 

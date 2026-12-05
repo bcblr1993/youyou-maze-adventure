@@ -110,29 +110,119 @@ test('bumping active spikes triggers help callout and switch disables spikes', (
   assert.equal(engine.tryMovePlayer('youyou', 'right'), true); // pass S
 });
 
-test('bomb explodes cracked rock K and respawns if another K remains', () => {
+test('drill L breaks rock K, diamond rock X blocks until Super Drill (P+L) fuses in 1P and 2P', () => {
   const engine = new GameEngine();
   const custom = {
     id: 96,
-    chapter: 3,
-    name: 'Bomb Test',
+    chapter: 4,
+    name: 'Drill & Super Drill Test',
     introVoice: '',
     grid: [
-      '########',
-      '#YOK.KD#',
-      '#W.*..G#',
-      '########'
+      '##########',
+      '#YLKX..PG#',
+      '#W.***..D#',
+      '##########'
     ]
   };
   const s = engine.loadLevel(custom, { mode: '1p' });
 
-  // Push bomb at (1,2) -> wait (1,3) is K so bomb stays at (1,2) and lights up
-  engine.tryMovePlayer('youyou', 'right');
-  assert.equal(s.bombs[0].lit, true);
-  engine.explodeBomb(s.bombs[0]);
+  // Pick up Drill L at (1,2)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true);
+  assert.equal(s.youyou.hasDrill, true);
+  assert.equal(engine.hasSuperDrill('youyou'), false);
+
+  // Regular rock K at (1,3) breaks cleanly!
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true);
   assert.equal(s.grid[1][3], '.');
-  // Second K at (1,5) still remains, so respawnTimer > 0
-  assert.ok(s.bombs[0].respawnTimer > 0);
+
+  // Diamond rock X at (1,4) rejects regular Drill!
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), false);
+  assert.equal(s.grid[1][4], 'X');
+
+  // Suppose 2P co-op: Baba gets Gun P while Youyou has Drill L -> Super Drill fuses!
+  const eng2p = new GameEngine();
+  const custom2p = {
+    id: 89,
+    chapter: 4,
+    name: '2P Super Drill',
+    introVoice: '',
+    grid: [
+      '########',
+      '#YL.XPG#',
+      '#W.**DW#',
+      '########'
+    ]
+  };
+  const s2 = eng2p.loadLevel(custom2p, { mode: '2p' });
+  eng2p.tryMovePlayer('youyou', 'right'); // Y picks L
+  eng2p.tryMovePlayer('baba', 'up');
+  eng2p.tryMovePlayer('baba', 'right'); // D? Wait (2,5) up -> (1,5) P
+  assert.equal(s2.baba.hasGun, true);
+  assert.equal(eng2p.hasSuperDrill('youyou'), true);
+
+  // Now Youyou breaks Diamond Rock X at (1,4)!
+  eng2p.tryMovePlayer('youyou', 'right'); // (1,3)
+  assert.equal(eng2p.tryMovePlayer('youyou', 'right'), true); // breaks X at (1,4)
+  assert.equal(s2.grid[1][4], '.');
+});
+
+test('1P Super Drill fusion requires both P and L on same player', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 88,
+    chapter: 4,
+    name: '1P Super Drill',
+    introVoice: '',
+    grid: [
+      '########',
+      '#YLPXDG#',
+      '#W.***W#',
+      '########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+  engine.tryMovePlayer('youyou', 'right'); // L
+  engine.tryMovePlayer('youyou', 'right'); // P -> Super Drill!
+  assert.equal(engine.hasSuperDrill('youyou'), true);
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true); // breaks X!
+  assert.equal(s.grid[1][4], '.');
+});
+
+test('big monster M requires 3 stars + gun to defeat while small monster m drops with 0 stars', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 87,
+    chapter: 2,
+    name: '3-Star Boss Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YPmM*DG#',
+      '#W.**...#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+  engine.tryMovePlayer('youyou', 'right'); // P at (1,2)
+  assert.equal(s.youyou.stars, 0);
+
+  // Small monster m at (1,3) dies at 0 stars
+  const smallM = s.monsters.find((m) => m.type === 'm');
+  engine.fireBlaster('youyou', { id: smallM.id, r: smallM.r, c: smallM.c });
+  for (let i = 0; i < 6; i++) engine.update(0.05);
+  assert.equal(smallM.hp, 0);
+
+  // Big monster M at (1,4) blocks damage while stars < 3!
+  const bigM = s.monsters.find((m) => m.type === 'M');
+  engine.fireBlaster('youyou', { id: bigM.id, r: bigM.r, c: bigM.c });
+  for (let i = 0; i < 6; i++) engine.update(0.05);
+  assert.equal(bigM.hp, 3);
+
+  // Collect all 3 stars -> M goes down in 1 shot!
+  s.youyou.stars = 3;
+  engine.fireBlaster('youyou', { id: bigM.id, r: bigM.r, c: bigM.c });
+  for (let i = 0; i < 8; i++) engine.update(0.05);
+  assert.ok(bigM.hp <= 0);
 });
 
 test('blaster scales from Lv.1 to Lv.4 by stars and is a single pickup per level', () => {
@@ -210,9 +300,9 @@ test('1P win requires rescuing Dad first; 2P win requires both on G', () => {
 test('computeWalkPath finds multi-step path for responsive tap-to-walk', () => {
   const engine = new GameEngine();
   engine.loadLevel(LEVELS[0], { mode: '1p' });
-  const path = engine.computeWalkPath('youyou', 1, 4); // star at (1,4)
-  assert.ok(Array.isArray(path) && path.length === 3);
-  assert.deepEqual(path[path.length - 1], { r: 1, c: 4 });
+  const path = engine.computeWalkPath('youyou', 1, 5); // floor tile at (1,5) in new Level 1
+  assert.ok(Array.isArray(path) && path.length === 4);
+  assert.deepEqual(path[path.length - 1], { r: 1, c: 5 });
 });
 
 test('golden key E is required to unlock finish gate G when present', () => {

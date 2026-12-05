@@ -1,6 +1,6 @@
 import { DIRS, GUN_TIERS } from './constants.js';
 import { CHAPTERS } from '../levels/chapters.js';
-import { bfsPath, findWalkPath, findSmartHint } from './hintFinder.js';
+import { findWalkPath, findSmartHint } from './hintFinder.js';
 
 export class GameEngine {
   constructor(onEvent = () => {}) {
@@ -24,7 +24,7 @@ export class GameEngine {
     let keyItem = null;
     const stars = [];
     const gunPickups = [];
-    const bombs = [];
+    const drillPickups = [];
     const monsters = [];
 
     for (let r = 0; r < rows; r++) {
@@ -47,17 +47,8 @@ export class GameEngine {
         } else if (ch === 'P') {
           gunPickups.push({ r, c, takenBy: new Set(), available: true });
           grid[r][c] = '.';
-        } else if (ch === 'O') {
-          bombs.push({
-            r,
-            c,
-            spawnR: r,
-            spawnC: c,
-            lit: false,
-            timer: 2.2,
-            active: true,
-            respawnTimer: 0
-          });
+        } else if (ch === 'L') {
+          drillPickups.push({ r, c, takenBy: new Set(), available: true });
           grid[r][c] = '.';
         } else if (ch === 'm' || ch === 'M') {
           const hp = ch === 'M' ? 3 : 1;
@@ -89,6 +80,7 @@ export class GameEngine {
       water: 0,
       maxWater: 1,
       hasGun: false,
+      hasDrill: false,
       costume,
       bounceScale: 1,
       hopTimer: 0
@@ -113,7 +105,8 @@ export class GameEngine {
       hasKey: !keyItem,
       stars,
       gunPickups,
-      bombs,
+      drillPickups,
+      bombs: [],
       monsters,
       portalTransfers: {},
       projectiles: [],
@@ -126,6 +119,19 @@ export class GameEngine {
 
     this.emit('hud');
     return this.state;
+  }
+
+  hasSuperDrill(playerId) {
+    const s = this.state;
+    if (!s) return false;
+    const p = s[playerId];
+    if (p && p.hasGun && p.hasDrill) return true;
+    if (s.mode === '2p') {
+      const bothTools =
+        (s.youyou.hasGun || s.baba.hasGun) && (s.youyou.hasDrill || s.baba.hasDrill);
+      if (bothTools && (p?.hasGun || p?.hasDrill)) return true;
+    }
+    return false;
   }
 
   addFloatingAlert(r, c, text, bgColor = '#ef4444') {
@@ -156,6 +162,7 @@ export class GameEngine {
       water: p.water,
       maxWater: p.maxWater,
       hasGun: p.hasGun,
+      hasDrill: p.hasDrill,
       costume: p.costume,
       bounceScale: p.bounceScale,
       hopTimer: p.hopTimer
@@ -184,7 +191,13 @@ export class GameEngine {
         takenBy: [...g.takenBy],
         available: g.available
       })),
-      bombs: s.bombs.map((b) => ({ ...b })),
+      drillPickups: (s.drillPickups || []).map((d) => ({
+        r: d.r,
+        c: d.c,
+        takenBy: [...d.takenBy],
+        available: d.available
+      })),
+      bombs: [],
       monsters: s.monsters.map((m) => ({
         id: m.id,
         type: m.type,
@@ -211,6 +224,7 @@ export class GameEngine {
     const chap = CHAPTERS.find((c) => c.id === snap.level.chapter) || CHAPTERS[0];
 
     const mergePlayer = (nextP, prevP) => ({
+      hasDrill: false,
       ...nextP,
       vx: prevP ? prevP.vx : nextP.c,
       vy: prevP ? prevP.vy : nextP.r
@@ -236,11 +250,15 @@ export class GameEngine {
       keyItem: snap.keyItem ? { ...snap.keyItem } : null,
       hasKey: snap.hasKey !== undefined ? snap.hasKey : true,
       stars: snap.stars,
-      gunPickups: snap.gunPickups.map((g) => ({
+      gunPickups: (snap.gunPickups || []).map((g) => ({
         ...g,
         takenBy: new Set(g.takenBy || [])
       })),
-      bombs: snap.bombs,
+      drillPickups: (snap.drillPickups || []).map((d) => ({
+        ...d,
+        takenBy: new Set(d.takenBy || [])
+      })),
+      bombs: [],
       monsters: snap.monsters.map((m) => {
         const pm = prevMonsters.get(m.id);
         return {
@@ -293,10 +311,12 @@ export class GameEngine {
       return { path: [], exact: true, dest: { r: targetR, c: targetC } };
     }
 
-    const plan = findWalkPath(s, p.r, p.c, targetR, targetC, p.water);
+    const plan = findWalkPath(s, p.r, p.c, targetR, targetC, p.water, {
+      hasDrill: p.hasDrill,
+      hasSuperDrill: this.hasSuperDrill(playerId)
+    });
     if (plan.path.length > 0) return plan;
 
-    // 若点击紧邻自己的障碍格（如门前石墙/尖刺），允许迈 1 步触发互动提示
     const dr = targetR - p.r;
     const dc = targetC - p.c;
     if (Math.abs(dr) + Math.abs(dc) === 1) {
@@ -354,18 +374,57 @@ export class GameEngine {
       return false;
     }
 
+    // 1. 普通裂纹岩石 K：有电钻或超级电钻直接钻碎并通过
     if (tile === 'K') {
-      this.emit('sfx', { name: 'bump' });
-      p.bounceScale = 1.15;
-      this.addFloatingAlert(p.r, p.c, '🪨 推炸弹炸开!', '#f59e0b');
-      this.emit('voice', {
-        text: '这块石头有裂纹！找个小炸弹推到旁边就能炸开它！',
-        opts: { key: 'rock' }
-      });
-      return false;
+      if (p.hasDrill || this.hasSuperDrill(playerId)) {
+        s.grid[nr][nc] = '.';
+        this.emit('sfx', { name: 'drillBreak' });
+        this.spawnParticles(nr, nc, '#fbbf24', 14, 'star');
+        this.spawnParticles(nr, nc, '#cbd5e1', 10);
+        this.addFloatingAlert(nr, nc, '🪛 钻碎岩石！', '#d97706');
+        this.emit('voice', {
+          text: `咔哒滋滋——！${whoName}用电钻把大岩石钻碎啦！`,
+          opts: { key: 'drill-break', cooldownMs: 1400 }
+        });
+      } else {
+        this.emit('sfx', { name: 'bump' });
+        p.bounceScale = 1.16;
+        this.addFloatingAlert(p.r, p.c, '🪛 需要电钻!', '#f59e0b');
+        this.emit('voice', {
+          text: '这块岩石好硬呀，先去找黄色小电钻就能钻碎它！',
+          opts: { key: 'need-drill', priority: true }
+        });
+        return false;
+      }
     }
 
-    // 调皮尖刺监测：弹出“😱 救命啊！”泡泡 + 喊“救命啊！”
+    // 2. 金刚岩石 X：必须获得手枪 + 电钻合体成超级电钻才能击碎！
+    if (tile === 'X') {
+      if (this.hasSuperDrill(playerId)) {
+        s.grid[nr][nc] = '.';
+        this.emit('sfx', { name: 'superDrillBreak' });
+        this.spawnParticles(nr, nc, '#a855f7', 16, 'star');
+        this.spawnParticles(nr, nc, '#fde047', 14, 'star');
+        this.spawnParticles(nr, nc, '#38bdf8', 10);
+        this.addFloatingAlert(nr, nc, '⚡ 击碎金刚岩！', '#7c3aed');
+        this.emit('voice', {
+          text: `轰隆隆——！${whoName}用超级电钻击碎了闪亮的金刚岩石！`,
+          opts: { key: 'super-drill-break', cooldownMs: 1400 }
+        });
+      } else {
+        this.emit('sfx', { name: 'boing' });
+        p.bounceScale = 1.2;
+        this.spawnParticles(nr, nc, '#818cf8', 10);
+        this.addFloatingAlert(p.r, p.c, '💎 需要超级电钻!', '#6d28d9');
+        this.emit('voice', {
+          text: '这是超硬的金刚岩石！拿到手枪和电钻合体成超级电钻就能击碎它！',
+          opts: { key: 'need-super-drill', priority: true }
+        });
+        return false;
+      }
+    }
+
+    // 3. 调皮尖刺监测
     if ((tile === 'S' && !s.redSpikesOff) || (tile === 's' && !s.blueSpikesOff)) {
       this.emit('sfx', { name: 'boing' });
       p.bounceScale = 1.28;
@@ -383,7 +442,7 @@ export class GameEngine {
       return false;
     }
 
-    // 火山：没水碰到火山弹出“🔥 烫到了！” + 播报“Youyou/Baba 被烫到了”
+    // 4. 火山：需要 1 滴紫色魔法药水浇灭，没药水提示烫到了
     if (tile === 'V') {
       if (p.water >= 1) {
         p.water -= 1;
@@ -391,10 +450,10 @@ export class GameEngine {
         s.extinguishedVolcanoes.add(`${nr},${nc}`);
         this.emit('sfx', { name: 'extinguish' });
         this.spawnParticles(nr, nc, '#e2e8f0', 14);
-        this.spawnParticles(nr, nc, '#38bdf8', 8);
-        this.addFloatingAlert(nr, nc, '✨ 浇灭啦！', '#16a34a');
+        this.spawnParticles(nr, nc, '#a855f7', 10);
+        this.addFloatingAlert(nr, nc, '✨ 浇灭啦！', '#9333ea');
         this.emit('voice', {
-          text: `呲——！${whoName}浇灭了一个火山，变成安全的路啦！`,
+          text: `呲——！${whoName}用紫色魔法药水浇灭了一座火山，变成安全路啦！`,
           opts: { key: 'volcano-off', cooldownMs: 1400, clipKey: 'volcano_off' }
         });
       } else {
@@ -403,7 +462,7 @@ export class GameEngine {
         this.spawnParticles(nr, nc, '#fb923c', 12);
         this.addFloatingAlert(p.r, p.c, '🔥 烫到了！', '#ef4444');
         this.emit('voice', {
-          text: `哎呀，烫到了！${whoName}被烫到了！快去拿魔法药水吧！`,
+          text: `哎呀，烫到了！${whoName}被烫到了！快去拿紫色魔法药水吧！`,
           opts: {
             key: `hot-${playerId}`,
             priority: true,
@@ -414,6 +473,7 @@ export class GameEngine {
       }
     }
 
+    // 5. 怪兽：持手枪走过去直接自动开枪（大怪兽需满 3 星才打得动）
     const hitMon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
     if (hitMon) {
       if (p.hasGun) {
@@ -432,60 +492,6 @@ export class GameEngine {
       return false;
     }
 
-    const bomb = s.bombs.find((b) => b.active && b.r === nr && b.c === nc);
-    if (bomb) {
-      if (bomb.lit && p.water >= 1 && !this._hasAdjacentCrackedRock(bomb.r, bomb.c)) {
-        p.water -= 1;
-        bomb.lit = false;
-        bomb.timer = 2.2;
-        this.emit('sfx', { name: 'splash' });
-        this.spawnParticles(bomb.r, bomb.c, '#38bdf8', 12);
-        this.addFloatingAlert(bomb.r, bomb.c, '💧 凉快啦！', '#0284c7');
-        this.emit('hud');
-        this.emit('voice', {
-          text: '呼——用水浇灭了小炸弹的火花，好凉快！',
-          opts: { priority: true }
-        });
-        return false;
-      }
-
-      const br = bomb.r + delta.dr;
-      const bc = bomb.c + delta.dc;
-      const canPush =
-        br >= 0 &&
-        br < s.rows &&
-        bc >= 0 &&
-        bc < s.cols &&
-        (s.grid[br][bc] === '.' || s.grid[br][bc] === '~') &&
-        !s.bombs.some((other) => other.active && other.r === br && other.c === bc) &&
-        !s.monsters.some((m) => m.hp > 0 && m.r === br && m.c === bc) &&
-        !(s.youyou.r === br && s.youyou.c === bc) &&
-        !(s.baba.r === br && s.baba.c === bc);
-
-      if (canPush) {
-        bomb.r = br;
-        bomb.c = bc;
-        bomb.lit = true;
-        bomb.timer = 2.2;
-        this.emit('sfx', { name: 'bombTick' });
-        this.emit('voice', {
-          text: '小炸弹嘀嗒嘀嗒倒计时啦！快退后一步看彩虹烟花！',
-          opts: { key: 'bomb-lit' }
-        });
-      } else {
-        bomb.lit = true;
-        bomb.timer = Math.min(bomb.timer, 1.8);
-        this.emit('sfx', { name: 'bombTick' });
-        this.emit('voice', {
-          text: '小炸弹快要嘭啦，快躲远一点！',
-          opts: { key: 'bomb-lit' }
-        });
-      }
-      return false;
-    }
-
-    const prevR = p.r;
-    const prevC = p.c;
     p.r = nr;
     p.c = nc;
     p.hopTimer = 0.16;
@@ -495,8 +501,8 @@ export class GameEngine {
     this.emit('sfx', { name: 'step' });
 
     if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
-      s.baba.r = prevR;
-      s.baba.c = prevC;
+      s.baba.r = p.r;
+      s.baba.c = p.c;
       s.baba.hopTimer = 0.16;
     }
 
@@ -504,18 +510,6 @@ export class GameEngine {
     this.emit('hud');
     this._checkWin();
     return true;
-  }
-
-  _hasAdjacentCrackedRock(r, c) {
-    const s = this.state;
-    for (const d of Object.values(DIRS)) {
-      const nr = r + d.dr;
-      const nc = c + d.dc;
-      if (nr >= 0 && nr < s.rows && nc >= 0 && nc < s.cols && s.grid[nr][nc] === 'K') {
-        return true;
-      }
-    }
-    return false;
   }
 
   findPortalPartner(r, c) {
@@ -541,10 +535,10 @@ export class GameEngine {
       if (p.water < p.maxWater) {
         p.water = p.maxWater;
         this.emit('sfx', { name: 'waterRefill' });
-        this.spawnParticles(p.r, p.c, '#38bdf8', 14);
-        this.addFloatingAlert(p.r, p.c, '🧪 装满药水！', '#0284c7');
+        this.spawnParticles(p.r, p.c, '#a855f7', 16);
+        this.addFloatingAlert(p.r, p.c, '🧪 紫色魔药！', '#9333ea');
         this.emit('voice', {
-          text: `${whoName}装满魔法药水啦，现在有 ${p.water} 滴药水！`,
+          text: `${whoName}装满紫色魔法药水啦，现在有 ${p.water} 滴魔药！`,
           opts: { key: `pool-${playerId}`, cooldownMs: 1600, clipKey: 'water_full' }
         });
       } else {
@@ -569,15 +563,19 @@ export class GameEngine {
       p.maxWater = Math.min(4, 1 + p.stars);
       this.emit('sfx', { name: 'star', arg: p.stars });
       this.spawnParticles(p.r, p.c, '#fbbf24', 16, 'star');
-      this.addFloatingAlert(p.r, p.c, '⭐ +1滴药水！', '#d97706');
-      const gunTip = p.hasGun ? `玩具手枪也升到 ${p.stars + 1} 级啦！` : '';
+      this.addFloatingAlert(p.r, p.c, '⭐ +1滴魔药！', '#d97706');
+      let bonusTip = '';
+      if (p.hasGun && p.stars >= 3) {
+        bonusTip = '满级三星手枪解锁啦，大怪兽也能一发打倒喽！';
+      } else if (p.hasGun) {
+        bonusTip = `集齐3颗星星就能打大怪兽哦！`;
+      }
       this.emit('voice', {
-        text: `${whoName}捡到一颗星星！最多能装 ${p.maxWater} 滴魔法药水啦！${gunTip}`,
+        text: `${whoName}捡到一颗星星！紫色魔药上限变成 ${p.maxWater} 滴！${bonusTip}`,
         opts: { priority: true, clipKey: 'star_up' }
       });
     }
 
-    // 4. 金钥匙拾取（解锁终点城堡大门）
     if (s.keyItem && !s.keyItem.collected && p.r === s.keyItem.r && p.c === s.keyItem.c) {
       s.keyItem.collected = true;
       s.hasKey = true;
@@ -595,9 +593,9 @@ export class GameEngine {
       s.redSpikesOff = true;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#ef4444', 16);
-      this.addFloatingAlert(p.r, p.c, '🔘 尖刺关掉啦！', '#dc2626');
+      this.addFloatingAlert(p.r, p.c, '🟢 机关关掉啦！', '#16a34a');
       this.emit('voice', {
-        text: '咔哒！红色大开关踩下去啦，所有的红色尖刺都收起来了！',
+        text: '咔哒！红色大开关踩下去啦，红色尖刺安全收起来了！',
         opts: { priority: true, clipKey: 'switch_off' }
       });
     }
@@ -605,26 +603,53 @@ export class GameEngine {
       s.blueSpikesOff = true;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#3b82f6', 16);
-      this.addFloatingAlert(p.r, p.c, '🔘 尖刺关掉啦！', '#2563eb');
+      this.addFloatingAlert(p.r, p.c, '🟢 机关关掉啦！', '#16a34a');
       this.emit('voice', {
-        text: '咔哒！蓝色大开关踩下去啦，所有的蓝色尖刺都乖乖躲起来啦！',
+        text: '咔哒！蓝色大开关踩下去啦，蓝色尖刺安全收起来啦！',
         opts: { priority: true, clipKey: 'switch_off' }
       });
     }
 
+    // 唯一玩具星星手枪 P
     const gun = s.gunPickups.find((g) => g.available && g.r === p.r && g.c === p.c);
     if (gun) {
       gun.takenBy.add(playerId);
       gun.available = false;
       p.hasGun = true;
-      this.emit('sfx', { name: 'pickupGun' });
-      this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
-      this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
-      const tier = GUN_TIERS[Math.min(3, p.stars)];
-      this.emit('voice', {
-        text: `${whoName}抢到唯一的玩具星星手枪：${tier.name}！直接点小怪兽或者走过去就能打跑它！`,
-        opts: { priority: true, clipKey: 'gun_pickup' }
-      });
+      if (this.hasSuperDrill(playerId)) {
+        this._emitSuperDrillFusion(playerId);
+      } else {
+        this.emit('sfx', { name: 'pickupGun' });
+        this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
+        this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
+        const extra =
+          p.stars >= 3
+            ? '已经满3颗星啦，大小怪兽都能打倒！'
+            : '收集满3颗星就能打倒大怪兽！';
+        this.emit('voice', {
+          text: `${whoName}拿到唯一的玩具星星手枪啦！直接点怪兽就能打跑！${extra}`,
+          opts: { priority: true, clipKey: 'gun_pickup' }
+        });
+      }
+    }
+
+    // 唯一咔哒电钻 L
+    const drill = (s.drillPickups || []).find((d) => d.available && d.r === p.r && d.c === p.c);
+    if (drill) {
+      drill.takenBy.add(playerId);
+      drill.available = false;
+      p.hasDrill = true;
+      if (this.hasSuperDrill(playerId)) {
+        this._emitSuperDrillFusion(playerId);
+      } else {
+        this.emit('sfx', { name: 'pickupGun' });
+        this.spawnParticles(p.r, p.c, '#fbbf24', 18, 'star');
+        this.addFloatingAlert(p.r, p.c, '🪛 咔哒电钻！', '#d97706');
+        this.emit('voice', {
+          text: `${whoName}拿到咔哒电钻啦！直接走过去就能钻碎挡路的大岩石！`,
+          opts: { priority: true }
+        });
+      }
     }
 
     if (s.mode === '1p' && playerId === 'youyou' && !s.dadRescued) {
@@ -634,7 +659,7 @@ export class GameEngine {
         s.baba.bounceScale = 1.3;
         this.emit('sfx', { name: 'rescue' });
         this.spawnParticles(s.baba.r, s.baba.c, '#ff6b4a', 18, 'star');
-        this.spawnParticles(s.baba.r, s.baba.c, '#38bdf8', 14);
+        this.spawnParticles(s.baba.r, s.baba.c, '#c084fc', 14);
         this.addFloatingAlert(s.baba.r, s.baba.c, '💖 救出爸爸啦！', '#ff6b4a');
         this.emit('voice', {
           text: '太棒啦！佑佑把爸爸从泡泡里救出来啦！爸爸牵着佑佑一起去彩虹终点吧！',
@@ -643,7 +668,6 @@ export class GameEngine {
       }
     }
 
-    // 双向魔法传送门：站上去先显示点到点连线并倒计时 2 秒，然后再传送到对面
     if (tile === 'T') {
       const partner = this.findPortalPartner(p.r, p.c);
       if (partner) {
@@ -666,6 +690,19 @@ export class GameEngine {
     }
   }
 
+  _emitSuperDrillFusion(playerId) {
+    const s = this.state;
+    const p = s[playerId];
+    this.emit('sfx', { name: 'superFuse' });
+    this.spawnParticles(p.r, p.c, '#a855f7', 22, 'star');
+    this.spawnParticles(p.r, p.c, '#fde047', 18, 'star');
+    this.addFloatingAlert(p.r, p.c, '⚡ 超级电钻合体！', '#7c3aed');
+    this.emit('voice', {
+      text: '哇——！手枪和电钻合体成超级电钻啦！既能打怪兽，还能直接击碎金刚岩石！',
+      opts: { priority: true }
+    });
+  }
+
   fireBlaster(playerId, preferredTarget = null) {
     const s = this.state;
     if (!s || s.won) return null;
@@ -679,7 +716,8 @@ export class GameEngine {
         targetMon = s.monsters.find((m) => m.hp > 0 && m.id === preferredTarget.id) || null;
       }
       if (!targetMon && preferredTarget.r != null && preferredTarget.c != null) {
-        targetMon = s.monsters.find((m) => m.hp > 0 && m.r === preferredTarget.r && m.c === preferredTarget.c) || null;
+        targetMon =
+          s.monsters.find((m) => m.hp > 0 && m.r === preferredTarget.r && m.c === preferredTarget.c) || null;
       }
     }
 
@@ -694,7 +732,7 @@ export class GameEngine {
       } else {
         p.dir = dx >= 0 ? 'right' : 'left';
       }
-      const speed = tier.speed * 1.2;
+      const speed = tier.speed * 1.25;
       this.emit('sfx', { name: 'shoot', arg: tier.level });
       const shot = {
         x: p.c + 0.5,
@@ -741,7 +779,7 @@ export class GameEngine {
         const nc = c + d.dc * step;
         if (nr < 0 || nr >= s.rows || nc < 0 || nc >= s.cols) break;
         const ch = s.grid[nr][nc];
-        if (ch === '#' || ch === 'V' || ch === 'K') break;
+        if (ch === '#' || ch === 'V' || ch === 'K' || ch === 'X') break;
         const mon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
         if (mon) {
           if (step < bestDist) {
@@ -828,7 +866,7 @@ export class GameEngine {
       });
     } else {
       this.emit('voice', {
-        text: '试试先去拿魔法药水，或者踩下彩色机关哦！',
+        text: '试试先去拿紫色魔法药水，或者踩下彩色机关哦！',
         opts: { priority: true }
       });
     }
@@ -899,7 +937,7 @@ export class GameEngine {
           s.baba.hopTimer = 0.16;
         }
 
-        this.spawnParticles(tr.toR, tr.toC, '#38bdf8', 16, 'star');
+        this.spawnParticles(tr.toR, tr.toC, '#c084fc', 16, 'star');
         this.emit('sfx', { name: 'portal' });
         this.addFloatingAlert(tr.toR, tr.toC, '🌀 嗖—传送啦！', '#8b5cf6');
         this.emit('voice', {
@@ -908,32 +946,6 @@ export class GameEngine {
         });
         this.emit('hud');
         this._checkWin();
-      }
-    }
-
-    for (const bomb of s.bombs) {
-      if (!bomb.active) {
-        if (bomb.respawnTimer > 0) {
-          bomb.respawnTimer -= dt;
-          if (bomb.respawnTimer <= 0) {
-            bomb.r = bomb.spawnR;
-            bomb.c = bomb.spawnC;
-            bomb.lit = false;
-            bomb.timer = 2.2;
-            bomb.active = true;
-          }
-        }
-        continue;
-      }
-      if (bomb.lit) {
-        const prevCeil = Math.ceil(bomb.timer);
-        bomb.timer -= dt;
-        if (Math.ceil(bomb.timer) < prevCeil && bomb.timer > 0) {
-          this.emit('sfx', { name: 'bombTick' });
-        }
-        if (bomb.timer <= 0) {
-          this.explodeBomb(bomb);
-        }
       }
     }
 
@@ -1001,14 +1013,7 @@ export class GameEngine {
       }
 
       const ch = s.grid[r][c];
-      if (ch === 'K' && shot.level >= 4) {
-        s.grid[r][c] = '.';
-        this.emit('sfx', { name: 'bombPop' });
-        this.spawnParticles(r, c, '#fbbf24', 18, 'star');
-        s.projectiles.splice(i, 1);
-        continue;
-      }
-      if (ch === '#' || ch === 'V' || ch === 'K') {
+      if (ch === '#' || ch === 'V' || ch === 'K' || ch === 'X') {
         this.spawnParticles(r, c, '#bae6fd', 6);
         s.projectiles.splice(i, 1);
         continue;
@@ -1026,23 +1031,21 @@ export class GameEngine {
 
   _damageMonster(mon, shot) {
     const s = this.state;
-    mon.hp -= shot.damage;
+    const owner = s[shot.owner];
 
-    if (shot.level >= 4) {
-      for (const other of s.monsters) {
-        if (
-          other !== mon &&
-          other.hp > 0 &&
-          Math.abs(other.r - mon.r) <= 1 &&
-          Math.abs(other.c - mon.c) <= 1
-        ) {
-          other.hp -= 2;
-          if (other.hp <= 0) {
-            this.spawnParticles(other.r, other.c, '#fbbf24', 18, 'star');
-          }
-        }
-      }
+    // 大怪兽必须先收集满 3 颗星星升级满级手枪才能打倒！
+    if (mon.type === 'M' && (!owner || owner.stars < 3)) {
+      this.emit('sfx', { name: 'boing' });
+      this.spawnParticles(mon.r, mon.c, '#a855f7', 12, 'star');
+      this.addFloatingAlert(mon.r, mon.c, '⭐ 需3星手枪！', '#7c3aed');
+      this.emit('voice', {
+        text: '大怪兽穿了星星铠甲！先收集满 3 颗星星升级满级手枪，就能一发打倒它！',
+        opts: { key: 'need-3-stars', priority: true }
+      });
+      return;
     }
+
+    mon.hp -= shot.damage;
 
     if (mon.hp <= 0) {
       this.emit('sfx', { name: 'monsterPoof' });
@@ -1056,62 +1059,9 @@ export class GameEngine {
       this.emit('sfx', { name: 'monsterHit' });
       this.spawnParticles(mon.r, mon.c, '#a855f7', 10);
       this.emit('voice', {
-        text: '打中啦！大胖怪兽还有力气，再来一枪！',
+        text: '打中啦！再来一枪！',
         opts: { key: 'mon-hit', cooldownMs: 1600 }
       });
     }
-  }
-
-  explodeBomb(bomb) {
-    const s = this.state;
-    bomb.active = false;
-    bomb.lit = false;
-    this.emit('sfx', { name: 'bombPop' });
-
-    const colors = ['#ff6b6b', '#fbbf24', '#34d399', '#60a5fa', '#c084fc'];
-    colors.forEach((col) => this.spawnParticles(bomb.r, bomb.c, col, 6, 'star'));
-
-    let brokeRock = false;
-    for (const d of Object.values(DIRS)) {
-      const nr = bomb.r + d.dr;
-      const nc = bomb.c + d.dc;
-      if (nr >= 0 && nr < s.rows && nc >= 0 && nc < s.cols && s.grid[nr][nc] === 'K') {
-        s.grid[nr][nc] = '.';
-        brokeRock = true;
-        this.spawnParticles(nr, nc, '#fde047', 14);
-      }
-    }
-
-    const hasRemainingRock = s.grid.some((row) => row.includes('K'));
-    if (hasRemainingRock) {
-      bomb.respawnTimer = 2.2;
-    }
-
-    for (const p of [s.youyou, s.baba]) {
-      if (s.mode === '1p' && p.id === 'baba') continue;
-      const dist = Math.abs(p.r - bomb.r) + Math.abs(p.c - bomb.c);
-      if (dist <= 1) {
-        p.bounceScale = 1.3;
-        const dr = Math.sign(p.r - bomb.r);
-        const dc = Math.sign(p.c - bomb.c);
-        const nr = p.r + dr;
-        const nc = p.c + dc;
-        if (
-          nr >= 0 &&
-          nr < s.rows &&
-          nc >= 0 &&
-          nc < s.cols &&
-          (s.grid[nr][nc] === '.' || s.grid[nr][nc] === '~')
-        ) {
-          p.r = nr;
-          p.c = nc;
-        }
-      }
-    }
-
-    this.emit('voice', {
-      text: brokeRock ? '嘭——！彩虹炸弹把裂纹石头炸开啦，路通啦！' : '嘭——！炸弹变成一朵彩虹烟花啦！',
-      opts: { priority: true, clipKey: 'bomb_boom' }
-    });
   }
 }

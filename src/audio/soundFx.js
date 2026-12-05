@@ -208,6 +208,26 @@ export class SoundFX {
     });
   }
 
+  drillBreak() {
+    this._playSoftNoise({ duration: 0.18, gain: 0.2, centerFreq: 680, q: 1.0 });
+    [392, 523.25, 659.25].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'triangle', duration: 0.14, gain: 0.2, delay: i * 0.04, harmonic: 0.2 });
+    });
+  }
+
+  superDrillBreak() {
+    this._playSoftNoise({ duration: 0.24, gain: 0.24, centerFreq: 1100, q: 0.9 });
+    [523.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.22, gain: 0.22, delay: i * 0.045, harmonic: 0.25 });
+    });
+  }
+
+  superFuse() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.28, gain: 0.25, delay: i * 0.065, harmonic: 0.28 });
+    });
+  }
+
   pickupGun() {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       this._playTone({ freq: f, type: 'sine', duration: 0.2, gain: 0.24, delay: idx * 0.065, harmonic: 0.25 });

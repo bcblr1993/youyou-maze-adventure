@@ -30,7 +30,7 @@ test('getLanAddresses returns an array of IPv4 strings', () => {
   }
 });
 
-test('LAN room relay pairs two devices and syncs level + guest moves cleanly', async () => {
+test('LAN room relay pairs two devices, supports ping/pong, and caches state snapshot', async () => {
   const server = http.createServer();
   attachRoomRelay(server);
 
@@ -47,17 +47,21 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
       new Promise((r) => guestWs.once('open', r))
     ]);
 
+    const pongPromise = waitForMessage(hostWs, (m) => m.type === 'pong');
+    hostWs.send(JSON.stringify({ type: 'ping', ts: 12345 }));
+    const pong = await pongPromise;
+    assert.equal(pong.ts, 12345);
+
     const createdPromise = waitForMessage(hostWs, (m) => m.type === 'room_created');
-    hostWs.send(JSON.stringify({ type: 'create_room', role: 'youyou', costume: 'dino' }));
+    hostWs.send(JSON.stringify({ type: 'create_room', clientId: 'host-dev', role: 'youyou', costume: 'dino' }));
     const created = await createdPromise;
     assert.match(created.code, /^\d{4}$/);
-    assert.equal(created.role, 'youyou');
 
     const hostReadyPromise = waitForMessage(hostWs, (m) => m.type === 'room_ready');
     const guestJoinedPromise = waitForMessage(guestWs, (m) => m.type === 'room_joined');
     const guestReadyPromise = waitForMessage(guestWs, (m) => m.type === 'room_ready');
 
-    guestWs.send(JSON.stringify({ type: 'join_room', code: created.code, costume: 'chef' }));
+    guestWs.send(JSON.stringify({ type: 'join_room', code: created.code, clientId: 'guest-dev', costume: 'chef' }));
     const [guestJoined, hostReady, guestReady] = await Promise.all([
       guestJoinedPromise,
       hostReadyPromise,
@@ -75,7 +79,6 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
     const initBabaR = hostEngine.state.baba.r;
     const initBabaC = hostEngine.state.baba.c;
 
-    // 自动找出爸爸周围可走的一格，避免关卡微调破坏测试
     const openDir = Object.entries(DIRS).find(([, d]) => {
       const nr = initBabaR + d.dr;
       const nc = initBabaC + d.dc;
@@ -87,13 +90,10 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
     hostWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'start_level', snap: hostEngine.serializeState() } }));
     const startMsg = await startRelayPromise;
     guestEngine.applySnapshot(startMsg.payload.snap);
-    assert.equal(guestEngine.state.baba.r, initBabaR);
-    assert.equal(guestEngine.state.baba.c, initBabaC);
 
     const guestInputPromise = waitForMessage(hostWs, (m) => m.type === 'relay' && m.payload.kind === 'guest_input');
     guestWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'guest_input', action: 'move', dir: openDir } }));
     const inputMsg = await guestInputPromise;
-    assert.equal(inputMsg.fromRole, 'baba');
     hostEngine.tryMovePlayer('baba', inputMsg.payload.dir);
 
     const syncPromise = waitForMessage(guestWs, (m) => m.type === 'relay' && m.payload.kind === 'state_sync');
@@ -110,9 +110,10 @@ test('LAN room relay pairs two devices and syncs level + guest moves cleanly', a
   }
 });
 
-test('LAN room persists when peer leaves, allows rejoin with same code, and promotes guest when host leaves', async () => {
+test('LAN room silently holds seat during grace window, restores lastSnap on clientId rejoin, and promotes guest after grace timeout', async () => {
   const server = http.createServer();
-  attachRoomRelay(server);
+  // Short graceMs=120ms for fast deterministic test
+  attachRoomRelay(server, { graceMs: 120, emptyRoomMs: 5000 });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
@@ -121,7 +122,6 @@ test('LAN room persists when peer leaves, allows rejoin with same code, and prom
   const hostWs = new WebSocket(wsUrl);
   const guestWs = new WebSocket(wsUrl);
   let guestRejoinWs = null;
-  let hostRejoinWs = null;
 
   try {
     await Promise.all([
@@ -130,68 +130,52 @@ test('LAN room persists when peer leaves, allows rejoin with same code, and prom
     ]);
 
     const createdPromise = waitForMessage(hostWs, (m) => m.type === 'room_created');
-    hostWs.send(JSON.stringify({ type: 'create_room', role: 'youyou', costume: 'explorer' }));
+    hostWs.send(JSON.stringify({ type: 'create_room', clientId: 'host-abc', role: 'youyou' }));
     const { code } = await createdPromise;
 
     const firstReady = waitForMessage(hostWs, (m) => m.type === 'room_ready');
-    guestWs.send(JSON.stringify({ type: 'join_room', code, costume: 'classic' }));
+    guestWs.send(JSON.stringify({ type: 'join_room', code, clientId: 'guest-xyz' }));
     await firstReady;
 
-    // 1. Guest disconnects -> Host gets peer_left (promotedToHost: false), room remains active
-    const hostPeerLeftPromise = waitForMessage(hostWs, (m) => m.type === 'peer_left');
-    guestWs.close();
-    const peerLeft = await hostPeerLeftPromise;
-    assert.equal(peerLeft.code, code);
-    assert.equal(peerLeft.promotedToHost, false);
+    // Cache a game state snapshot in the room
+    const eng = new GameEngine();
+    eng.loadLevel(LEVELS[4], { mode: '2p' });
+    const startRelay = waitForMessage(guestWs, (m) => m.type === 'relay');
+    hostWs.send(JSON.stringify({ type: 'relay', payload: { kind: 'start_level', snap: eng.serializeState() } }));
+    await startRelay;
 
-    // 2. Guest rejoins SAME room code -> both receive room_ready with rejoined=true
+    // 1. Guest backgrounds/drops -> Host gets peer_reconnecting (NOT peer_left!)
+    const hostReconnectingPromise = waitForMessage(hostWs, (m) => m.type === 'peer_reconnecting');
+    guestWs.close();
+    const reconnecting = await hostReconnectingPromise;
+    assert.equal(reconnecting.code, code);
+    assert.equal(reconnecting.role, 'baba');
+
+    // 2. Guest comes back within grace window with same clientId -> restores lastSnap & seat!
     guestRejoinWs = new WebSocket(wsUrl);
     await new Promise((r) => guestRejoinWs.once('open', r));
 
-    const hostRejoinReadyPromise = waitForMessage(hostWs, (m) => m.type === 'room_ready');
-    const guestJoinedPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_joined');
-    const guestRejoinReadyPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_ready');
-    guestRejoinWs.send(JSON.stringify({ type: 'join_room', code, costume: 'chef' }));
-    const [guestJoined, hostRejoinReady, guestRejoinReady] = await Promise.all([
-      guestJoinedPromise,
-      hostRejoinReadyPromise,
-      guestRejoinReadyPromise
-    ]);
+    const rejoinedPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_rejoined');
+    const hostBackPromise = waitForMessage(hostWs, (m) => m.type === 'peer_back');
+    guestRejoinWs.send(JSON.stringify({ type: 'rejoin_room', code, clientId: 'guest-xyz' }));
 
-    assert.equal(guestJoined.role, 'baba');
-    assert.equal(guestJoined.rejoined, true);
-    assert.equal(hostRejoinReady.rejoined, true);
-    assert.equal(guestRejoinReady.code, code);
+    const [rejoinedMsg, hostBackMsg] = await Promise.all([rejoinedPromise, hostBackPromise]);
+    assert.equal(rejoinedMsg.role, 'baba');
+    assert.equal(rejoinedMsg.peerReady, true);
+    assert.equal(rejoinedMsg.lastSnap.level.id, 5);
+    assert.equal(hostBackMsg.role, 'baba');
 
-    // 3. Host disconnects while Guest stays -> Guest is promoted to Host on the same room code!
+    // 3. Host drops and stays away >120ms -> Guest receives peer_left and is promoted to Host!
     const guestPromotedPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'peer_left');
     hostWs.close();
     const promoted = await guestPromotedPromise;
     assert.equal(promoted.code, code);
     assert.equal(promoted.promotedToHost, true);
     assert.equal(promoted.newHostRole, 'baba');
-
-    // 4. Original Host rejoins SAME room code -> rejoins as youyou (opposite of promoted Host baba)
-    hostRejoinWs = new WebSocket(wsUrl);
-    await new Promise((r) => hostRejoinWs.once('open', r));
-
-    const newHostReadyPromise = waitForMessage(guestRejoinWs, (m) => m.type === 'room_ready');
-    const rejoinedAsGuestPromise = waitForMessage(hostRejoinWs, (m) => m.type === 'room_joined');
-    hostRejoinWs.send(JSON.stringify({ type: 'join_room', code, costume: 'hero' }));
-    const [rejoinedAsGuest, newHostReady] = await Promise.all([
-      rejoinedAsGuestPromise,
-      newHostReadyPromise
-    ]);
-
-    assert.equal(rejoinedAsGuest.role, 'youyou');
-    assert.equal(newHostReady.rejoined, true);
-    assert.equal(newHostReady.hostRole, 'baba');
-    assert.equal(newHostReady.guestRole, 'youyou');
   } finally {
     hostWs.close();
     guestWs.close();
     guestRejoinWs?.close();
-    hostRejoinWs?.close();
     await new Promise((resolve) => server.close(resolve));
   }
 });

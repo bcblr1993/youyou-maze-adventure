@@ -10,6 +10,8 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
     water = 0,
     maxWater = 1,
     hasGun = false,
+    hasDrill = false,
+    hasSuperDrill = false,
     gunLevel = 1,
     trappedInBubble = false,
     bounceScale = 1,
@@ -44,9 +46,13 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
       ctx.fill();
     }
 
-    // 脚下浅色柔光底环（装满魔法药水或拿手枪时更显眼）
-    if (water > 0 || hasGun) {
-      const auraCol = hasGun ? 'rgba(192, 132, 252, 0.22)' : 'rgba(56, 189, 248, 0.22)';
+    // 脚下浅色柔光底环（装满紫色魔药、拿手枪/电钻/超级电钻时更显眼）
+    if (water > 0 || hasGun || hasDrill || hasSuperDrill) {
+      const auraCol = hasSuperDrill
+        ? 'rgba(250, 204, 21, 0.3)'
+        : hasGun || water > 0
+          ? 'rgba(168, 85, 247, 0.24)'
+          : 'rgba(245, 158, 11, 0.24)';
       ctx.fillStyle = auraCol;
       ctx.beginPath();
       ctx.ellipse(0, size * 0.34, size * 0.34, size * 0.12, 0, 0, Math.PI * 2);
@@ -60,17 +66,21 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
     ctx.drawImage(sprite, -drawS / 2, -drawS * 0.54, drawS, drawS);
     ctx.restore();
 
-    // 换装趣味小饰品叠加，让首页和游戏中换装依然直观可爱
+    // 换装趣味小饰品叠加
     _drawCostumeAccessoryOverlay(ctx, size, who, costume);
 
-    // 精致立体玩具星星手枪（随朝向左右翻转）
-    if (hasGun) {
+    // 持握道具：超级电钻 > 咔哒电钻 / 星星手枪
+    if (hasSuperDrill) {
+      _drawHeldSuperDrill(ctx, size, dir, time);
+    } else if (hasDrill) {
+      _drawHeldDrill(ctx, size, dir, time);
+    } else if (hasGun) {
       _drawHeldBlaster(ctx, size, gunLevel, dir, time);
     }
 
-    // 头顶精致小巧水滴徽章
+    // 头顶精致小巧紫色魔药水滴徽章
     if (maxWater > 0 && !trappedInBubble) {
-      _drawWaterBadge(ctx, size, -size * 0.53, water, maxWater);
+      _drawWaterBadge(ctx, size, -size * 0.51, water, maxWater);
     }
 
     // 单人模式爸爸泡泡囚笼
@@ -129,8 +139,10 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
   ctx.arc(headR * 0.36, headY + headR * 0.02, headR * 0.11, 0, Math.PI * 2);
   ctx.fill();
 
-  if (hasGun) _drawHeldBlaster(ctx, size, gunLevel, dir, time);
-  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.68, water, maxWater);
+  if (hasSuperDrill) _drawHeldSuperDrill(ctx, size, dir, time);
+  else if (hasDrill) _drawHeldDrill(ctx, size, dir, time);
+  else if (hasGun) _drawHeldBlaster(ctx, size, gunLevel, dir, time);
+  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.65, water, maxWater);
   if (trappedInBubble) _drawTrappedBubble(ctx, size, time);
 
   ctx.restore();
@@ -253,21 +265,102 @@ function _drawHeldBlaster(ctx, size, gunLevel, dir = 'right', time = 0) {
   ctx.restore();
 }
 
+function _drawHeldDrill(ctx, size, dir = 'right', time = 0) {
+  ctx.save();
+  if (dir === 'left') ctx.scale(-1, 1);
+  ctx.translate(size * 0.22, size * 0.11);
+
+  // 手柄
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(1.1, size * 0.02);
+  roundRect(ctx, -size * 0.07, size * 0.03, size * 0.068, size * 0.1, size * 0.025);
+  ctx.fill();
+  ctx.stroke();
+
+  // 亮黄橙机身
+  const grad = ctx.createLinearGradient(0, -size * 0.07, 0, size * 0.05);
+  grad.addColorStop(0, '#fde047');
+  grad.addColorStop(1, '#ea580c');
+  ctx.fillStyle = grad;
+  roundRect(ctx, -size * 0.09, -size * 0.065, size * 0.19, size * 0.115, size * 0.045);
+  ctx.fill();
+  ctx.stroke();
+
+  // 旋转尖钻头
+  const vib = Math.sin(time * 0.025) * size * 0.01;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.1, -size * 0.05);
+  ctx.lineTo(size * 0.26, vib);
+  ctx.lineTo(size * 0.1, size * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawHeldSuperDrill(ctx, size, dir = 'right', time = 0) {
+  ctx.save();
+  if (dir === 'left') ctx.scale(-1, 1);
+  ctx.translate(size * 0.22, size * 0.1);
+
+  // 手柄
+  ctx.fillStyle = '#1e1b4b';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = Math.max(1.2, size * 0.022);
+  roundRect(ctx, -size * 0.075, size * 0.035, size * 0.075, size * 0.11, size * 0.028);
+  ctx.fill();
+  ctx.stroke();
+
+  // 紫金合体超级枪钻机身
+  const grad = ctx.createLinearGradient(0, -size * 0.08, 0, size * 0.06);
+  grad.addColorStop(0, '#c084fc');
+  grad.addColorStop(1, '#6d28d9');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#fde047';
+  roundRect(ctx, -size * 0.1, -size * 0.07, size * 0.22, size * 0.13, size * 0.05);
+  ctx.fill();
+  ctx.stroke();
+
+  // 超级钻石金钻头
+  const vib = Math.sin(time * 0.03) * size * 0.012;
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#7c2d12';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.11, -size * 0.065);
+  ctx.lineTo(size * 0.31, vib);
+  ctx.lineTo(size * 0.11, size * 0.065);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 闪亮星核与尖端火花
+  ctx.fillStyle = '#fef08a';
+  drawStarShape(ctx, size * 0.01, -size * 0.005, size * 0.052, size * 0.022, 5, time * 0.005);
+  ctx.fill();
+  const twinkle = (Math.sin(time * 0.014) + 1) * 0.5;
+  ctx.fillStyle = `rgba(103, 232, 249, ${0.55 + twinkle * 0.45})`;
+  drawStarShape(ctx, size * 0.32, vib, size * (0.042 + twinkle * 0.02), size * 0.018, 4, time * 0.008);
+  ctx.fill();
+  ctx.restore();
+}
+
 function _drawWaterBadge(ctx, size, py, water, maxWater) {
   const slots = Math.max(1, Math.min(4, maxWater));
   const filled = Math.max(0, Math.min(slots, water));
-  const dropR = size * (slots >= 4 ? 0.044 : 0.05);
+  const dropR = size * (slots >= 4 ? 0.038 : 0.043);
   const step = dropR * 2.25;
-  const pillW = Math.max(size * 0.21, slots * step + dropR * 1.35);
-  const pillH = dropR * 2.9;
+  const pillW = Math.max(size * 0.19, slots * step + dropR * 1.35);
+  const pillH = dropR * 2.85;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+  ctx.shadowColor = 'rgba(88, 28, 135, 0.16)';
   ctx.shadowBlur = 3;
   ctx.shadowOffsetY = 1;
-  ctx.fillStyle = filled > 0 ? 'rgba(224, 242, 254, 0.94)' : 'rgba(255, 255, 255, 0.88)';
-  ctx.strokeStyle = filled > 0 ? '#0ea5e9' : '#cbd5e1';
-  ctx.lineWidth = Math.max(1, size * 0.015);
+  ctx.fillStyle = filled > 0 ? 'rgba(245, 243, 255, 0.94)' : 'rgba(255, 255, 255, 0.88)';
+  ctx.strokeStyle = filled > 0 ? '#9333ea' : '#d8b4fe';
+  ctx.lineWidth = Math.max(1, size * 0.014);
   roundRect(ctx, -pillW / 2, py, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.stroke();
@@ -278,23 +371,23 @@ function _drawWaterBadge(ctx, size, py, water, maxWater) {
     const dx = -((slots - 1) * step) / 2 + i * step;
     if (i < filled) {
       const grad = ctx.createLinearGradient(dx, dy - dropR, dx, dy + dropR * 1.2);
-      grad.addColorStop(0, '#67e8f9');
-      grad.addColorStop(1, '#0284c7');
+      grad.addColorStop(0, '#d8b4fe');
+      grad.addColorStop(1, '#7e22ce');
       ctx.fillStyle = grad;
-      ctx.strokeStyle = '#0369a1';
-      ctx.lineWidth = Math.max(0.8, size * 0.013);
+      ctx.strokeStyle = '#581c87';
+      ctx.lineWidth = Math.max(0.8, size * 0.012);
       drawMiniDrop(ctx, dx, dy, dropR);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
       ctx.beginPath();
       ctx.arc(dx - dropR * 0.26, dy + dropR * 0.14, dropR * 0.24, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = Math.max(0.8, size * 0.012);
+      ctx.fillStyle = 'rgba(243, 232, 255, 0.55)';
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = Math.max(0.8, size * 0.011);
       drawMiniDrop(ctx, dx, dy, dropR);
       ctx.fill();
       ctx.stroke();

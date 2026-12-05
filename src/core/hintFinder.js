@@ -18,9 +18,13 @@ export function bfsPath(
   isTarget,
   allowMonsters = false,
   allowTargetTile = false,
-  playerWater = null
+  playerWater = null,
+  options = {}
 ) {
   const water = playerWater !== null ? playerWater : state.youyou.water;
+  const hasDrill = !!options.hasDrill;
+  const hasSuperDrill = !!options.hasSuperDrill;
+
   const visited = Array.from({ length: state.rows }, () => Array(state.cols).fill(false));
   const parent = Array.from({ length: state.rows }, () => Array(state.cols).fill(null));
   const q = [[startR, startC]];
@@ -62,7 +66,8 @@ export function bfsPath(
 
       if (visited[nr][nc]) continue;
       if (!goalHere) {
-        if (ch === 'K') continue;
+        if (ch === 'K' && !hasDrill && !hasSuperDrill) continue;
+        if (ch === 'X' && !hasSuperDrill) continue;
         if (ch === 'V' && water < 1 && !isTarget(nr, nc)) continue;
         if (ch === 'S' && !state.redSpikesOff) continue;
         if (ch === 's' && !state.blueSpikesOff) continue;
@@ -77,11 +82,13 @@ export function bfsPath(
   return null;
 }
 
-export function findWalkPath(state, startR, startC, targetR, targetC, playerWater = 0) {
+export function findWalkPath(state, startR, startC, targetR, targetC, playerWater = 0, options = {}) {
   if (!state || (startR === targetR && startC === targetC)) {
     return { path: [], exact: true, dest: { r: targetR, c: targetC } };
   }
 
+  const hasDrill = !!options.hasDrill;
+  const hasSuperDrill = !!options.hasSuperDrill;
   const startW = Math.max(0, Math.min(4, playerWater || 0));
   const startKey = `${startR},${startC},${startW}`;
   const bestCost = new Map([[startKey, 0]]);
@@ -145,19 +152,33 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
       if (ch === 'V') {
         if (cur.w >= 1) {
           nw = cur.w - 1;
-          stepCost = 20; // 尽量优先绕开火山，只有必经之路或绕太远时才消耗魔法药水
+          stepCost = 20; // 优先走安全走廊不浪费紫色魔法药水
         } else if (isGoalTile && cur.key === startKey) {
-          stepCost = 20; // 就在火山旁直接点它时允许轻轻碰一下提示烫到了
+          stepCost = 20;
         } else {
           continue;
         }
       }
 
+      if (ch === 'K') {
+        if (hasDrill || hasSuperDrill) {
+          stepCost = 2;
+        } else if (!isGoalTile) {
+          continue;
+        }
+      }
+
+      if (ch === 'X') {
+        if (hasSuperDrill) {
+          stepCost = 2;
+        } else if (!isGoalTile) {
+          continue;
+        }
+      }
+
       if (!isGoalTile) {
-        if (ch === 'K') continue;
         if (ch === 'S' && !state.redSpikesOff) continue;
         if (ch === 's' && !state.blueSpikesOff) continue;
-        if (state.bombs?.some((b) => b.active && b.r === nr && b.c === nc)) continue;
         if (state.monsters?.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
       }
 
@@ -171,7 +192,6 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
     }
   }
 
-  // 若点击格暂时隔墙/机关过不去，智能走到距离目标最近的可到达格子！
   const startDist = Math.abs(startR - targetR) + Math.abs(startC - targetC);
   let fallbackKey = null;
   let fallbackDest = null;
@@ -184,7 +204,9 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
     const c = Number(cStr);
     if (r === startR && c === startC) continue;
     const ch = state.grid[r][c];
-    if (ch === '#' || ch === 'K' || ch === 'V') continue;
+    if (ch === '#' || ch === 'V') continue;
+    if (ch === 'K' && !hasDrill && !hasSuperDrill) continue;
+    if (ch === 'X' && !hasSuperDrill) continue;
     if ((ch === 'S' && !state.redSpikesOff) || (ch === 's' && !state.blueSpikesOff)) continue;
 
     const manhattan = Math.abs(r - targetR) + Math.abs(c - targetC);
@@ -215,43 +237,101 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
 
 export function findSmartHint(state) {
   const y = state.youyou;
+  const opts = {
+    hasDrill: y.hasDrill,
+    hasSuperDrill: y.hasGun && y.hasDrill
+  };
   let path = null;
   let message = '';
 
   if (!state.redSpikesOff) {
-    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'B');
-    if (path) message = '跟着黄色小脚印走，先去踩红色大开关关掉尖刺！';
+    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'B', false, false, null, opts);
+    if (path) message = '跟着发光小脚印走，先去踩红色大开关关掉尖刺！';
   }
   if (!path && !state.blueSpikesOff) {
-    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'b');
-    if (path) message = '跟着黄色小脚印走，先去踩蓝色大开关！';
+    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'b', false, false, null, opts);
+    if (path) message = '跟着发光小脚印走，先去踩蓝色大开关！';
   }
-  if (!path && !y.hasGun && state.monsters.some((m) => m.hp > 0)) {
-    path = bfsPath(state, y.r, y.c, (r, c) =>
-      state.gunPickups.some((g) => g.available && g.r === r && g.c === c)
+  if (!path && !y.hasDrill && (state.drillPickups || []).some((d) => d.available)) {
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => state.drillPickups.some((d) => d.available && d.r === r && d.c === c),
+      false,
+      false,
+      null,
+      opts
     );
-    if (path) message = '跟着小脚印先去捡起星星玩具手枪吧！';
+    if (path) message = '跟着小脚印先去拿到黄色咔哒电钻吧！';
+  }
+  if (!path && !y.hasGun && state.gunPickups.some((g) => g.available)) {
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => state.gunPickups.some((g) => g.available && g.r === r && g.c === c),
+      false,
+      false,
+      null,
+      opts
+    );
+    if (path) message = '跟着小脚印先去捡起玩具星星手枪吧！';
   }
   if (!path && y.water === 0) {
-    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'W');
-    if (path) message = '跟着小脚印先去装满蓝色魔法药水吧！';
+    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'W', false, false, null, opts);
+    if (path) message = '跟着小脚印先去装满紫色魔法药水吧！';
   }
-  if (!path && state.bombs.some((b) => b.active)) {
-    path = bfsPath(state, y.r, y.c, (r, c) =>
-      state.bombs.some((b) => b.active && b.r === r && b.c === c)
+  if (!path && y.stars < 3 && state.stars.some((st) => !st.collected)) {
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => state.stars.some((st) => !st.collected && st.r === r && st.c === c),
+      false,
+      false,
+      null,
+      opts
     );
-    if (path) message = '跟着小脚印去推小炸弹，把裂纹石头炸开吧！';
+    if (path) message = '跟着小脚印去收集闪烁小星星吧，能多装魔药还能升级手枪！';
   }
   if (!path && !state.hasKey && state.keyItem && !state.keyItem.collected) {
-    path = bfsPath(state, y.r, y.c, (r, c) => r === state.keyItem.r && c === state.keyItem.c);
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => r === state.keyItem.r && c === state.keyItem.c,
+      false,
+      false,
+      null,
+      opts
+    );
     if (path) message = '跟着发光小脚印，先去拿到金钥匙打开终点大门吧！';
   }
   if (!path && state.mode === '1p' && !state.dadRescued) {
-    path = bfsPath(state, y.r, y.c, (r, c) => r === state.baba.r && c === state.baba.c);
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => r === state.baba.r && c === state.baba.c,
+      false,
+      false,
+      null,
+      opts
+    );
     if (path) message = '跟着发光小脚印，去救泡泡里的爸爸吧！';
   }
   if (!path) {
-    path = bfsPath(state, y.r, y.c, (r, c) => r === state.goal.r && c === state.goal.c);
+    path = bfsPath(
+      state,
+      y.r,
+      y.c,
+      (r, c) => r === state.goal.r && c === state.goal.c,
+      false,
+      false,
+      null,
+      opts
+    );
     if (path) message = '跟着发光小脚印，一起冲向彩虹终点门吧！';
   }
 
