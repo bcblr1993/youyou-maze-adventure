@@ -115,6 +115,7 @@ export class GameEngine {
       gunPickups,
       bombs,
       monsters,
+      portalTransfers: {},
       projectiles: [],
       particles: [],
       floatingAlerts: [],
@@ -193,6 +194,9 @@ export class GameEngine {
         maxHp: m.maxHp,
         seed: m.seed
       })),
+      portalTransfers: Object.fromEntries(
+        Object.entries(s.portalTransfers || {}).map(([pid, tr]) => [pid, { ...tr }])
+      ),
       projectiles: s.projectiles.map((p) => ({ ...p })),
       floatingAlerts: s.floatingAlerts.map((a) => ({ ...a })),
       hintPath: s.hintPath.map((pt) => ({ ...pt })),
@@ -247,6 +251,9 @@ export class GameEngine {
         };
       }),
       projectiles: snap.projectiles || [],
+      portalTransfers: snap.portalTransfers
+        ? Object.fromEntries(Object.entries(snap.portalTransfers).map(([pid, tr]) => [pid, { ...tr }]))
+        : {},
       particles: prev ? prev.particles : [],
       floatingAlerts: snap.floatingAlerts || [],
       hintPath: snap.hintPath || [],
@@ -465,6 +472,9 @@ export class GameEngine {
     p.r = nr;
     p.c = nc;
     p.hopTimer = 0.16;
+    if (s.portalTransfers && s.portalTransfers[playerId]) {
+      delete s.portalTransfers[playerId];
+    }
     this.emit('sfx', { name: 'step' });
 
     if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
@@ -585,22 +595,17 @@ export class GameEngine {
       });
     }
 
-    const gun = s.gunPickups.find(
-      (g) => g.available && g.r === p.r && g.c === p.c && !g.takenBy.has(playerId)
-    );
+    const gun = s.gunPickups.find((g) => g.available && g.r === p.r && g.c === p.c);
     if (gun) {
       gun.takenBy.add(playerId);
+      gun.available = false;
       p.hasGun = true;
-      const neededCount = s.mode === '2p' ? 2 : 1;
-      if (gun.takenBy.size >= neededCount) {
-        gun.available = false;
-      }
       this.emit('sfx', { name: 'pickupGun' });
       this.spawnParticles(p.r, p.c, '#a855f7', 18, 'star');
       this.addFloatingAlert(p.r, p.c, '🔫 星星手枪！', '#7c3aed');
       const tier = GUN_TIERS[Math.min(3, p.stars)];
       this.emit('voice', {
-        text: `${whoName}拿到玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
+        text: `${whoName}抢到唯一的玩具星星手枪：${tier.name}！按发射按钮打跑小怪兽吧！`,
         opts: { priority: true, clipKey: 'gun_pickup' }
       });
     }
@@ -621,32 +626,24 @@ export class GameEngine {
       }
     }
 
-    // 双向魔法传送门：踩上去立刻传送到另一扇传送门（可来回传送）
+    // 双向魔法传送门：站上去先显示点到点连线并倒计时 2 秒，然后再传送到对面
     if (tile === 'T') {
       const partner = this.findPortalPartner(p.r, p.c);
       if (partner) {
-        this.spawnParticles(p.r, p.c, '#a855f7', 12, 'star');
-        p.r = partner.r;
-        p.c = partner.c;
-        p.vx = partner.c;
-        p.vy = partner.r;
-        p.bounceScale = 1.24;
-        p.hopTimer = 0.16;
-
-        if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
-          s.baba.r = partner.r;
-          s.baba.c = partner.c;
-          s.baba.vx = partner.c;
-          s.baba.vy = partner.r;
-          s.baba.hopTimer = 0.16;
-        }
-
-        this.spawnParticles(partner.r, partner.c, '#38bdf8', 14, 'star');
-        this.emit('sfx', { name: 'portal' });
-        this.addFloatingAlert(partner.r, partner.c, '🌀 嗖—传送啦！', '#8b5cf6');
+        s.portalTransfers[playerId] = {
+          fromR: p.r,
+          fromC: p.c,
+          toR: partner.r,
+          toC: partner.c,
+          timer: 2.0,
+          duration: 2.0
+        };
+        this.spawnParticles(p.r, p.c, '#c084fc', 10, 'star');
+        this.emit('sfx', { name: 'portalCharge' });
+        this.addFloatingAlert(p.r, p.c, '🌀 2秒后传送…', '#8b5cf6');
         this.emit('voice', {
-          text: `嗖——！${whoName}穿过魔法传送门啦！`,
-          opts: { key: `portal-${playerId}`, cooldownMs: 2000 }
+          text: `${whoName}站上传送门啦，马上就传到对面去哦！`,
+          opts: { key: `portal-charge-${playerId}`, cooldownMs: 2500 }
         });
       }
     }
@@ -825,6 +822,44 @@ export class GameEngine {
     if (s.hintTimer > 0) {
       s.hintTimer -= dt;
       if (s.hintTimer <= 0) s.hintPath = [];
+    }
+
+    for (const [playerId, tr] of Object.entries(s.portalTransfers || {})) {
+      const p = s[playerId];
+      if (!p || p.r !== tr.fromR || p.c !== tr.fromC) {
+        delete s.portalTransfers[playerId];
+        continue;
+      }
+      tr.timer -= dt;
+      if (tr.timer <= 0) {
+        delete s.portalTransfers[playerId];
+        const whoName = playerId === 'youyou' ? '佑佑' : '爸爸';
+        this.spawnParticles(tr.fromR, tr.fromC, '#a855f7', 14, 'star');
+        p.r = tr.toR;
+        p.c = tr.toC;
+        p.vx = tr.toC;
+        p.vy = tr.toR;
+        p.bounceScale = 1.26;
+        p.hopTimer = 0.16;
+
+        if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
+          s.baba.r = tr.toR;
+          s.baba.c = tr.toC;
+          s.baba.vx = tr.toC;
+          s.baba.vy = tr.toR;
+          s.baba.hopTimer = 0.16;
+        }
+
+        this.spawnParticles(tr.toR, tr.toC, '#38bdf8', 16, 'star');
+        this.emit('sfx', { name: 'portal' });
+        this.addFloatingAlert(tr.toR, tr.toC, '🌀 嗖—传送啦！', '#8b5cf6');
+        this.emit('voice', {
+          text: `嗖——！${whoName}穿过魔法传送门啦！`,
+          opts: { key: `portal-${playerId}`, cooldownMs: 2000 }
+        });
+        this.emit('hud');
+        this._checkWin();
+      }
     }
 
     for (const bomb of s.bombs) {

@@ -135,7 +135,7 @@ test('bomb explodes cracked rock K and respawns if another K remains', () => {
   assert.ok(s.bombs[0].respawnTimer > 0);
 });
 
-test('blaster scales from Lv.1 to Lv.4 by stars and both players can equip in 2P', () => {
+test('blaster scales from Lv.1 to Lv.4 by stars and is a single pickup per level', () => {
   const engine = new GameEngine();
   const custom = {
     id: 95,
@@ -151,9 +151,9 @@ test('blaster scales from Lv.1 to Lv.4 by stars and both players can equip in 2P
   };
   const s = engine.loadLevel(custom, { mode: '2p' });
 
-  engine.tryMovePlayer('youyou', 'right'); // pick up P
+  engine.tryMovePlayer('youyou', 'right'); // pick up the only P
   assert.equal(s.youyou.hasGun, true);
-  assert.equal(s.gunPickups[0].available, true); // Baba hasn't taken it yet in 2P!
+  assert.equal(s.gunPickups[0].available, false); // gone as soon as picked up!
 
   const shotLv1 = engine.fireBlaster('youyou');
   assert.equal(shotLv1.level, 1);
@@ -167,10 +167,10 @@ test('blaster scales from Lv.1 to Lv.4 by stars and both players can equip in 2P
   assert.equal(shotLv4.level, 4);
   assert.equal(shotLv4.damage, 4);
 
-  // Baba picks up P too
+  // Baba steps onto (1,2) after Youyou took P -> no second gun left
   engine.tryMovePlayer('baba', 'up');
   engine.tryMovePlayer('baba', 'right');
-  assert.equal(s.baba.hasGun, true);
+  assert.equal(s.baba.hasGun, false);
   assert.equal(s.gunPickups[0].available, false);
 });
 
@@ -255,7 +255,7 @@ test('golden key E is required to unlock finish gate G when present', () => {
   assert.equal(s.won, true);
 });
 
-test('bidirectional portals T warp players back and forth cleanly and support tap-to-walk', () => {
+test('bidirectional portals T show target beam, wait 2s before warping, cancel on step-off, and support tap-to-walk', () => {
   const sfxPlayed = [];
   const engine = new GameEngine((type, payload) => {
     if (type === 'sfx') sfxPlayed.push(payload.name);
@@ -281,19 +281,41 @@ test('bidirectional portals T warp players back and forth cleanly and support ta
   assert.deepEqual(pathAcrossPortal[2], { r: 1, c: 4 }); // steps onto portal T1
   assert.deepEqual(pathAcrossPortal[3], { r: 1, c: 7 }); // walks right from T2(1,6) to D(1,7)
 
-  // Step onto T1(1,4) -> teleports to T2(1,6) without looping
+  // Step onto T1(1,4) -> starts 2s beam countdown instead of instant warp
   engine.tryMovePlayer('youyou', 'right'); // (1,2) W
   engine.tryMovePlayer('youyou', 'right'); // (1,3) .
-  engine.tryMovePlayer('youyou', 'right'); // (1,4) T1 -> warps to (1,6) T2
+  engine.tryMovePlayer('youyou', 'right'); // (1,4) T1
+  assert.equal(s.youyou.r, 1);
+  assert.equal(s.youyou.c, 4);
+  assert.equal(s.portalTransfers.youyou.toR, 1);
+  assert.equal(s.portalTransfers.youyou.toC, 6);
+  assert.equal(s.portalTransfers.youyou.timer, 2.0);
+  assert.ok(sfxPlayed.includes('portalCharge'));
+
+  // Stepping off T1 before 2s cancels pending teleport
+  engine.tryMovePlayer('youyou', 'left'); // (1,3)
+  assert.equal(s.portalTransfers.youyou, undefined);
+
+  // Step back onto T1(1,4): 1.0s keeps player on T1, 1.1s completes warp to T2(1,6)
+  engine.tryMovePlayer('youyou', 'right'); // (1,4) T1
+  engine.update(1.0);
+  assert.equal(s.youyou.r, 1);
+  assert.equal(s.youyou.c, 4);
+  assert.ok(s.portalTransfers.youyou.timer > 0);
+
+  engine.update(1.1);
   assert.equal(s.youyou.r, 1);
   assert.equal(s.youyou.c, 6);
+  assert.equal(s.portalTransfers.youyou, undefined);
   assert.ok(sfxPlayed.includes('portal'));
   assert.ok(s.floatingAlerts.some((a) => a.text.includes('传送')));
 
-  // Rescue Dad at (1,7), then step left back onto T2(1,6) -> both warp back to T1(1,4)
+  // Rescue Dad at (1,7), step left onto T2(1,6), wait 2s -> both warp back to T1(1,4)
   engine.tryMovePlayer('youyou', 'right'); // (1,7) rescues Dad
   assert.equal(s.dadRescued, true);
-  engine.tryMovePlayer('youyou', 'left'); // (1,6) T2 -> warps back to (1,4) T1 with Dad
+  engine.tryMovePlayer('youyou', 'left'); // (1,6) T2
+  assert.equal(s.youyou.c, 6);
+  engine.update(2.1);
   assert.equal(s.youyou.r, 1);
   assert.equal(s.youyou.c, 4);
   assert.equal(s.baba.r, 1);

@@ -10,7 +10,7 @@ import {
   drawCooledVolcano,
   drawPuddle,
   drawSwitchConduitLines,
-  drawPortalConduitLines,
+  drawActivePortalBeams,
   drawPortal,
   drawSpikes,
   drawSwitch,
@@ -67,16 +67,22 @@ export class MazeRenderer {
   }
 
   screenToTile(clientX, clientY) {
+    const pt = this.screenToPoint(clientX, clientY);
+    return { c: pt.c, r: pt.r };
+  }
+
+  screenToPoint(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left - this.padding;
     const y = clientY - rect.top - this.padding;
-    return {
-      c: Math.floor(x / this.tileSize),
-      r: Math.floor(y / this.tileSize)
-    };
+    const gx = x / this.tileSize;
+    const gy = y / this.tileSize;
+    const c = Math.floor(gx);
+    const r = Math.floor(gy);
+    return { c, r, fx: gx - c, fy: gy - r };
   }
 
-  render(state, time, walkTarget = null) {
+  render(state, time, walkTarget = null, walkQueue = []) {
     const ctx = this.ctx;
     const ts = this.tileSize;
     const pad = this.padding;
@@ -107,7 +113,15 @@ export class MazeRenderer {
       }
     }
 
-    // 2. 点击自动行走目标光圈
+    // 2. 点击自动行走路径点与目标光圈
+    if (walkQueue && walkQueue.length > 0) {
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.34)';
+      for (const step of walkQueue) {
+        ctx.beginPath();
+        ctx.arc(pad + (step.c + 0.5) * ts, pad + (step.r + 0.5) * ts, ts * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     if (walkTarget) {
       const pulse = (Math.sin(time * 0.01) + 1) * 0.5;
       ctx.strokeStyle = `rgba(59, 130, 246, ${0.45 + pulse * 0.45})`;
@@ -123,9 +137,8 @@ export class MazeRenderer {
       ctx.stroke();
     }
 
-    // 3. 开关导引虚线 & 传送门联机虚线
+    // 3. 开关导引虚线
     drawSwitchConduitLines(ctx, state, ts, pad, time);
-    drawPortalConduitLines(ctx, state, ts, pad, time);
 
     // 4. 墙体与各类机关
     for (let r = 0; r < state.rows; r++) {
@@ -223,6 +236,9 @@ export class MazeRenderer {
         hopTimer: p.hopTimer || 0
       });
     }
+
+    // 7.5 正在激活的魔法传送门点到点光束与倒计时
+    drawActivePortalBeams(ctx, state, ts, pad, time);
 
     // 8. 爆发粒子特效
     for (const pt of state.particles) {

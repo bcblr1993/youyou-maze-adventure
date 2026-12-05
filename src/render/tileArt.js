@@ -964,27 +964,109 @@ export function drawProjectile(ctx, px, py, ts, shot, time) {
 }
 
 /**
- * 双向魔法传送门联机虚线（方便宝宝一眼看出哪两扇传送门互通）
+ * 站上传送门后显示的动态“点到点”能量连线 + 倒计时进度环
  */
-export function drawPortalConduitLines(ctx, state, ts, pad, time) {
-  const portals = [];
-  for (let r = 0; r < state.rows; r++) {
-    for (let c = 0; c < state.cols; c++) {
-      if (state.grid[r][c] === 'T') portals.push({ r, c });
-    }
-  }
-  if (portals.length !== 2) return;
+export function drawActivePortalBeams(ctx, state, ts, pad, time) {
+  const transfers = Object.values(state.portalTransfers || {});
+  if (!transfers.length) return;
 
-  ctx.save();
-  ctx.strokeStyle = 'rgba(139, 92, 246, 0.34)';
-  ctx.lineWidth = 2.6;
-  ctx.setLineDash([5, 6]);
-  ctx.lineDashOffset = -(time * 0.025);
-  ctx.beginPath();
-  ctx.moveTo(pad + (portals[0].c + 0.5) * ts, pad + (portals[0].r + 0.5) * ts);
-  ctx.lineTo(pad + (portals[1].c + 0.5) * ts, pad + (portals[1].r + 0.5) * ts);
-  ctx.stroke();
-  ctx.restore();
+  for (const tr of transfers) {
+    const x1 = pad + (tr.fromC + 0.5) * ts;
+    const y1 = pad + (tr.fromR + 0.5) * ts;
+    const x2 = pad + (tr.toC + 0.5) * ts;
+    const y2 = pad + (tr.toR + 0.5) * ts;
+    const progress = Math.max(0, Math.min(1, 1 - tr.timer / (tr.duration || 2)));
+    const pulse = (Math.sin(time * 0.014) + 1) * 0.5;
+
+    ctx.save();
+
+    // 1. 外层柔光点到点通道
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.36)';
+    ctx.lineWidth = Math.max(7, ts * 0.16);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // 2. 内层高亮点到点动态能量线
+    const beamGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+    beamGrad.addColorStop(0, '#c084fc');
+    beamGrad.addColorStop(0.5, '#38bdf8');
+    beamGrad.addColorStop(1, '#fde047');
+    ctx.strokeStyle = beamGrad;
+    ctx.lineWidth = Math.max(3, ts * 0.068);
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -(time * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. 两颗从起点流向终点的亮光球
+    for (let k = 0; k < 2; k++) {
+      const t = ((time * 0.0012 + k * 0.5) % 1);
+      const bx = x1 + (x2 - x1) * t;
+      const by = y1 + (y2 - y1) * t;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bx, by, ts * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.beginPath();
+      ctx.arc(bx, by, ts * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. 终点方向小箭头 + 目标脉冲光圈
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const tipX = x2 - Math.cos(ang) * ts * 0.32;
+    const tipY = y2 - Math.sin(ang) * ts * 0.32;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - Math.cos(ang - 0.5) * ts * 0.2, tipY - Math.sin(ang - 0.5) * ts * 0.2);
+    ctx.lineTo(tipX - Math.cos(ang + 0.5) * ts * 0.2, tipY - Math.sin(ang + 0.5) * ts * 0.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + pulse * 0.4})`;
+    ctx.lineWidth = Math.max(2.5, ts * 0.055);
+    ctx.beginPath();
+    ctx.arc(x2, y2, ts * (0.4 + pulse * 0.08), 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5. 起点脚下蓄力倒计时进度环 + 秒数提示
+    const ringR = ts * 0.45;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = Math.max(3, ts * 0.075);
+    ctx.beginPath();
+    ctx.arc(x1, y1, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fde047';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x1, y1, ringR, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.stroke();
+
+    const secLeft = Math.max(1, Math.ceil(tr.timer));
+    ctx.fillStyle = '#4c1d95';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x1 + ringR * 0.72, y1 - ringR * 0.72, ts * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${Math.max(10, Math.round(ts * 0.2))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(secLeft), x1 + ringR * 0.72, y1 - ringR * 0.72 + 0.5);
+
+    ctx.restore();
+  }
 }
 
 /**

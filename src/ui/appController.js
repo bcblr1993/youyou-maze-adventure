@@ -52,7 +52,9 @@ export class AppController {
     this.walkQueue = [];
     this.walkTarget = null;
     this.walkAccum = 0;
+    this.walkWaitTicks = 0;
     this.pointerState = null;
+    this.dpadDelayTimer = null;
     this.dpadRepeatTimer = null;
 
     this.lastTime = 0;
@@ -107,9 +109,14 @@ export class AppController {
     this.walkQueue = [];
     this.walkTarget = null;
     this.walkAccum = 0;
+    this.walkWaitTicks = 0;
   }
 
   _stopDpadRepeat() {
+    if (this.dpadDelayTimer) {
+      clearTimeout(this.dpadDelayTimer);
+      this.dpadDelayTimer = null;
+    }
     if (this.dpadRepeatTimer) {
       clearInterval(this.dpadRepeatTimer);
       this.dpadRepeatTimer = null;
@@ -392,7 +399,7 @@ export class AppController {
       this._triggerNextLevel();
     });
 
-    // 长按连发方向键（按下立刻走第一步，按住每 155ms 连走）
+    // 精准方向键：轻点严格走 1 格，长按 260ms 后连续顺滑连走
     document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
       const startRepeat = (e) => {
         e.preventDefault();
@@ -401,9 +408,12 @@ export class AppController {
         const playerId = btn.dataset.player;
         const dir = btn.dataset.dir;
         this._handlePlayerMoveInput(playerId, dir);
-        this.dpadRepeatTimer = setInterval(() => {
-          this._handlePlayerMoveInput(playerId, dir);
-        }, 155);
+        this.dpadDelayTimer = setTimeout(() => {
+          this.dpadDelayTimer = null;
+          this.dpadRepeatTimer = setInterval(() => {
+            this._handlePlayerMoveInput(playerId, dir);
+          }, 145);
+        }, 260);
       };
       btn.addEventListener('pointerdown', startRepeat);
       btn.addEventListener('pointerup', () => this._stopDpadRepeat());
@@ -519,17 +529,31 @@ export class AppController {
       else if (lower === 'e' || key === 'Shift') this._handlePlayerFireInput(target);
     });
 
-    // 超灵敏 iPad/手机画布触控：手指连续滑行 + 点击任意格子自动沿路径走过去
+    // 高精度 iPad/手机画布触控：角色旁跟指精准走格 + 屏幕任意位置格距比例滑动 + 边缘吸附点走
     this.canvas.addEventListener('pointerdown', (e) => {
       const s = this.engine.state;
       if (this.currentScreen !== 'game' || !s || s.won) return;
       e.preventDefault();
       this._unlockAudio();
+      try {
+        this.canvas.setPointerCapture?.(e.pointerId);
+      } catch {
+        // ignore if unsupported
+      }
+      const actor = this._getActiveActor();
+      const p = s[actor];
+      const startTile = this.renderer.screenToTile(e.clientX, e.clientY);
+      const nearPlayer = p && Math.abs(startTile.r - p.r) + Math.abs(startTile.c - p.c) <= 1;
+
       this.pointerState = {
         id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
         anchorX: e.clientX,
         anchorY: e.clientY,
-        dragged: false
+        dragged: false,
+        directFollow: nearPlayer,
+        lastFollowTile: startTile
       };
     });
 
@@ -538,26 +562,74 @@ export class AppController {
       if (this.currentScreen !== 'game' || !s || s.won || !this.pointerState) return;
       if (e.pointerId !== this.pointerState.id) return;
 
-      const STEP_PX = 18;
-      let dx = e.clientX - this.pointerState.anchorX;
-      let dy = e.clientY - this.pointerState.anchorY;
-      if (Math.hypot(dx, dy) < STEP_PX) return;
+      const ps = this.pointerState;
+      const ts = this.renderer.tileSize || 54;
+      const tapDeadzone = Math.max(16, Math.round(ts * 0.32));
 
-      this.pointerState.dragged = true;
-      this._clearWalkQueue();
-      const actor = this._getActiveActor();
-
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        const dir = dx > 0 ? 'right' : 'left';
-        this._handlePlayerMoveInput(actor, dir);
-        this.pointerState.anchorX += Math.sign(dx) * STEP_PX;
-        this.pointerState.anchorY = e.clientY;
-      } else {
-        const dir = dy > 0 ? 'down' : 'up';
-        this._handlePlayerMoveInput(actor, dir);
-        this.pointerState.anchorY += Math.sign(dy) * STEP_PX;
-        this.pointerState.anchorX = e.clientX;
+      if (!ps.dragged && Math.hypot(e.clientX - ps.startX, e.clientY - ps.startY) < tapDeadzone) {
+        return;
       }
+
+      const actor = this._getActiveActor();
+      const p = s[actor];
+
+      // 模式 A：手指从角色身上/旁边出发，严格跟住手指所指的格子走，绝不跑偏或过冲
+      if (ps.directFollow) {
+        const curTile = this.renderer.screenToTile(e.clientX, e.clientY);
+        if (curTile.r < 0 || curTile.r >= s.rows || curTile.c < 0 || curTile.c >= s.cols) return;
+        if (curTile.r === p.r && curTile.c === p.c) return;
+        if (
+          ps.lastFollowTile &&
+          curTile.r === ps.lastFollowTile.r &&
+          curTile.c === ps.lastFollowTile.c &&
+          Math.abs(curTile.r - p.r) + Math.abs(curTile.c - p.c) > 1
+        ) {
+          return;
+        }
+
+        ps.dragged = true;
+        ps.lastFollowTile = curTile;
+        this._clearWalkQueue();
+
+        const path = this.engine.computeWalkPath(actor, curTile.r, curTile.c);
+        if (path && path.length > 0) {
+          const next = path[0];
+          const dir = this._dirBetween(p, next);
+          if (dir) {
+            this._handlePlayerMoveInput(actor, dir);
+            ps.anchorX = e.clientX;
+            ps.anchorY = e.clientY;
+          }
+        }
+        return;
+      }
+
+      // 模式 B：在画布空白处滑动，按格子尺寸约 0.68 格触发一次明确步进，清零锚点不累计误触发
+      const stepPx = Math.max(30, Math.round(ts * 0.68));
+      const dx = e.clientX - ps.anchorX;
+      const dy = e.clientY - ps.anchorY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < stepPx) return;
+
+      ps.dragged = true;
+      this._clearWalkQueue();
+
+      let dir = null;
+      const primaryDir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      if (this._isLanGuest() || !this._isWallInDir(s, p, primaryDir)) {
+        dir = primaryDir;
+      } else {
+        // 遇墙时若次方向已有明显倾斜意图，自动贴墙拐弯
+        const secondaryAmt = Math.abs(dx) >= Math.abs(dy) ? Math.abs(dy) : Math.abs(dx);
+        if (secondaryAmt >= stepPx * 0.48) {
+          const secDir = Math.abs(dx) >= Math.abs(dy) ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left';
+          if (!this._isWallInDir(s, p, secDir)) dir = secDir;
+        }
+        if (!dir) dir = primaryDir;
+      }
+
+      this._handlePlayerMoveInput(actor, dir);
+      ps.anchorX = e.clientX;
+      ps.anchorY = e.clientY;
     });
 
     const endCanvasPointer = (e, shouldTap) => {
@@ -566,8 +638,9 @@ export class AppController {
       this.pointerState = null;
       if (!shouldTap || !ps || ps.dragged || this.currentScreen !== 'game' || !s || s.won) return;
 
-      const tile = this.renderer.screenToTile(e.clientX, e.clientY);
-      if (tile.r < 0 || tile.r >= s.rows || tile.c < 0 || tile.c >= s.cols) return;
+      const pt = this.renderer.screenToPoint(e.clientX, e.clientY);
+      const tile = this._snapTileTarget(s, pt);
+      if (!tile) return;
 
       const actor = this._getActiveActor();
       const clickedMonster = s.monsters.find((m) => m.hp > 0 && m.r === tile.r && m.c === tile.c);
@@ -580,10 +653,11 @@ export class AppController {
       const path = this.engine.computeWalkPath(actor, tile.r, tile.c);
       if (!path || path.length === 0) return;
 
-      // 立即走第一步，剩余步数自动连贯走过去（超灵敏！）
+      // 立即走第一步，剩余步数沿蓝色路径圆点精准连贯走过去
       this.walkTarget = { r: tile.r, c: tile.c };
       this.walkQueue = path;
       this.walkAccum = 0;
+      this.walkWaitTicks = 0;
       this._advanceWalkStep(actor);
     };
 
@@ -597,20 +671,77 @@ export class AppController {
     });
   }
 
+  _dirBetween(from, to) {
+    if (to.r < from.r) return 'up';
+    if (to.r > from.r) return 'down';
+    if (to.c < from.c) return 'left';
+    if (to.c > from.c) return 'right';
+    return null;
+  }
+
+  _isWallInDir(state, p, dir) {
+    const map = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+    const d = map[dir];
+    if (!d) return false;
+    const nr = p.r + d[0];
+    const nc = p.c + d[1];
+    if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) return true;
+    return state.grid[nr][nc] === '#';
+  }
+
+  _snapTileTarget(state, pt) {
+    const { r, c, fx, fy } = pt;
+    if (r < 0 || r >= state.rows || c < 0 || c >= state.cols) return null;
+    if (state.grid[r][c] !== '#') return { r, c };
+
+    // 若手指偏了一点点点到墙边，自动吸附到距离边缘最近的通路格
+    const candidates = [
+      { r: r - 1, c, dist: fy },
+      { r: r + 1, c, dist: 1 - fy },
+      { r, c: c - 1, dist: fx },
+      { r, c: c + 1, dist: 1 - fx }
+    ]
+      .filter(
+        (cand) =>
+          cand.dist <= 0.42 &&
+          cand.r >= 0 &&
+          cand.r < state.rows &&
+          cand.c >= 0 &&
+          cand.c < state.cols &&
+          state.grid[cand.r][cand.c] !== '#'
+      )
+      .sort((a, b) => a.dist - b.dist);
+
+    return candidates.length ? { r: candidates[0].r, c: candidates[0].c } : { r, c };
+  }
+
   _advanceWalkStep(actor) {
     const s = this.engine.state;
     if (!s || s.won || this.walkQueue.length === 0) {
       this._clearWalkQueue();
       return;
     }
-    const p = s[actor];
-    const next = this.walkQueue.shift();
-    let dir = null;
-    if (next.r < p.r) dir = 'up';
-    else if (next.r > p.r) dir = 'down';
-    else if (next.c < p.c) dir = 'left';
-    else if (next.c > p.c) dir = 'right';
 
+    // 若人物正站在传送门上等待 2 秒传送，先暂停自动寻路，传过去后再继续走剩余路线！
+    if (s.portalTransfers && s.portalTransfers[actor]) {
+      return;
+    }
+
+    const p = s[actor];
+    const next = this.walkQueue[0];
+    const manhattan = Math.abs(next.r - p.r) + Math.abs(next.c - p.c);
+    if (manhattan !== 1) {
+      if (this._isLanGuest() && this.walkWaitTicks < 3) {
+        this.walkWaitTicks += 1;
+        return;
+      }
+      this._clearWalkQueue();
+      return;
+    }
+
+    this.walkWaitTicks = 0;
+    this.walkQueue.shift();
+    const dir = this._dirBetween(p, next);
     if (!dir) {
       this._clearWalkQueue();
       return;
@@ -1142,7 +1273,7 @@ export class AppController {
             }
           }
         }
-        this.renderer.render(this.engine.state, now, this.walkTarget);
+        this.renderer.render(this.engine.state, now, this.walkTarget, this.walkQueue);
       }
 
       requestAnimationFrame(tick);
