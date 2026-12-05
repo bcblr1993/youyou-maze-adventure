@@ -30,6 +30,22 @@ test('every v2.0 level has 1 purple magic potion W, 1 key E, 3 stars, <=1 spike 
     const portalCount = [...flat].filter((c) => c === 'T').length;
     assert.ok(portalCount === 0 || portalCount === 2, `Level ${level.id} portalCount=${portalCount}`);
   }
+
+  // Every level has a unique layout and progressive mechanics across chapters 2-5
+  const uniqueLayouts = new Set(LEVELS.map((l) => l.grid.join('|')));
+  assert.equal(uniqueLayouts.size, 20, 'All 20 levels should have distinct handcrafted layouts');
+  for (const l of LEVELS.filter((x) => x.chapter === 2 || x.id >= 11)) {
+    const flat = l.grid.join('');
+    assert.ok(flat.includes('C'), `Level ${l.id} in Ch.${l.chapter} should feature crumbly dirt walls C`);
+  }
+  for (const l of LEVELS.filter((x) => x.chapter >= 3)) {
+    const flat = l.grid.join('');
+    assert.ok(flat.includes('K'), `Level ${l.id} in Ch.${l.chapter} should feature cracked rocks K`);
+  }
+  for (const l of LEVELS.filter((x) => x.chapter >= 4)) {
+    const flat = l.grid.join('');
+    assert.ok(flat.includes('X'), `Level ${l.id} in Ch.${l.chapter} should feature diamond rocks X`);
+  }
 });
 
 test('endless generator produces 10 valid solvable v2.0 mazes', () => {

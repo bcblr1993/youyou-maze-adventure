@@ -46,6 +46,7 @@ export class AppController {
     this.isEndless = false;
     this.currentEndlessLevel = null;
     this.zoomFollow = false;
+    this.zoomUserOverridden = false;
 
     this.lanPreferredRole = 'youyou';
     this.lanActive = false;
@@ -62,6 +63,7 @@ export class AppController {
     this.lastTime = 0;
 
     this._bindUI();
+    this._applyResponsiveZoomDefault();
     this._bindInput();
     this._syncCostumeLabels();
     this._syncParentToggle();
@@ -361,9 +363,9 @@ export class AppController {
       this._syncMuteButton();
     });
     document.getElementById('btn-toggle-zoom').addEventListener('click', () => {
+      this.zoomUserOverridden = true;
       this.zoomFollow = !this.zoomFollow;
-      document.getElementById('btn-toggle-zoom').classList.toggle('btn-zoom--active', this.zoomFollow);
-      this.renderer.setZoomFollow(this.zoomFollow);
+      this._syncZoomButton();
       this._resizeCanvas();
       this.sfx.step();
     });
@@ -495,8 +497,9 @@ export class AppController {
       this._unlockAudio();
 
       const actor = this._getActiveActor();
+      const canShoot = !!(s[actor]?.hasGun || this.engine.hasSuperDrill(actor));
       const tappedMonster = this._findTappedMonster(s, e.clientX, e.clientY);
-      if (tappedMonster && s[actor]?.hasGun) {
+      if (tappedMonster && canShoot) {
         this._clearWalkQueue();
         this.pointerState = null;
         this._handlePlayerFireInput(actor, {
@@ -504,6 +507,21 @@ export class AppController {
           r: tappedMonster.r,
           c: tappedMonster.c
         });
+        return;
+      }
+
+      const downPt = this.renderer.screenToPoint(e.clientX, e.clientY);
+      if (
+        canShoot &&
+        downPt.r >= 0 &&
+        downPt.r < s.rows &&
+        downPt.c >= 0 &&
+        downPt.c < s.cols &&
+        s.grid[downPt.r][downPt.c] === 'C'
+      ) {
+        this._clearWalkQueue();
+        this.pointerState = null;
+        this._handlePlayerFireInput(actor, { kind: 'dirt', r: downPt.r, c: downPt.c });
         return;
       }
 
@@ -614,14 +632,20 @@ export class AppController {
       if (!tile) return;
 
       const actor = this._getActiveActor();
+      const canShoot = !!(s[actor]?.hasGun || this.engine.hasSuperDrill(actor));
       const clickedMonster = this._findTappedMonster(s, e.clientX, e.clientY);
-      if (clickedMonster && s[actor].hasGun) {
+      if (clickedMonster && canShoot) {
         this._clearWalkQueue();
         this._handlePlayerFireInput(actor, {
           id: clickedMonster.id,
           r: clickedMonster.r,
           c: clickedMonster.c
         });
+        return;
+      }
+      if (canShoot && s.grid[tile.r]?.[tile.c] === 'C') {
+        this._clearWalkQueue();
+        this._handlePlayerFireInput(actor, { kind: 'dirt', r: tile.r, c: tile.c });
         return;
       }
 
@@ -640,6 +664,7 @@ export class AppController {
     this.canvas.addEventListener('pointercancel', (e) => endCanvasPointer(e, false));
 
     window.addEventListener('resize', () => {
+      this._applyResponsiveZoomDefault();
       if (this.currentScreen === 'game' && this.engine.state) {
         this._resizeCanvas();
       }
@@ -831,6 +856,8 @@ export class AppController {
     }
     this.engine.applySnapshot(snap);
     this.showScreen('game');
+    this._applyResponsiveZoomDefault();
+    this.renderer.snapCamera();
     this._resizeCanvas();
     this._syncLanStatusBar();
     this._updateHUD();
@@ -1077,6 +1104,22 @@ export class AppController {
     document.getElementById('btn-levels-mode-2p').classList.toggle('mode-tab--active', this.selectedMode === '2p');
   }
 
+  _shouldDefaultZoomFollow() {
+    return window.innerWidth <= 520 && window.innerHeight > window.innerWidth * 1.3;
+  }
+
+  _syncZoomButton() {
+    const btn = document.getElementById('btn-toggle-zoom');
+    if (btn) btn.classList.toggle('btn-zoom--active', this.zoomFollow);
+    this.renderer.setZoomFollow(this.zoomFollow);
+  }
+
+  _applyResponsiveZoomDefault() {
+    if (this.zoomUserOverridden) return;
+    this.zoomFollow = this._shouldDefaultZoomFollow();
+    this._syncZoomButton();
+  }
+
   _resizeCanvas() {
     const s = this.engine.state;
     if (!s) return;
@@ -1099,6 +1142,7 @@ export class AppController {
       this._syncLevelModeTabs();
       this._renderLevels();
     } else if (name === 'game' && this.engine.state) {
+      this._applyResponsiveZoomDefault();
       this._resizeCanvas();
     }
   }
@@ -1131,6 +1175,8 @@ export class AppController {
     document.getElementById('modal-victory').classList.add('hidden');
     document.getElementById('modal-tutorial').classList.add('hidden');
     this.showScreen('game');
+    this._applyResponsiveZoomDefault();
+    this.renderer.snapCamera();
     this._resizeCanvas();
     this._syncLanStatusBar();
     this._updateHUD();

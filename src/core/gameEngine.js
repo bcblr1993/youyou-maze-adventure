@@ -89,7 +89,7 @@ export class GameEngine {
     this.state = {
       level: levelDef,
       chapter: chap,
-      theme: chap.theme,
+      theme: levelDef.theme || chap.theme,
       mode,
       rows,
       cols,
@@ -312,6 +312,7 @@ export class GameEngine {
     }
 
     const plan = findWalkPath(s, p.r, p.c, targetR, targetC, p.water, {
+      hasGun: p.hasGun,
       hasDrill: p.hasDrill,
       hasSuperDrill: this.hasSuperDrill(playerId)
     });
@@ -372,6 +373,22 @@ export class GameEngine {
       this.emit('sfx', { name: 'bump' });
       p.bounceScale = 1.12;
       return false;
+    }
+
+    // 0. 松软土块墙 C：手枪或超级电钻可一枪打碎并通过
+    if (tile === 'C') {
+      if (p.hasGun || this.hasSuperDrill(playerId)) {
+        this._breakDirtWall(nr, nc, playerId);
+      } else {
+        this.emit('sfx', { name: 'bump' });
+        p.bounceScale = 1.16;
+        this.addFloatingAlert(p.r, p.c, '🔫 拿手枪打土块!', '#8b5cf6');
+        this.emit('voice', {
+          text: '软软的土块墙！找到玩具星星手枪就能砰砰打碎它哦！',
+          opts: { key: 'need-gun-dirt', priority: true }
+        });
+        return false;
+      }
     }
 
     // 1. 普通裂纹岩石 K：有电钻或超级电钻直接钻碎并通过
@@ -690,6 +707,23 @@ export class GameEngine {
     }
   }
 
+  _breakDirtWall(r, c, playerId = 'youyou') {
+    const s = this.state;
+    if (!s || s.grid[r]?.[c] !== 'C') return false;
+    s.grid[r][c] = '.';
+    const whoName = playerId === 'baba' ? '爸爸' : '佑佑';
+    this.emit('sfx', { name: 'dirtBreak' });
+    this.spawnParticles(r, c, '#b45309', 10);
+    this.spawnParticles(r, c, '#4ade80', 7);
+    this.spawnParticles(r, c, '#fde047', 8, 'star');
+    this.addFloatingAlert(r, c, '🔫 打碎土块！', '#d97706');
+    this.emit('voice', {
+      text: `砰砰——！${whoName}用星星手枪把松软土块打碎啦！`,
+      opts: { key: 'dirt-break', cooldownMs: 1400 }
+    });
+    return true;
+  }
+
   _emitSuperDrillFusion(playerId) {
     const s = this.state;
     const p = s[playerId];
@@ -707,9 +741,41 @@ export class GameEngine {
     const s = this.state;
     if (!s || s.won) return null;
     const p = s[playerId];
-    if (!p.hasGun) return null;
+    if (!p.hasGun && !this.hasSuperDrill(playerId)) return null;
 
     const tier = GUN_TIERS[Math.min(3, p.stars)];
+
+    if (preferredTarget && preferredTarget.kind === 'dirt') {
+      const { r, c } = preferredTarget;
+      if (s.grid[r]?.[c] !== 'C') return null;
+      const dx = c + 0.5 - (p.c + 0.5);
+      const dy = r + 0.5 - (p.r + 0.5);
+      const dist = Math.hypot(dx, dy);
+      const ux = dist > 0.01 ? dx / dist : 1;
+      const uy = dist > 0.01 ? dy / dist : 0;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        p.dir = dy >= 0 ? 'down' : 'up';
+      } else {
+        p.dir = dx >= 0 ? 'right' : 'left';
+      }
+      const speed = tier.speed * 1.25;
+      this.emit('sfx', { name: 'shoot', arg: tier.level });
+      const shot = {
+        x: p.c + 0.5,
+        y: p.r + 0.5,
+        vx: ux * speed,
+        vy: uy * speed,
+        speed,
+        level: tier.level,
+        damage: tier.damage,
+        owner: playerId,
+        targetId: null,
+        targetTile: { r, c }
+      };
+      s.projectiles.push(shot);
+      return shot;
+    }
+
     let targetMon = null;
     if (preferredTarget) {
       if (preferredTarget.id != null) {
@@ -773,6 +839,8 @@ export class GameEngine {
     const s = this.state;
     let bestDir = null;
     let bestDist = Infinity;
+    let dirtDir = null;
+    let dirtDist = Infinity;
     for (const d of Object.values(DIRS)) {
       for (let step = 1; step < Math.max(s.rows, s.cols); step++) {
         const nr = r + d.dr * step;
@@ -780,6 +848,13 @@ export class GameEngine {
         if (nr < 0 || nr >= s.rows || nc < 0 || nc >= s.cols) break;
         const ch = s.grid[nr][nc];
         if (ch === '#' || ch === 'V' || ch === 'K' || ch === 'X') break;
+        if (ch === 'C') {
+          if (step < dirtDist) {
+            dirtDist = step;
+            dirtDir = d;
+          }
+          break;
+        }
         const mon = s.monsters.find((m) => m.hp > 0 && m.r === nr && m.c === nc);
         if (mon) {
           if (step < bestDist) {
@@ -790,7 +865,7 @@ export class GameEngine {
         }
       }
     }
-    return bestDir;
+    return bestDir || dirtDir;
   }
 
   _checkWin() {
@@ -1002,6 +1077,32 @@ export class GameEngine {
         continue;
       }
 
+      if (shot.targetTile) {
+        const { r: tr, c: tc } = shot.targetTile;
+        if (s.grid[tr]?.[tc] !== 'C') {
+          s.projectiles.splice(i, 1);
+          continue;
+        }
+        const tx = tc + 0.5;
+        const ty = tr + 0.5;
+        const dx = tx - shot.x;
+        const dy = ty - shot.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = shot.speed || 10;
+        if (dist < 0.58 || dist <= speed * dt) {
+          shot.x = tx;
+          shot.y = ty;
+          this._breakDirtWall(tr, tc, shot.owner);
+          s.projectiles.splice(i, 1);
+          continue;
+        }
+        shot.vx = (dx / dist) * speed;
+        shot.vy = (dy / dist) * speed;
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        continue;
+      }
+
       shot.x += shot.vx * dt;
       shot.y += shot.vy * dt;
 
@@ -1013,6 +1114,11 @@ export class GameEngine {
       }
 
       const ch = s.grid[r][c];
+      if (ch === 'C') {
+        this._breakDirtWall(r, c, shot.owner);
+        s.projectiles.splice(i, 1);
+        continue;
+      }
       if (ch === '#' || ch === 'V' || ch === 'K' || ch === 'X') {
         this.spawnParticles(r, c, '#bae6fd', 6);
         s.projectiles.splice(i, 1);

@@ -80,7 +80,7 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
 
     // 头顶精致小巧紫色魔药水滴徽章
     if (maxWater > 0 && !trappedInBubble) {
-      _drawWaterBadge(ctx, size, -size * 0.51, water, maxWater);
+      _drawWaterBadge(ctx, size, -size * 0.63, water, maxWater);
     }
 
     // 单人模式爸爸泡泡囚笼
@@ -142,7 +142,7 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
   if (hasSuperDrill) _drawHeldSuperDrill(ctx, size, dir, time);
   else if (hasDrill) _drawHeldDrill(ctx, size, dir, time);
   else if (hasGun) _drawHeldBlaster(ctx, size, gunLevel, dir, time);
-  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.65, water, maxWater);
+  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.85, water, maxWater);
   if (trappedInBubble) _drawTrappedBubble(ctx, size, time);
 
   ctx.restore();
@@ -349,7 +349,7 @@ function _drawHeldSuperDrill(ctx, size, dir = 'right', time = 0) {
 function _drawWaterBadge(ctx, size, py, water, maxWater) {
   const slots = Math.max(1, Math.min(4, maxWater));
   const filled = Math.max(0, Math.min(slots, water));
-  const dropR = size * (slots >= 4 ? 0.038 : 0.043);
+  const dropR = size * (slots >= 4 ? 0.041 : 0.047);
   const step = dropR * 2.25;
   const pillW = Math.max(size * 0.19, slots * step + dropR * 1.35);
   const pillH = dropR * 2.85;
@@ -360,7 +360,7 @@ function _drawWaterBadge(ctx, size, py, water, maxWater) {
   ctx.shadowOffsetY = 1;
   ctx.fillStyle = filled > 0 ? 'rgba(245, 243, 255, 0.94)' : 'rgba(255, 255, 255, 0.88)';
   ctx.strokeStyle = filled > 0 ? '#9333ea' : '#d8b4fe';
-  ctx.lineWidth = Math.max(1, size * 0.014);
+  ctx.lineWidth = Math.max(1.15, size * 0.017);
   roundRect(ctx, -pillW / 2, py, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.stroke();

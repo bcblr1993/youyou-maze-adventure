@@ -130,6 +130,14 @@ export function generateEndlessLevel(roundIndex = 1) {
     const rockCell = pickFree(3, 999);
     if (rockCell) grid[rockCell.r][rockCell.c] = 'K';
 
+    if (gunCell) {
+      const dirtCount = roundIndex >= 2 ? 2 : 1;
+      for (let d = 0; d < dirtCount; d++) {
+        const dirtCell = pickFree(3, 999);
+        if (dirtCell) grid[dirtCell.r][dirtCell.c] = 'C';
+      }
+    }
+
     if (roundIndex >= 2) {
       const diamondCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.5)), 999);
       if (diamondCell) grid[diamondCell.r][diamondCell.c] = 'X';

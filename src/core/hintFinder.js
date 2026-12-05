@@ -22,6 +22,7 @@ export function bfsPath(
   options = {}
 ) {
   const water = playerWater !== null ? playerWater : state.youyou.water;
+  const hasGun = !!options.hasGun;
   const hasDrill = !!options.hasDrill;
   const hasSuperDrill = !!options.hasSuperDrill;
 
@@ -66,6 +67,7 @@ export function bfsPath(
 
       if (visited[nr][nc]) continue;
       if (!goalHere) {
+        if (ch === 'C' && !hasGun && !hasSuperDrill) continue;
         if (ch === 'K' && !hasDrill && !hasSuperDrill) continue;
         if (ch === 'X' && !hasSuperDrill) continue;
         if (ch === 'V' && water < 1 && !isTarget(nr, nc)) continue;
@@ -87,6 +89,7 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
     return { path: [], exact: true, dest: { r: targetR, c: targetC } };
   }
 
+  const hasGun = !!options.hasGun;
   const hasDrill = !!options.hasDrill;
   const hasSuperDrill = !!options.hasSuperDrill;
   const startW = Math.max(0, Math.min(4, playerWater || 0));
@@ -160,6 +163,14 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
         }
       }
 
+      if (ch === 'C') {
+        if (hasGun || hasSuperDrill) {
+          stepCost = 2;
+        } else if (!isGoalTile) {
+          continue;
+        }
+      }
+
       if (ch === 'K') {
         if (hasDrill || hasSuperDrill) {
           stepCost = 2;
@@ -205,6 +216,7 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
     if (r === startR && c === startC) continue;
     const ch = state.grid[r][c];
     if (ch === '#' || ch === 'V') continue;
+    if (ch === 'C' && !hasGun && !hasSuperDrill) continue;
     if (ch === 'K' && !hasDrill && !hasSuperDrill) continue;
     if (ch === 'X' && !hasSuperDrill) continue;
     if ((ch === 'S' && !state.redSpikesOff) || (ch === 's' && !state.blueSpikesOff)) continue;
@@ -238,6 +250,7 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
 export function findSmartHint(state) {
   const y = state.youyou;
   const opts = {
+    hasGun: y.hasGun,
     hasDrill: y.hasDrill,
     hasSuperDrill: y.hasGun && y.hasDrill
   };

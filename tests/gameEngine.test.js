@@ -487,3 +487,50 @@ test('smart computeWalkPlan avoids wasting magic potion when open corridor exist
   const dDest = Math.abs(approachPlan.dest.r - 3) + Math.abs(approachPlan.dest.c - 7);
   assert.ok(dDest < dStart, `Expected dest closer than start (${dDest} < ${dStart})`);
 });
+
+test('crumbly dirt wall C blocks without blaster P, and blasts away via walk or direct tap with P', () => {
+  const sfxPlayed = [];
+  const engine = new GameEngine((type, payload) => {
+    if (type === 'sfx') sfxPlayed.push(payload.name);
+  });
+  const custom = {
+    id: 89,
+    chapter: 2,
+    name: 'Dirt Wall Test',
+    introVoice: '',
+    grid: [
+      '########',
+      '#YC.C..#',
+      '#WP##.G#',
+      '#D.##..#',
+      '########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Without Gun P: blocked by dirt wall C at (1,2)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), false);
+  assert.equal(s.grid[1][2], 'C');
+  assert.equal(engine.computeWalkPlan('youyou', 1, 5).exact, false);
+
+  // Pick up Gun P at (2,2) via W(2,1)
+  assert.equal(engine.tryMovePlayer('youyou', 'down'), true);
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true);
+  assert.equal(s.youyou.hasGun, true);
+
+  // With Gun P: computeWalkPlan routes cleanly through C
+  const plan = engine.computeWalkPlan('youyou', 1, 5);
+  assert.equal(plan.exact, true);
+
+  // Direct tap on C(1,4) fires guided shot that shatters dirt wall
+  const shot = engine.fireBlaster('youyou', { kind: 'dirt', r: 1, c: 4 });
+  assert.ok(shot && shot.targetTile);
+  for (let i = 0; i < 14; i++) engine.update(0.05);
+  assert.equal(s.grid[1][4], '.');
+  assert.ok(sfxPlayed.includes('dirtBreak'));
+
+  // Stepping onto C(1,2) blasts through it cleanly
+  engine.tryMovePlayer('youyou', 'up');
+  assert.equal(s.grid[1][2], '.');
+  assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 2 });
+});

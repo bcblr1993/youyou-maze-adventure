@@ -1,5 +1,5 @@
 const VALID_CHARS = new Set([
-  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'K', 'X', 'L', 'P', 'm', 'M', 'Y', 'D', 'G', 'E', 'T'
+  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'C', 'K', 'X', 'L', 'P', 'm', 'M', 'Y', 'D', 'G', 'E', 'T'
 ]);
 
 const DIRS = [
@@ -142,6 +142,7 @@ export function validateLevel(level) {
         if (ch === 's' && !unlocked.blueOff) continue;
         if (ch === 'm' && !unlocked.gun) continue;
         if (ch === 'M' && !(unlocked.gun && unlocked.stars.size >= 3)) continue;
+        if (ch === 'C' && !unlocked.gun) continue;
         if (ch === 'K' && !unlocked.drill) continue;
         if (ch === 'X' && !(unlocked.gun && unlocked.drill)) continue;
         seen[nr][nc] = true;

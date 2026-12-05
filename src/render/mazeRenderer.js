@@ -14,6 +14,7 @@ import {
   drawPortal,
   drawSpikes,
   drawSwitch,
+  drawDirtWall,
   drawCrackedRock,
   drawDiamondRock,
   drawFinishGate,
@@ -35,30 +36,41 @@ export class MazeRenderer {
     this.zoomFollow = false;
     this.camX = 0;
     this.camY = 0;
+    this._snapCamNextFrame = false;
     preloadSprites();
   }
 
   setZoomFollow(enabled) {
     this.zoomFollow = !!enabled;
-    if (!this.zoomFollow) {
+    if (this.zoomFollow) {
+      this._snapCamNextFrame = true;
+    } else {
       this.camX = 0;
       this.camY = 0;
+      this._snapCamNextFrame = false;
     }
   }
 
+  snapCamera() {
+    this._snapCamNextFrame = true;
+  }
+
   resizeForGrid(rows, cols) {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const maxW = Math.max(280, vw - 8);
-    const maxH = Math.max(260, vh - 52);
+    const stageRect = this.canvas.closest('.play-stage')?.getBoundingClientRect();
+    const availW = stageRect && stageRect.width > 100 ? stageRect.width : window.innerWidth - 8;
+    const availH = stageRect && stageRect.height > 100 ? stageRect.height : window.innerHeight - 68;
+    const maxW = Math.max(280, Math.floor(availW - 4));
+    const maxH = Math.max(260, Math.floor(availH - 4));
 
     const fitTile = Math.floor(
       Math.min((maxW - this.padding * 2) / cols, (maxH - this.padding * 2) / rows)
     );
 
     if (this.zoomFollow) {
-      const targetTile = Math.floor(Math.min(maxW, maxH) / 6.2);
-      this.tileSize = Math.max(fitTile, Math.min(72, Math.max(48, targetTile)));
+      const isTallPortrait = maxH > maxW * 1.35;
+      const divisor = isTallPortrait ? 5.3 : 6.2;
+      const targetTile = Math.floor(Math.min(maxW, maxH) / divisor);
+      this.tileSize = Math.max(fitTile, Math.min(76, Math.max(52, targetTile)));
     } else {
       this.tileSize = Math.max(28, Math.min(112, fitTile));
     }
@@ -107,11 +119,18 @@ export class MazeRenderer {
         worldW > w ? Math.max(0, Math.min(worldW - w, pad + (actor.vx + 0.5) * ts - w / 2)) : -(w - worldW) / 2;
       const targetCamY =
         worldH > h ? Math.max(0, Math.min(worldH - h, pad + (actor.vy + 0.5) * ts - h / 2)) : -(h - worldH) / 2;
-      this.camX += (targetCamX - this.camX) * 0.28;
-      this.camY += (targetCamY - this.camY) * 0.28;
+      if (this._snapCamNextFrame) {
+        this.camX = targetCamX;
+        this.camY = targetCamY;
+        this._snapCamNextFrame = false;
+      } else {
+        this.camX += (targetCamX - this.camX) * 0.28;
+        this.camY += (targetCamY - this.camY) * 0.28;
+      }
     } else {
       this.camX = 0;
       this.camY = 0;
+      this._snapCamNextFrame = false;
     }
 
     ctx.save();
@@ -223,8 +242,10 @@ export class MazeRenderer {
           const isRed = ch === 'B';
           const pressed = isRed ? state.redSpikesOff : state.blueSpikesOff;
           drawSwitch(ctx, x, y, ts, isRed, pressed, time);
+        } else if (ch === 'C') {
+          drawDirtWall(ctx, x, y, ts, time);
         } else if (ch === 'K') {
-          drawCrackedRock(ctx, x, y, ts);
+          drawCrackedRock(ctx, x, y, ts, time);
         } else if (ch === 'X') {
           drawDiamondRock(ctx, x, y, ts, time);
         } else if (ch === 'G') {

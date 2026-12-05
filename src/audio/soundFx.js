@@ -215,6 +215,13 @@ export class SoundFX {
     });
   }
 
+  dirtBreak() {
+    this._playSoftNoise({ duration: 0.16, gain: 0.18, centerFreq: 460, q: 1.1 });
+    [330, 440, 587.33].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'triangle', duration: 0.13, gain: 0.18, delay: i * 0.035, harmonic: 0.18 });
+    });
+  }
+
   superDrillBreak() {
     this._playSoftNoise({ duration: 0.24, gain: 0.24, centerFreq: 1100, q: 0.9 });
     [523.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
