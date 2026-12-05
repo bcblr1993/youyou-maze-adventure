@@ -928,7 +928,7 @@ export class AppController {
   _renderBucketVisual(water, maxWater) {
     const filled = '💧'.repeat(water);
     const empty = '🪣'.repeat(Math.max(0, maxWater - water));
-    return `${filled}${empty} ${water}/${maxWater}`;
+    return `${filled}${empty}`;
   }
 
   _updateHUD() {

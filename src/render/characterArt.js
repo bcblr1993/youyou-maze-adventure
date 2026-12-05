@@ -202,24 +202,47 @@ function _drawHeldBlaster(ctx, size, gunLevel) {
 }
 
 function _drawWaterBadge(ctx, size, py, water, maxWater) {
-  const pillW = size * 0.56;
-  const pillH = size * 0.23;
-  ctx.fillStyle = water > 0 ? 'rgba(224, 242, 254, 0.96)' : 'rgba(255, 255, 255, 0.92)';
-  ctx.strokeStyle = water > 0 ? '#0284c7' : '#94a3b8';
-  ctx.lineWidth = Math.max(1.2, size * 0.022);
+  const slots = Math.max(1, Math.min(4, maxWater));
+  const filled = Math.max(0, Math.min(slots, water));
+  const dropR = size * (slots >= 4 ? 0.068 : 0.078);
+  const step = dropR * 2.35;
+  const pillW = Math.max(size * 0.3, slots * step + dropR * 1.45);
+  const pillH = dropR * 3.25;
+
+  ctx.fillStyle = filled > 0 ? 'rgba(224, 242, 254, 0.96)' : 'rgba(255, 255, 255, 0.88)';
+  ctx.strokeStyle = filled > 0 ? '#0284c7' : '#cbd5e1';
+  ctx.lineWidth = Math.max(1.2, size * 0.02);
   roundRect(ctx, -pillW / 2, py, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = water > 0 ? '#0ea5e9' : '#94a3b8';
-  drawMiniDrop(ctx, -pillW * 0.24, py + pillH * 0.48, pillH * 0.26);
-  ctx.fill();
+  const dy = py + pillH * 0.47;
+  for (let i = 0; i < slots; i++) {
+    const dx = -((slots - 1) * step) / 2 + i * step;
+    if (i < filled) {
+      const grad = ctx.createLinearGradient(dx, dy - dropR, dx, dy + dropR * 1.2);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#0369a1';
+      ctx.lineWidth = Math.max(1, size * 0.016);
+      drawMiniDrop(ctx, dx, dy, dropR);
+      ctx.fill();
+      ctx.stroke();
 
-  ctx.fillStyle = water > 0 ? '#0369a1' : '#64748b';
-  ctx.font = `800 ${Math.max(10, Math.round(size * 0.15))}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`${water}/${maxWater}`, pillW * 0.11, py + pillH / 2 + 0.5);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(dx - dropR * 0.28, dy + dropR * 0.16, dropR * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = Math.max(1, size * 0.015);
+      drawMiniDrop(ctx, dx, dy, dropR);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 }
 
 function _drawTrappedBubble(ctx, size, time) {
