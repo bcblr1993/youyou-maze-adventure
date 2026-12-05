@@ -940,6 +940,15 @@ export class AppController {
     document.getElementById('hud-youyou-stars').textContent = `⭐${y.stars}`;
     document.getElementById('hud-youyou-water').textContent = this._renderBucketVisual(y.water, y.maxWater);
 
+    const keyBadge = document.getElementById('hud-key-badge');
+    if (s.keyItem) {
+      keyBadge.classList.remove('hidden');
+      keyBadge.classList.toggle('hud-chip--key-unlocked', !!s.hasKey);
+      keyBadge.textContent = s.hasKey ? '🔑已解锁' : '🔒找钥匙';
+    } else {
+      keyBadge.classList.add('hidden');
+    }
+
     const yGun = document.getElementById('hud-youyou-gun');
     const yFireBtn = document.getElementById('btn-fire-youyou');
     if (y.hasGun) {

@@ -712,6 +712,18 @@ body {
   color: #4c1d95;
 }
 
+.hud-chip--key {
+  border: 2px solid #fbbf24;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.hud-chip--key-unlocked {
+  border: 2px solid #34d399;
+  background: #ecfdf5;
+  color: #047857;
+}
+
 .hud-chip-duo {
   display: inline-flex;
   align-items: center;

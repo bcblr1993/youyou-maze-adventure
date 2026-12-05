@@ -597,14 +597,14 @@ export function drawCrackedRock(ctx, x, y, ts) {
 }
 
 /**
- * 童话星光城堡终点门地标（优先使用手绘透明城堡精灵 + 旋转星光 + 丝带标牌）
+ * 童话星光城堡终点门地标（支持上锁状态 🔒找钥匙 与解锁状态 终点门）
  */
-export function drawFinishGate(ctx, x, y, ts, time) {
+export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
 
   // 发光地毯光环
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+  ctx.fillStyle = locked ? 'rgba(148, 163, 184, 0.25)' : 'rgba(251, 191, 36, 0.28)';
   ctx.beginPath();
   ctx.ellipse(cx, cy + ts * 0.28, ts * 0.44, ts * 0.15, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -612,26 +612,53 @@ export function drawFinishGate(ctx, x, y, ts, time) {
   const sprite = getSprite('gate');
   if (sprite) {
     const s = ts * 1.18;
+    ctx.save();
+    if (locked) ctx.globalAlpha = 0.72;
     ctx.drawImage(sprite, cx - s / 2, cy - s * 0.56, s, s);
+    ctx.restore();
 
-    // 环绕闪烁星星
-    for (let i = 0; i < 2; i++) {
-      const a = time * 0.003 + i * Math.PI;
-      const sx = cx + Math.cos(a) * ts * 0.34;
-      const sy = cy - ts * 0.2 + Math.sin(a) * ts * 0.12;
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
-      drawStarShape(ctx, sx, sy, ts * 0.065, ts * 0.028);
+    if (locked) {
+      // 大金锁挂在城堡门中央
+      ctx.save();
+      ctx.translate(cx, cy + ts * 0.02);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = Math.max(2, ts * 0.055);
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.08, ts * 0.095, Math.PI, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -ts * 0.14, -ts * 0.06, ts * 0.28, ts * 0.22, ts * 0.05);
       ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.arc(0, ts * 0.03, ts * 0.032, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      // 环绕闪烁星星
+      for (let i = 0; i < 2; i++) {
+        const a = time * 0.003 + i * Math.PI;
+        const sx = cx + Math.cos(a) * ts * 0.34;
+        const sy = cy - ts * 0.2 + Math.sin(a) * ts * 0.12;
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+        drawStarShape(ctx, sx, sy, ts * 0.065, ts * 0.028);
+        ctx.fill();
+      }
     }
 
-    ctx.fillStyle = '#6d28d9';
-    roundRect(ctx, cx - ts * 0.26, cy + ts * 0.21, ts * 0.52, ts * 0.21, ts * 0.1);
+    ctx.fillStyle = locked ? '#b45309' : '#6d28d9';
+    roundRect(ctx, cx - ts * 0.28, cy + ts * 0.21, ts * 0.56, ts * 0.21, ts * 0.1);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = `800 ${Math.max(9, Math.round(ts * 0.155))}px sans-serif`;
+    ctx.font = `800 ${Math.max(9, Math.round(ts * 0.15))}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('终点门', cx, cy + ts * 0.32);
+    ctx.fillText(locked ? '🔒找钥匙' : '终点门', cx, cy + ts * 0.32);
     return;
   }
 
@@ -721,6 +748,53 @@ export function drawStarItem(ctx, cx, cy, ts, time) {
   drawStarShape(ctx, 0, 0, ts * 0.3, ts * 0.14, 5, rot);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * 闪亮金钥匙道具
+ */
+export function drawKeyItem(ctx, cx, cy, ts, time) {
+  const bob = Math.sin(time * 0.0055) * (ts * 0.05);
+  const rot = Math.sin(time * 0.0035) * 0.14 - 0.35;
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+
+  const glow = (Math.sin(time * 0.006) + 1) * 0.5;
+  ctx.fillStyle = `rgba(250, 204, 21, ${0.22 + glow * 0.18})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, ts * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(rot);
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = Math.max(1.8, ts * 0.04);
+
+  // 钥匙手柄圆环
+  ctx.beginPath();
+  ctx.arc(-ts * 0.14, 0, ts * 0.13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff9ef';
+  ctx.beginPath();
+  ctx.arc(-ts * 0.14, 0, ts * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 钥匙杆与齿
+  ctx.fillStyle = '#fde047';
+  roundRect(ctx, -ts * 0.02, -ts * 0.038, ts * 0.32, ts * 0.076, ts * 0.03);
+  ctx.fill();
+  ctx.stroke();
+
+  roundRect(ctx, ts * 0.14, ts * 0.03, ts * 0.055, ts * 0.1, ts * 0.02);
+  ctx.fill();
+  ctx.stroke();
+  roundRect(ctx, ts * 0.23, ts * 0.03, ts * 0.055, ts * 0.12, ts * 0.02);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.restore();
 }
 

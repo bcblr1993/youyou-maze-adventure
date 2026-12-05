@@ -70,6 +70,10 @@ export function findSmartHint(state) {
     );
     if (path) message = '跟着小脚印去推小炸弹，把裂纹石头炸开吧！';
   }
+  if (!path && !state.hasKey && state.keyItem && !state.keyItem.collected) {
+    path = bfsPath(state, y.r, y.c, (r, c) => r === state.keyItem.r && c === state.keyItem.c);
+    if (path) message = '跟着发光小脚印，先去拿到金钥匙打开终点大门吧！';
+  }
   if (!path && state.mode === '1p' && !state.dadRescued) {
     path = bfsPath(state, y.r, y.c, (r, c) => r === state.baba.r && c === state.baba.c);
     if (path) message = '跟着发光小脚印，去救泡泡里的爸爸吧！';

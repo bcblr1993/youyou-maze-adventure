@@ -21,6 +21,7 @@ export class GameEngine {
     let startY = { r: 1, c: 1 };
     let startD = { r: 1, c: 1 };
     let goal = { r: rows - 2, c: cols - 2 };
+    let keyItem = null;
     const stars = [];
     const gunPickups = [];
     const bombs = [];
@@ -37,6 +38,9 @@ export class GameEngine {
           grid[r][c] = '.';
         } else if (ch === 'G') {
           goal = { r, c };
+        } else if (ch === 'E') {
+          keyItem = { r, c, collected: false };
+          grid[r][c] = '.';
         } else if (ch === '*') {
           stars.push({ r, c, collected: false });
           grid[r][c] = '.';
@@ -105,6 +109,8 @@ export class GameEngine {
       redSpikesOff: false,
       blueSpikesOff: false,
       extinguishedVolcanoes: new Set(),
+      keyItem,
+      hasKey: !keyItem,
       stars,
       gunPickups,
       bombs,
@@ -168,6 +174,8 @@ export class GameEngine {
       redSpikesOff: s.redSpikesOff,
       blueSpikesOff: s.blueSpikesOff,
       extinguishedVolcanoes: [...s.extinguishedVolcanoes],
+      keyItem: s.keyItem ? { ...s.keyItem } : null,
+      hasKey: s.hasKey,
       stars: s.stars.map((st) => ({ ...st })),
       gunPickups: s.gunPickups.map((g) => ({
         r: g.r,
@@ -221,6 +229,8 @@ export class GameEngine {
       redSpikesOff: snap.redSpikesOff,
       blueSpikesOff: snap.blueSpikesOff,
       extinguishedVolcanoes: new Set(snap.extinguishedVolcanoes || []),
+      keyItem: snap.keyItem ? { ...snap.keyItem } : null,
+      hasKey: snap.hasKey !== undefined ? snap.hasKey : true,
       stars: snap.stars,
       gunPickups: snap.gunPickups.map((g) => ({
         ...g,
@@ -527,6 +537,20 @@ export class GameEngine {
       });
     }
 
+    // 4. 金钥匙拾取（解锁终点城堡大门）
+    if (s.keyItem && !s.keyItem.collected && p.r === s.keyItem.r && p.c === s.keyItem.c) {
+      s.keyItem.collected = true;
+      s.hasKey = true;
+      this.emit('sfx', { name: 'rescue' });
+      this.spawnParticles(p.r, p.c, '#fde047', 20, 'star');
+      this.spawnParticles(s.goal.r, s.goal.c, '#fbbf24', 18, 'star');
+      this.addFloatingAlert(p.r, p.c, '🔑 终点解锁啦！', '#d97706');
+      this.emit('voice', {
+        text: `叮咚！${whoName}找到金钥匙啦！终点城堡大门解锁喽！`,
+        opts: { priority: true, clipKey: 'key_found' }
+      });
+    }
+
     if (tile === 'B' && !s.redSpikesOff) {
       s.redSpikesOff = true;
       this.emit('sfx', { name: 'switchClick' });
@@ -648,6 +672,16 @@ export class GameEngine {
     const g = s.goal;
     const yAtGoal = s.youyou.r === g.r && s.youyou.c === g.c;
     const bAtGoal = s.baba.r === g.r && s.baba.c === g.c;
+
+    if ((yAtGoal || bAtGoal) && !s.hasKey) {
+      this.emit('sfx', { name: 'bump' });
+      this.addFloatingAlert(g.r, g.c, '🔒 要先找钥匙！', '#d97706');
+      this.emit('voice', {
+        text: '终点大门锁住啦！快去找到金钥匙才能开门过关哦！',
+        opts: { key: 'need-key', priority: true, clipKey: 'need_key' }
+      });
+      return;
+    }
 
     if (s.mode === '1p') {
       if (yAtGoal && !s.dadRescued) {

@@ -1,5 +1,5 @@
 const VALID_CHARS = new Set([
-  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'O', 'K', 'P', 'm', 'M', 'Y', 'D', 'G'
+  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'O', 'K', 'P', 'm', 'M', 'Y', 'D', 'G', 'E'
 ]);
 
 const DIRS = [
@@ -18,10 +18,12 @@ export function validateLevel(level) {
   let countD = 0;
   let countG = 0;
   let countW = 0;
+  let countE = 0;
   let countStars = 0;
   let startY = null;
   let startD = null;
   let goal = null;
+  let keyPos = null;
 
   for (let r = 0; r < rows; r++) {
     if (level.grid[r].length !== cols) {
@@ -41,6 +43,9 @@ export function validateLevel(level) {
         goal = [r, c];
       } else if (ch === 'W') {
         countW++;
+      } else if (ch === 'E') {
+        countE++;
+        keyPos = [r, c];
       } else if (ch === '*') {
         countStars++;
       }
@@ -50,7 +55,8 @@ export function validateLevel(level) {
   if (countY !== 1) errors.push(`Expected 1 Y, got ${countY}`);
   if (countD !== 1) errors.push(`Expected 1 D, got ${countD}`);
   if (countG !== 1) errors.push(`Expected 1 G, got ${countG}`);
-  if (countW < 1) errors.push(`Expected >=1 W, got ${countW}`);
+  if (countW !== 1) errors.push(`Expected exactly 1 W, got ${countW}`);
+  if (countE > 1) errors.push(`Expected 0 or 1 E, got ${countE}`);
   if (countStars < 1 || countStars > 3) errors.push(`Expected 1..3 stars, got ${countStars}`);
   if (errors.length) return { ok: false, errors };
 
@@ -131,7 +137,7 @@ export function validateLevel(level) {
                 }
                 break;
               }
-              if (t !== '.' && t !== '~' && t !== '*' && t !== 'O' && t !== 'Y' && t !== 'D') break;
+              if (t !== '.' && t !== '~' && t !== '*' && t !== 'O' && t !== 'Y' && t !== 'D' && t !== 'E') break;
             }
           }
         }
@@ -141,6 +147,7 @@ export function validateLevel(level) {
 
   if (!seenY[startD[0]][startD[1]]) errors.push('1P: Youyou cannot reach Dad (D)');
   if (!seenY[goal[0]][goal[1]]) errors.push('1P: Youyou cannot reach Goal (G)');
+  if (keyPos && !seenY[keyPos[0]][keyPos[1]]) errors.push('1P: Youyou cannot reach Key (E)');
 
   const seenD = computeReachableFrom([startD], unlocked);
   if (!seenD[goal[0]][goal[1]]) errors.push('2P: Dad cannot reach Goal (G)');

@@ -214,3 +214,43 @@ test('computeWalkPath finds multi-step path for responsive tap-to-walk', () => {
   assert.ok(Array.isArray(path) && path.length === 3);
   assert.deepEqual(path[path.length - 1], { r: 1, c: 4 });
 });
+
+test('golden key E is required to unlock finish gate G when present', () => {
+  const voices = [];
+  const engine = new GameEngine((type, payload) => {
+    if (type === 'voice') voices.push(payload.text);
+  });
+  const custom = {
+    id: 93,
+    chapter: 2,
+    name: 'Key Test',
+    introVoice: '',
+    grid: [
+      '#######',
+      '#EYDG.#',
+      '#W.*..#',
+      '#######'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+  assert.equal(s.hasKey, false);
+
+  // Rescue Dad then step onto G without key -> blocked!
+  engine.tryMovePlayer('youyou', 'right'); // D rescued
+  engine.tryMovePlayer('youyou', 'right'); // G without key
+  assert.equal(s.won, false);
+  assert.ok(s.floatingAlerts.some((a) => a.text.includes('找钥匙')));
+  assert.ok(voices.some((v) => v.includes('金钥匙')));
+
+  // Go left to collect E at (1,1), then back to G -> wins!
+  engine.tryMovePlayer('youyou', 'left');
+  engine.tryMovePlayer('youyou', 'left');
+  engine.tryMovePlayer('youyou', 'left');
+  assert.equal(s.hasKey, true);
+  assert.equal(s.keyItem.collected, true);
+
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(s.won, true);
+});

@@ -15,6 +15,7 @@ import {
   drawCrackedRock,
   drawFinishGate,
   drawStarItem,
+  drawKeyItem,
   drawGunPickup,
   drawBomb,
   drawMonster,
@@ -151,7 +152,7 @@ export class MazeRenderer {
         } else if (ch === 'K') {
           drawCrackedRock(ctx, x, y, ts);
         } else if (ch === 'G') {
-          drawFinishGate(ctx, x, y, ts, time);
+          drawFinishGate(ctx, x, y, ts, time, !state.hasKey);
         }
       }
     }
@@ -168,11 +169,15 @@ export class MazeRenderer {
       }
     }
 
-    // 6. 星星、玩具手枪、炸弹、怪兽
+    // 6. 星星、金钥匙、玩具手枪、炸弹、怪兽
     for (const star of state.stars) {
       if (!star.collected) {
         drawStarItem(ctx, pad + (star.c + 0.5) * ts, pad + (star.r + 0.5) * ts, ts, time);
       }
+    }
+
+    if (state.keyItem && !state.keyItem.collected) {
+      drawKeyItem(ctx, pad + (state.keyItem.c + 0.5) * ts, pad + (state.keyItem.r + 0.5) * ts, ts, time);
     }
 
     for (const pickup of state.gunPickups) {

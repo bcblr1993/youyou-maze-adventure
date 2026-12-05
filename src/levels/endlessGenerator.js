@@ -86,6 +86,9 @@ export function generateEndlessLevel(roundIndex = 1) {
     if (cell) grid[cell.r][cell.c] = '*';
   }
 
+  const keyCell = pickFree(Math.max(3, Math.floor(goalCell.d * 0.45)), 999);
+  if (keyCell) grid[keyCell.r][keyCell.c] = 'E';
+
   const gunCell = pickFree(2, Math.max(4, Math.floor(goalCell.d * 0.45)));
   if (gunCell) grid[gunCell.r][gunCell.c] = 'P';
 
@@ -113,7 +116,7 @@ export function generateEndlessLevel(roundIndex = 1) {
     id: `endless-${roundIndex}`,
     chapter: ((roundIndex - 1) % 4) + 1,
     name: `无限迷宫 #${roundIndex}`,
-    introVoice: `随机冒险第${roundIndex}关！记得先打水、拿星星手枪，再和爸爸一起去终点哦！`,
+    introVoice: `随机冒险第${roundIndex}关！记得先打水、找金钥匙解锁终点大门，再和爸爸一起过关哦！`,
     grid: grid.map((r) => r.join('')),
     isEndless: true
   };
