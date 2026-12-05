@@ -212,7 +212,7 @@ export class AppController {
     document.getElementById('btn-home-voice').addEventListener('click', () => {
       this._unlockAudio();
       this.voice.speak(
-        '欢迎来到佑佑救爸爸大冒险！火山挡路时要去水池打水浇灭它，收集星星能多装水桶和升级玩具手枪！单人模式佑佑去救泡泡里的爸爸，双人模式爸爸和佑佑一起冲向终点！',
+        '欢迎来到佑佑救爸爸大冒险！火山挡路时要去拿魔法药水浇灭它，收集星星能多装魔法药水和升级玩具手枪！单人模式佑佑去救泡泡里的爸爸，双人模式爸爸和佑佑一起冲向终点！',
         { priority: true, clipKey: 'welcome' }
       );
     });
@@ -1173,7 +1173,7 @@ export class AppController {
 
   _renderBucketVisual(water, maxWater) {
     const filled = '💧'.repeat(water);
-    const empty = '🪣'.repeat(Math.max(0, maxWater - water));
+    const empty = '🫧'.repeat(Math.max(0, maxWater - water));
     return `${filled}${empty}`;
   }
 

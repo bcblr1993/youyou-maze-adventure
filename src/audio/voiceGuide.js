@@ -5,7 +5,7 @@ export class VoiceGuide {
   constructor(onSubtitle = () => {}) {
     this.onSubtitle = onSubtitle;
     this.muted = false;
-    this.lastText = '欢迎来到佑佑救爸爸大冒险！先去水池打水吧！';
+    this.lastText = '欢迎来到佑佑救爸爸大冒险！先去拿魔法药水吧！';
     this.lastClipKey = 'welcome';
     this.lastSpokenAt = 0;
     this.lastKeyAt = {};

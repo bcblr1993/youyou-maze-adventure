@@ -391,7 +391,7 @@ export class GameEngine {
         this.spawnParticles(nr, nc, '#fb923c', 12);
         this.addFloatingAlert(p.r, p.c, '🔥 烫到了！', '#ef4444');
         this.emit('voice', {
-          text: `哎呀，烫到了！${whoName}被烫到了！快去蓝色水池打水吧！`,
+          text: `哎呀，烫到了！${whoName}被烫到了！快去拿魔法药水吧！`,
           opts: {
             key: `hot-${playerId}`,
             priority: true,
@@ -530,9 +530,9 @@ export class GameEngine {
         p.water = p.maxWater;
         this.emit('sfx', { name: 'waterRefill' });
         this.spawnParticles(p.r, p.c, '#38bdf8', 14);
-        this.addFloatingAlert(p.r, p.c, '💧 装满水啦！', '#0284c7');
+        this.addFloatingAlert(p.r, p.c, '🧪 装满药水！', '#0284c7');
         this.emit('voice', {
-          text: `${whoName}在水池打满水啦，现在有 ${p.water} 桶水！`,
+          text: `${whoName}装满魔法药水啦，现在有 ${p.water} 滴药水！`,
           opts: { key: `pool-${playerId}`, cooldownMs: 1600, clipKey: 'water_full' }
         });
       } else {
@@ -557,10 +557,10 @@ export class GameEngine {
       p.maxWater = Math.min(4, 1 + p.stars);
       this.emit('sfx', { name: 'star', arg: p.stars });
       this.spawnParticles(p.r, p.c, '#fbbf24', 16, 'star');
-      this.addFloatingAlert(p.r, p.c, '⭐ +1桶水！', '#d97706');
+      this.addFloatingAlert(p.r, p.c, '⭐ +1滴药水！', '#d97706');
       const gunTip = p.hasGun ? `玩具手枪也升到 ${p.stars + 1} 级啦！` : '';
       this.emit('voice', {
-        text: `${whoName}捡到一颗星星！水桶上限变成 ${p.maxWater} 桶水啦！${gunTip}`,
+        text: `${whoName}捡到一颗星星！最多能装 ${p.maxWater} 滴魔法药水啦！${gunTip}`,
         opts: { priority: true, clipKey: 'star_up' }
       });
     }
@@ -816,7 +816,7 @@ export class GameEngine {
       });
     } else {
       this.emit('voice', {
-        text: '试试先去水池打水，或者踩下彩色机关哦！',
+        text: '试试先去拿魔法药水，或者踩下彩色机关哦！',
         opts: { priority: true }
       });
     }

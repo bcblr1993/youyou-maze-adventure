@@ -98,7 +98,7 @@ export function findSmartHint(state) {
   }
   if (!path && y.water === 0) {
     path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'W');
-    if (path) message = '跟着小脚印先去蓝色的水池装满水！';
+    if (path) message = '跟着小脚印先去装满蓝色魔法药水吧！';
   }
   if (!path && state.bombs.some((b) => b.active)) {
     path = bfsPath(state, y.r, y.c, (r, c) =>

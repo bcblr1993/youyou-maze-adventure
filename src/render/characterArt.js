@@ -44,6 +44,15 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
       ctx.fill();
     }
 
+    // 脚下浅色柔光底环（装满魔法药水或拿手枪时更显眼）
+    if (water > 0 || hasGun) {
+      const auraCol = hasGun ? 'rgba(192, 132, 252, 0.22)' : 'rgba(56, 189, 248, 0.22)';
+      ctx.fillStyle = auraCol;
+      ctx.beginPath();
+      ctx.ellipse(0, size * 0.34, size * 0.34, size * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // 绘制手绘精灵（向左走时水平镜像）
     ctx.save();
     if (dir === 'left') ctx.scale(-1, 1);
@@ -54,14 +63,14 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
     // 换装趣味小饰品叠加，让首页和游戏中换装依然直观可爱
     _drawCostumeAccessoryOverlay(ctx, size, who, costume);
 
-    // 玩具星星手枪
+    // 精致立体玩具星星手枪（随朝向左右翻转）
     if (hasGun) {
-      _drawHeldBlaster(ctx, size, gunLevel);
+      _drawHeldBlaster(ctx, size, gunLevel, dir, time);
     }
 
-    // 头顶水量水滴徽章
+    // 头顶精致小巧水滴徽章
     if (maxWater > 0 && !trappedInBubble) {
-      _drawWaterBadge(ctx, size, -size * 0.56, water, maxWater);
+      _drawWaterBadge(ctx, size, -size * 0.53, water, maxWater);
     }
 
     // 单人模式爸爸泡泡囚笼
@@ -120,8 +129,8 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
   ctx.arc(headR * 0.36, headY + headR * 0.02, headR * 0.11, 0, Math.PI * 2);
   ctx.fill();
 
-  if (hasGun) _drawHeldBlaster(ctx, size, gunLevel);
-  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.72, water, maxWater);
+  if (hasGun) _drawHeldBlaster(ctx, size, gunLevel, dir, time);
+  if (maxWater > 0 && !trappedInBubble) _drawWaterBadge(ctx, size, headY - headR * 1.68, water, maxWater);
   if (trappedInBubble) _drawTrappedBubble(ctx, size, time);
 
   ctx.restore();
@@ -184,19 +193,62 @@ function _drawCostumeAccessoryOverlay(ctx, size, who, costume) {
   }
 }
 
-function _drawHeldBlaster(ctx, size, gunLevel) {
-  const gunColors = ['#38bdf8', '#f59e0b', '#ec4899', '#8b5cf6'];
-  const col = gunColors[Math.min(3, gunLevel - 1)];
+function _drawHeldBlaster(ctx, size, gunLevel, dir = 'right', time = 0) {
+  const gunPalettes = [
+    ['#7dd3fc', '#0284c7'],
+    ['#fde047', '#d97706'],
+    ['#f9a8d4', '#db2777'],
+    ['#c4b5fd', '#7c3aed']
+  ];
+  const [topCol, botCol] = gunPalettes[Math.min(3, gunLevel - 1)];
   ctx.save();
-  ctx.translate(size * 0.25, size * 0.12);
-  ctx.fillStyle = col;
-  ctx.strokeStyle = '#2c2a3a';
-  ctx.lineWidth = Math.max(1.2, size * 0.02);
-  roundRect(ctx, -size * 0.06, -size * 0.06, size * 0.24, size * 0.11, size * 0.04);
+  if (dir === 'left') ctx.scale(-1, 1);
+  ctx.translate(size * 0.22, size * 0.11);
+
+  // 1. 倾斜舒适手柄
+  ctx.save();
+  ctx.translate(-size * 0.055, size * 0.045);
+  ctx.rotate(0.24);
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(1.1, size * 0.02);
+  roundRect(ctx, -size * 0.036, -size * 0.01, size * 0.072, size * 0.105, size * 0.028);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+
+  // 2. 糖果渐变立体枪身
+  const bodyW = size * 0.26;
+  const bodyH = size * 0.125;
+  const grad = ctx.createLinearGradient(0, -bodyH / 2, 0, bodyH / 2);
+  grad.addColorStop(0, topCol);
+  grad.addColorStop(1, botCol);
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(1.2, size * 0.022);
+  roundRect(ctx, -size * 0.09, -bodyH / 2, bodyW, bodyH, size * 0.052);
+  ctx.fill();
+  ctx.stroke();
+
+  // 3. 顶部糖衣反光条
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  roundRect(ctx, -size * 0.065, -bodyH * 0.34, bodyW * 0.65, bodyH * 0.24, size * 0.02);
+  ctx.fill();
+
+  // 4. 金色喇叭枪口环
   ctx.fillStyle = '#fde047';
-  drawStarShape(ctx, size * 0.04, -size * 0.005, size * 0.045, size * 0.02);
+  roundRect(ctx, size * 0.14, -bodyH * 0.42, size * 0.055, bodyH * 0.84, size * 0.022);
+  ctx.fill();
+  ctx.stroke();
+
+  // 5. 枪身侧小星星徽章 + 枪口微闪星光
+  ctx.fillStyle = '#fef08a';
+  drawStarShape(ctx, size * 0.025, 0, size * 0.044, size * 0.02);
+  ctx.fill();
+
+  const twinkle = (Math.sin(time * 0.01) + 1) * 0.5;
+  ctx.fillStyle = `rgba(254, 240, 138, ${0.45 + twinkle * 0.55})`;
+  drawStarShape(ctx, size * 0.225, -size * 0.01, size * (0.032 + twinkle * 0.016), size * 0.014, 4, time * 0.004);
   ctx.fill();
   ctx.restore();
 }
@@ -204,40 +256,45 @@ function _drawHeldBlaster(ctx, size, gunLevel) {
 function _drawWaterBadge(ctx, size, py, water, maxWater) {
   const slots = Math.max(1, Math.min(4, maxWater));
   const filled = Math.max(0, Math.min(slots, water));
-  const dropR = size * (slots >= 4 ? 0.068 : 0.078);
-  const step = dropR * 2.35;
-  const pillW = Math.max(size * 0.3, slots * step + dropR * 1.45);
-  const pillH = dropR * 3.25;
+  const dropR = size * (slots >= 4 ? 0.044 : 0.05);
+  const step = dropR * 2.25;
+  const pillW = Math.max(size * 0.21, slots * step + dropR * 1.35);
+  const pillH = dropR * 2.9;
 
-  ctx.fillStyle = filled > 0 ? 'rgba(224, 242, 254, 0.96)' : 'rgba(255, 255, 255, 0.88)';
-  ctx.strokeStyle = filled > 0 ? '#0284c7' : '#cbd5e1';
-  ctx.lineWidth = Math.max(1.2, size * 0.02);
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 1;
+  ctx.fillStyle = filled > 0 ? 'rgba(224, 242, 254, 0.94)' : 'rgba(255, 255, 255, 0.88)';
+  ctx.strokeStyle = filled > 0 ? '#0ea5e9' : '#cbd5e1';
+  ctx.lineWidth = Math.max(1, size * 0.015);
   roundRect(ctx, -pillW / 2, py, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 
   const dy = py + pillH * 0.47;
   for (let i = 0; i < slots; i++) {
     const dx = -((slots - 1) * step) / 2 + i * step;
     if (i < filled) {
       const grad = ctx.createLinearGradient(dx, dy - dropR, dx, dy + dropR * 1.2);
-      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(0, '#67e8f9');
       grad.addColorStop(1, '#0284c7');
       ctx.fillStyle = grad;
       ctx.strokeStyle = '#0369a1';
-      ctx.lineWidth = Math.max(1, size * 0.016);
+      ctx.lineWidth = Math.max(0.8, size * 0.013);
       drawMiniDrop(ctx, dx, dy, dropR);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
       ctx.beginPath();
-      ctx.arc(dx - dropR * 0.28, dy + dropR * 0.16, dropR * 0.24, 0, Math.PI * 2);
+      ctx.arc(dx - dropR * 0.26, dy + dropR * 0.14, dropR * 0.24, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
       ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = Math.max(1, size * 0.015);
+      ctx.lineWidth = Math.max(0.8, size * 0.012);
       drawMiniDrop(ctx, dx, dy, dropR);
       ctx.fill();
       ctx.stroke();

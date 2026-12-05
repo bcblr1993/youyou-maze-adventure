@@ -1,17 +1,17 @@
 export const CHAPTERS = [
   {
     id: 1,
-    title: '第1章 · 火山水池大冒险',
-    shortTitle: '火山水池岛',
+    title: '第1章 · 火山魔法药水大冒险',
+    shortTitle: '魔法火山岛',
     emoji: '🌋',
     theme: 'volcano',
     islandColor: '#ffe0cc',
     accentColor: '#ff6b4a',
-    desc: '去水池打水浇灭火山，捡星星能多拿水桶！',
+    desc: '拿魔法药水浇灭火山，捡星星能多装药水！',
     tutorial: {
-      emoji: '🌋💧',
-      title: '火山与水池解锁啦！',
-      desc: '踩进蓝蓝的水池可以装满水！默认拿1桶水，每收集1颗星星就能多拿1桶，最多拿4桶水！靠近火山就能浇灭它变成安全陆地！'
+      emoji: '🧪🌋',
+      title: '火山与魔法药水解锁啦！',
+      desc: '踩到闪亮的魔法药水瓶就能装满药水！默认装1滴，每收集1颗星星就能多装1滴，最多装4滴！靠近火山就能浇灭它变成安全陆地！'
     }
   },
   {

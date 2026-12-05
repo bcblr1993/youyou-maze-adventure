@@ -127,7 +127,7 @@ export function generateEndlessLevel(roundIndex = 1) {
       id: `endless-${roundIndex}`,
       chapter: ((roundIndex - 1) % 4) + 1,
       name: `无限迷宫 #${roundIndex}`,
-      introVoice: `随机冒险第${roundIndex}关！记得先打水、踩传送门找金钥匙，再和爸爸一起过关哦！`,
+      introVoice: `随机冒险第${roundIndex}关！记得先拿魔法药水、踩传送门找金钥匙，再和爸爸一起过关哦！`,
       grid: grid.map((r) => r.join('')),
       isEndless: true
     };

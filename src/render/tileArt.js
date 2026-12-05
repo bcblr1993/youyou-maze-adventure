@@ -232,116 +232,126 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
 }
 
 /**
- * 精美绿洲水池（优先使用手绘透明精灵 + 动态水波涟漪与日光闪烁）
+ * 晶莹剔透的「魔法药水」水晶瓶（替代原水池：发光药水、气泡闪烁与金色瓶塞）
  */
 export function drawWaterPool(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const sprite = getSprite('pool');
+  const bob = Math.sin(time * 0.0045) * (ts * 0.025);
+  const pulse = (Math.sin(time * 0.006) + 1) * 0.5;
 
-  if (sprite) {
-    const s = ts * 1.1;
-    ctx.drawImage(sprite, cx - s / 2, cy - s / 2, s, s);
-    const wave = (Math.sin(time * 0.004) + 1) * 0.5;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.42 + wave * 0.25})`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + ts * 0.04, ts * (0.14 + wave * 0.1), ts * (0.08 + wave * 0.04), 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const sparkle = (Math.sin(time * 0.007) + 1) * 0.5;
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.45 + sparkle * 0.5})`;
-    drawStarShape(ctx, cx - ts * 0.18, cy - ts * 0.14, ts * 0.055, ts * 0.022);
-    ctx.fill();
-    return;
-  }
-
-  // 浅草鹅卵石边岸
-  ctx.fillStyle = '#d1fae5';
-  roundRect(ctx, x + 2, y + 2, ts - 4, ts - 4, ts * 0.32);
-  ctx.fill();
-
-  const pebbles = [
-    [-0.36, -0.32, 0.08],
-    [0.34, -0.34, 0.07],
-    [-0.36, 0.3, 0.075],
-    [0.36, 0.28, 0.085]
-  ];
-  ctx.fillStyle = '#cbd5e1';
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 1;
-  for (const [px, py, pr] of pebbles) {
-    ctx.beginPath();
-    ctx.ellipse(cx + px * ts, cy + py * ts, ts * pr, ts * pr * 0.72, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // 清澈池水渐变
-  const grad = ctx.createRadialGradient(cx - ts * 0.1, cy - ts * 0.12, ts * 0.05, cx, cy, ts * 0.42);
-  grad.addColorStop(0, '#a5f3fc');
-  grad.addColorStop(0.55, '#38bdf8');
-  grad.addColorStop(1, '#0284c7');
-  ctx.fillStyle = grad;
-  roundRect(ctx, x + 6, y + 6, ts - 12, ts - 12, ts * 0.28);
-  ctx.fill();
-
-  // 涟漪与日光闪烁
-  const wave = (Math.sin(time * 0.004) + 1) * 0.5;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-  ctx.lineWidth = 1.6;
+  // 1. 地面柔和魔力光环
+  const aura = ctx.createRadialGradient(cx, cy + ts * 0.04, ts * 0.06, cx, cy + ts * 0.04, ts * 0.44);
+  aura.addColorStop(0, `rgba(56, 189, 248, ${0.28 + pulse * 0.14})`);
+  aura.addColorStop(0.7, 'rgba(103, 232, 249, 0.14)');
+  aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.ellipse(cx - ts * 0.02, cy + ts * 0.05, ts * (0.17 + wave * 0.11), ts * (0.095 + wave * 0.045), 0, 0, Math.PI * 2);
+  ctx.arc(cx, cy + ts * 0.04, ts * 0.44, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+
+  // 2. 底部软阴影
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+  ctx.beginPath();
+  ctx.ellipse(0, ts * 0.28, ts * 0.22, ts * 0.06, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. 瓶颈 + 木头小瓶塞 + 金色瓶颈环
+  ctx.fillStyle = '#d97706';
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = Math.max(1.2, ts * 0.024);
+  roundRect(ctx, -ts * 0.075, -ts * 0.34, ts * 0.15, ts * 0.12, ts * 0.04);
+  ctx.fill();
   ctx.stroke();
 
-  const sparkle = (Math.sin(time * 0.007) + 1) * 0.5;
-  ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + sparkle * 0.5})`;
-  drawStarShape(ctx, cx - ts * 0.22, cy - ts * 0.18, ts * 0.06, ts * 0.024);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.strokeStyle = '#0369a1';
+  roundRect(ctx, -ts * 0.09, -ts * 0.23, ts * 0.18, ts * 0.11, ts * 0.03);
   ctx.fill();
+  ctx.stroke();
 
-  // 池边小水桶图标提示（方便宝宝一眼认出这里打水）
-  ctx.save();
-  ctx.translate(cx + ts * 0.22, cy - ts * 0.18);
-  ctx.fillStyle = '#92400e';
-  ctx.strokeStyle = '#451a03';
-  ctx.lineWidth = 1.1;
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = '#b45309';
+  roundRect(ctx, -ts * 0.11, -ts * 0.24, ts * 0.22, ts * 0.055, ts * 0.025);
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. 水晶圆肚玻璃瓶
+  const bottleY = ts * 0.05;
+  const bottleR = ts * 0.26;
+  const glassGrad = ctx.createRadialGradient(-ts * 0.08, bottleY - ts * 0.08, ts * 0.04, 0, bottleY, bottleR);
+  glassGrad.addColorStop(0, '#ecfeff');
+  glassGrad.addColorStop(0.45, '#bae6fd');
+  glassGrad.addColorStop(1, '#7dd3fc');
+  ctx.fillStyle = glassGrad;
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineWidth = Math.max(1.6, ts * 0.03);
   ctx.beginPath();
-  ctx.moveTo(-ts * 0.07, -ts * 0.05);
-  ctx.lineTo(ts * 0.07, -ts * 0.05);
-  ctx.lineTo(ts * 0.055, ts * 0.07);
-  ctx.lineTo(-ts * 0.055, ts * 0.07);
+  ctx.arc(0, bottleY, bottleR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 5. 瓶内晃动发光的魔法蓝药水（下半圆裁切填充）
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, bottleY, bottleR - ts * 0.022, 0, Math.PI * 2);
+  ctx.clip();
+
+  const liqGrad = ctx.createLinearGradient(0, bottleY - ts * 0.04, 0, bottleY + bottleR);
+  liqGrad.addColorStop(0, '#38bdf8');
+  liqGrad.addColorStop(0.55, '#0ea5e9');
+  liqGrad.addColorStop(1, '#0369a1');
+  ctx.fillStyle = liqGrad;
+  const waveOffset = Math.sin(time * 0.005) * ts * 0.02;
+  ctx.beginPath();
+  ctx.moveTo(-bottleR, bottleY - ts * 0.02 + waveOffset);
+  ctx.quadraticCurveTo(0, bottleY + ts * 0.04 - waveOffset, bottleR, bottleY - ts * 0.02 + waveOffset);
+  ctx.lineTo(bottleR, bottleY + bottleR);
+  ctx.lineTo(-bottleR, bottleY + bottleR);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
+
+  // 上升小气泡
+  for (let b = 0; b < 3; b++) {
+    const prog = (time * 0.001 + b * 0.34) % 1;
+    const bx = (b - 1) * ts * 0.085;
+    const by = bottleY + bottleR * 0.65 - prog * bottleR * 0.85;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * (1 - prog)})`;
+    ctx.beginPath();
+    ctx.arc(bx, by, ts * 0.028, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
-  // 漂浮的小黄鸭
-  const duckBob = Math.sin(time * 0.005) * (ts * 0.03);
-  ctx.save();
-  ctx.translate(cx - ts * 0.04, cy + ts * 0.04 + duckBob);
-  ctx.fillStyle = '#fde047';
-  ctx.strokeStyle = '#a16207';
-  ctx.lineWidth = 1.2;
+  // 6. 玻璃瓶高光弯月
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = Math.max(1.8, ts * 0.042);
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.ellipse(0, ts * 0.04, ts * 0.15, ts * 0.1, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(0, bottleY, bottleR * 0.72, Math.PI * 1.12, Math.PI * 1.46);
   ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(ts * 0.08, -ts * 0.05, ts * 0.085, 0, Math.PI * 2);
+
+  // 7. 瓶身旁两颗闪亮小星点
+  ctx.fillStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+  drawStarShape(ctx, -ts * 0.31, -ts * 0.14, ts * 0.065, ts * 0.028);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#fb923c';
-  ctx.beginPath();
-  ctx.moveTo(ts * 0.15, -ts * 0.06);
-  ctx.lineTo(ts * 0.23, -ts * 0.03);
-  ctx.lineTo(ts * 0.15, 0);
-  ctx.closePath();
+  drawStarShape(ctx, ts * 0.3, -ts * 0.04, ts * 0.052, ts * 0.022);
   ctx.fill();
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.arc(ts * 0.1, -ts * 0.07, ts * 0.018, 0, Math.PI * 2);
-  ctx.fill();
+
   ctx.restore();
+
+  // 8. 底部精致“魔法药水”铭牌
+  ctx.fillStyle = 'rgba(3, 105, 161, 0.9)';
+  roundRect(ctx, cx - ts * 0.34, cy + ts * 0.25, ts * 0.68, ts * 0.19, ts * 0.095);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.max(8, Math.round(ts * 0.14))}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('魔法药水', cx, cy + ts * 0.348);
 }
 
 /**
@@ -837,26 +847,53 @@ export function drawKeyItem(ctx, cx, cy, ts, time) {
 
 export function drawGunPickup(ctx, cx, cy, ts, time) {
   const bob = Math.sin(time * 0.006) * (ts * 0.05);
+  const pulse = (Math.sin(time * 0.008) + 1) * 0.5;
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  ctx.fillStyle = 'rgba(167, 139, 250, 0.3)';
+  // 柔和星光光晕
+  const aura = ctx.createRadialGradient(0, 0, ts * 0.06, 0, 0, ts * 0.42);
+  aura.addColorStop(0, `rgba(192, 132, 252, ${0.42 + pulse * 0.18})`);
+  aura.addColorStop(1, 'rgba(139, 92, 246, 0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, ts * 0.38, 0, Math.PI * 2);
+  ctx.arc(0, 0, ts * 0.42, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#8b5cf6';
-  ctx.strokeStyle = '#2c2a3a';
-  ctx.lineWidth = 1.8;
-  roundRect(ctx, -ts * 0.2, -ts * 0.1, ts * 0.36, ts * 0.14, ts * 0.05);
+  // 手柄
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(1.4, ts * 0.03);
+  ctx.save();
+  ctx.translate(-ts * 0.1, ts * 0.07);
+  ctx.rotate(0.22);
+  roundRect(ctx, -ts * 0.055, -ts * 0.02, ts * 0.11, ts * 0.16, ts * 0.045);
   ctx.fill();
   ctx.stroke();
-  roundRect(ctx, -ts * 0.16, ts * 0.02, ts * 0.11, ts * 0.15, ts * 0.04);
+  ctx.restore();
+
+  // 糖果渐变枪身
+  const grad = ctx.createLinearGradient(0, -ts * 0.13, 0, ts * 0.05);
+  grad.addColorStop(0, '#c084fc');
+  grad.addColorStop(1, '#6d28d9');
+  ctx.fillStyle = grad;
+  roundRect(ctx, -ts * 0.2, -ts * 0.12, ts * 0.38, ts * 0.17, ts * 0.07);
   ctx.fill();
   ctx.stroke();
+
+  // 金色枪口环
+  ctx.fillStyle = '#fde047';
+  roundRect(ctx, ts * 0.14, -ts * 0.1, ts * 0.07, ts * 0.13, ts * 0.03);
+  ctx.fill();
+  ctx.stroke();
+
+  // 高光条与星星徽章
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  roundRect(ctx, -ts * 0.16, -ts * 0.095, ts * 0.25, ts * 0.04, ts * 0.02);
+  ctx.fill();
 
   ctx.fillStyle = '#fde047';
-  drawStarShape(ctx, 0, -ts * 0.03, ts * 0.075, ts * 0.035);
+  drawStarShape(ctx, -ts * 0.01, -ts * 0.035, ts * 0.075, ts * 0.034);
   ctx.fill();
   ctx.restore();
 }
