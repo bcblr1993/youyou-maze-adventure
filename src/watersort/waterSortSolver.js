@@ -1,16 +1,16 @@
 export const BOTTLE_CAPACITY = 4;
 
 export const POTION_COLORS = {
-  pink: { hex: '#f43f5e', light: '#fda4af', name: '草莓粉', motif: 'heart' },
-  gold: { hex: '#f59e0b', light: '#fde047', name: '柠檬黄', motif: 'sun' },
-  sky: { hex: '#0ea5e9', light: '#7dd3fc', name: '天空蓝', motif: 'drop' },
-  mint: { hex: '#10b981', light: '#6ee7b7', name: '薄荷绿', motif: 'clover' },
-  grape: { hex: '#8b5cf6', light: '#c4b5fd', name: '葡萄紫', motif: 'moon' },
-  tangerine: { hex: '#f97316', light: '#fdba74', name: '蜜橙橘', motif: 'star' },
-  cobalt: { hex: '#2563eb', light: '#93c5fd', name: '宝石蓝', motif: 'diamond' },
-  magenta: { hex: '#d946ef', light: '#f5d0fe', name: '火龙果粉', motif: 'flower' },
-  lime: { hex: '#84cc16', light: '#d9f99d', name: '青苹果绿', motif: 'spark' },
-  teal: { hex: '#14b8a6', light: '#99f6e4', name: '孔雀青', motif: 'berry' }
+  pink: { hex: '#fb4f79', light: '#ffb3c7', deep: '#c81e53', foam: '#ffe4ec', name: '草莓粉', motif: 'heart' },
+  gold: { hex: '#fbbf24', light: '#fef08a', deep: '#d97706', foam: '#fefce8', name: '柠檬黄', motif: 'sun' },
+  sky: { hex: '#22b8f0', light: '#a5f3fc', deep: '#0369a1', foam: '#ecfeff', name: '天空蓝', motif: 'drop' },
+  mint: { hex: '#18c98a', light: '#86efac', deep: '#047857', foam: '#ecfdf5', name: '薄荷绿', motif: 'clover' },
+  grape: { hex: '#9b6bff', light: '#ddd6fe', deep: '#5b21b6', foam: '#f5f3ff', name: '葡萄紫', motif: 'moon' },
+  tangerine: { hex: '#fb8524', light: '#fed7aa', deep: '#c2410c', foam: '#fff7ed', name: '蜜橙橘', motif: 'star' },
+  cobalt: { hex: '#3b82f6', light: '#bfdbfe', deep: '#1d4ed8', foam: '#eff6ff', name: '宝石蓝', motif: 'diamond' },
+  magenta: { hex: '#e855f7', light: '#f5d0fe', deep: '#9316a8', foam: '#fdf4ff', name: '火龙果粉', motif: 'flower' },
+  lime: { hex: '#8ee024', light: '#e4fc9a', deep: '#4d7c0f', foam: '#f7fee7', name: '青苹果绿', motif: 'spark' },
+  teal: { hex: '#14ccb8', light: '#99f6e4', deep: '#0f766e', foam: '#f0fdfa', name: '孔雀青', motif: 'berry' }
 };
 
 function mulberry32(seed) {

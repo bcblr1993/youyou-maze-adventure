@@ -2882,10 +2882,16 @@ body {
 #screen-dino-game {
   width: 100%;
   height: 100vh;
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
   padding: calc(4px + env(safe-area-inset-top, 0px)) 6px calc(6px + env(safe-area-inset-bottom, 0px));
   gap: 6px;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   background: radial-gradient(circle at 50% 10%, #14532d 0%, #0b3b2c 55%, #07261f 100%);
 }
 
@@ -2917,14 +2923,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .dino-canvas {
   display: block;
   touch-action: none;
+  -webkit-touch-callout: none;
+  border: none;
   border-radius: 22px;
-  border: 3px solid rgba(253, 224, 71, 0.55);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.55), 0 18px 42px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
 .dino-deck-bar {
@@ -2940,6 +2951,10 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .dino-card-deck {
@@ -2948,6 +2963,7 @@ body {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 7px;
+  touch-action: none;
 }
 
 .dino-card {

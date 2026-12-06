@@ -19,7 +19,9 @@ function createBottleAnim(index, complete) {
     waveAmp: 0,
     wavePhase: index * 1.15,
     corkProgress: complete ? 1 : 0,
-    glow: 0
+    glow: 0,
+    charmSwing: 0,
+    charmVel: 0
   };
 }
 
@@ -76,9 +78,10 @@ export class WaterSortEngine {
 
     const dstAnim = s.bottleAnim[pour.to];
     if (dstAnim) {
-      dstAnim.scaleX = 1.07;
-      dstAnim.scaleY = 0.94;
-      dstAnim.waveAmp = Math.max(dstAnim.waveAmp, 0.85);
+      dstAnim.scaleX = 1.09;
+      dstAnim.scaleY = 0.92;
+      dstAnim.waveAmp = Math.max(dstAnim.waveAmp, 0.95);
+      dstAnim.charmVel += 6.5;
     }
 
     if (isBottleComplete(s.bottles[pour.to])) {
@@ -133,6 +136,7 @@ export class WaterSortEngine {
         anim.scaleX = 0.94;
         anim.scaleY = 1.07;
         anim.waveAmp = Math.max(anim.waveAmp, 0.45);
+        anim.charmVel += 5.5;
       }
       this.emit('sfx', { name: 'bottlePick' });
       this.emit('hud');
@@ -144,6 +148,7 @@ export class WaterSortEngine {
       if (anim) {
         anim.scaleX = 1.04;
         anim.scaleY = 0.96;
+        anim.charmVel -= 4.0;
       }
       this.emit('sfx', { name: 'step' });
       return true;
@@ -186,7 +191,7 @@ export class WaterSortEngine {
         srcBefore,
         dstBefore,
         progress: 0,
-        duration: 0.56 + count * 0.08,
+        duration: 0.56 + count * 0.075,
         finalized: false,
         dropletAccum: 0
       };
@@ -203,6 +208,7 @@ export class WaterSortEngine {
         anim.scaleX = 0.94;
         anim.scaleY = 1.07;
         anim.waveAmp = Math.max(anim.waveAmp, 0.45);
+        anim.charmVel += 5.5;
       }
       this.emit('sfx', { name: 'bottlePick' });
       return true;
@@ -240,6 +246,7 @@ export class WaterSortEngine {
     anim.shake = 1.0;
     anim.scaleX = 1.08;
     anim.scaleY = 0.94;
+    anim.charmVel += 11;
   }
 
   finishPourImmediately() {
@@ -318,30 +325,46 @@ export class WaterSortEngine {
   }
 
   _spawnBottleStars(bottleIdx) {
-    const colors = ['#fde047', '#f43f5e', '#38bdf8', '#a855f7', '#34d399', '#fb923c'];
+    const colors = ['#fde047', '#fb4f79', '#38bdf8', '#c084fc', '#34d399', '#fb923c'];
+    this.state.particles.push({
+      bottleIdx,
+      kind: 'ring',
+      dist: 6,
+      speed: 120,
+      size: 2,
+      color: '#fef08a',
+      life: 0.55,
+      maxLife: 0.55
+    });
     for (let i = 0; i < 24; i++) {
       this.state.particles.push({
         bottleIdx,
+        kind: i % 2 === 0 ? 'sparkle' : 'star',
         ang: (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25,
         dist: 4,
-        speed: 48 + Math.random() * 72,
-        size: 4 + Math.random() * 4.5,
+        speed: 52 + Math.random() * 78,
+        size: 4.5 + Math.random() * 4.5,
         color: colors[i % colors.length],
-        life: 0.75 + Math.random() * 0.45
+        life: 0.72 + Math.random() * 0.45
       });
     }
   }
 
-  _spawnSplashDroplet(bottleIdx, colorHex) {
+  _spawnSplashDroplet(bottleIdx, colorHex, surfaceFrac = 0.5) {
+    const life = 0.36 + Math.random() * 0.14;
     this.state.particles.push({
       bottleIdx,
-      ang: -Math.PI / 2 + (Math.random() - 0.5) * 1.4,
-      dist: 2,
-      speed: 28 + Math.random() * 34,
-      size: 2.5 + Math.random() * 2.2,
+      kind: 'drop',
+      ox: (Math.random() - 0.5) * 10,
+      oy: 0,
+      vx: (Math.random() - 0.5) * 44,
+      vy: -(42 + Math.random() * 44),
+      surfaceFrac,
+      size: 2.2 + Math.random() * 2.2,
       color: colorHex,
       isDrop: true,
-      life: 0.34 + Math.random() * 0.14
+      life,
+      maxLife: 0.5
     });
   }
 
@@ -377,6 +400,8 @@ export class WaterSortEngine {
       a.waveAmp = Math.max(0, a.waveAmp - dt * 1.6);
       a.wavePhase += dt * 7.5;
       a.glow = Math.max(0, a.glow - dt * 0.7);
+      a.charmVel += (-42 * a.charmSwing - 6.5 * a.charmVel) * dt;
+      a.charmSwing = Math.max(-0.85, Math.min(0.85, a.charmSwing + a.charmVel * dt));
 
       if (a.corkProgress > 0 && a.corkProgress < 1) {
         a.corkProgress = Math.min(1, a.corkProgress + dt * 2.8);
@@ -391,9 +416,12 @@ export class WaterSortEngine {
         const dstAnim = s.bottleAnim[p.to];
         if (dstAnim) dstAnim.waveAmp = Math.max(dstAnim.waveAmp, 0.9);
         p.dropletAccum += dt;
-        if (p.dropletAccum >= 0.07) {
+        if (p.dropletAccum >= 0.055) {
           p.dropletAccum = 0;
-          this._spawnSplashDroplet(p.to, POTION_COLORS[p.color]?.light || '#ffffff');
+          const pourLinear = Math.max(0, Math.min(1, (p.progress - 0.24) / 0.52));
+          const surfaceFrac = Math.min(1, (p.dstStartLen + p.count * pourLinear) / BOTTLE_CAPACITY);
+          const foamCol = POTION_COLORS[p.color]?.foam || POTION_COLORS[p.color]?.light || '#ffffff';
+          this._spawnSplashDroplet(p.to, foamCol, surfaceFrac);
         }
       }
 
@@ -402,6 +430,13 @@ export class WaterSortEngine {
       }
 
       if (p.progress >= 1) {
+        const srcAnim = s.bottleAnim[p.from];
+        if (srcAnim) {
+          srcAnim.scaleX = 1.08;
+          srcAnim.scaleY = 0.93;
+          srcAnim.waveAmp = Math.max(srcAnim.waveAmp, 0.45);
+          srcAnim.charmVel += 5.0;
+        }
         s.activePours.splice(i, 1);
       }
     }
@@ -413,8 +448,19 @@ export class WaterSortEngine {
 
     for (let i = s.particles.length - 1; i >= 0; i--) {
       const pt = s.particles[i];
-      pt.dist += pt.speed * dt;
-      pt.life -= dt;
+      if (pt.kind === 'drop') {
+        pt.ox += pt.vx * dt;
+        pt.oy += pt.vy * dt;
+        pt.vy += 210 * dt;
+        pt.life -= dt;
+      } else if (pt.kind === 'ring') {
+        pt.dist += pt.speed * dt;
+        pt.life -= dt;
+      } else {
+        pt.dist += pt.speed * dt;
+        pt.speed *= Math.max(0.85, 1 - dt * 1.8);
+        pt.life -= dt;
+      }
       if (pt.life <= 0) s.particles.splice(i, 1);
     }
 

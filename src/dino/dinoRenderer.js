@@ -6,6 +6,7 @@ import {
   DINO_GRID,
   DINO_UNITS
 } from './dinoConfig.js';
+import { roundRect } from '../render/canvasUtils.js';
 
 const ASSET_PATHS = {
   'dino-solar': './assets/dino/dino-solar.png',
@@ -234,8 +235,7 @@ export class DinoRenderer {
       ctx.fillStyle = valid ? 'rgba(74, 222, 128, 0.28)' : 'rgba(248, 113, 113, 0.26)';
       ctx.strokeStyle = valid ? '#4ade80' : '#f87171';
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.roundRect(cx + 2, cy + 2, cellW - 4, cellH - 4, 8);
+      roundRect(ctx, cx + 2, cy + 2, cellW - 4, cellH - 4, 8);
       ctx.fill();
       ctx.stroke();
 
@@ -311,8 +311,7 @@ export class DinoRenderer {
         ctx.fillStyle = '#1e293b';
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-20, -14, 40, 28, 8);
+        roundRect(ctx, -20, -14, 40, 28, 8);
         ctx.fill();
         ctx.stroke();
       }
@@ -555,8 +554,7 @@ export class DinoRenderer {
         ctx.fillStyle = iceGrad;
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.roundRect(-bw * 0.5, -bh * 0.52, bw, bh, 10);
+        roundRect(ctx, -bw * 0.5, -bh * 0.52, bw, bh, 10);
         ctx.fill();
         ctx.stroke();
 
@@ -888,15 +886,13 @@ export class DinoRenderer {
 
       // Metallic top terminal & battery chassis
       ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.roundRect(-5, -17, 10, 4, 2);
+      roundRect(ctx, -5, -17, 10, 4, 2);
       ctx.fill();
 
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-10, -14, 20, 28, 5);
+      roundRect(ctx, -10, -14, 20, 28, 5);
       ctx.fill();
       ctx.stroke();
 
@@ -905,8 +901,7 @@ export class DinoRenderer {
       barGrad.addColorStop(0, coreGlow);
       barGrad.addColorStop(1, coreDeep);
       ctx.fillStyle = barGrad;
-      ctx.beginPath();
-      ctx.roundRect(-7, -10, 14, 20, 3);
+      roundRect(ctx, -7, -10, 14, 20, 3);
       ctx.fill();
 
       // 3 crisp illuminated power segments
@@ -916,8 +911,7 @@ export class DinoRenderer {
 
       // Glass specular shine streak
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.beginPath();
-      ctx.roundRect(-5, -9, 3, 17, 1.5);
+      roundRect(ctx, -5, -9, 3, 17, 1.5);
       ctx.fill();
 
       ctx.restore();
@@ -1039,8 +1033,7 @@ export class DinoRenderer {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(DINO_W * 0.5 - 240, 34, 480, 54, 999);
+    roundRect(ctx, DINO_W * 0.5 - 240, 34, 480, 54, 999);
     ctx.fill();
     ctx.stroke();
 

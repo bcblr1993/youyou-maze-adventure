@@ -35,7 +35,7 @@ export class DinoController {
     this.engine = new DinoEngine((type, payload) => this._onEngineEvent(type, payload));
 
     this.pointerActive = false;
-    this.dragState = null; // { kind: 'card'|'unit', unitId, fromCell, startX, startY, moved, pointerId }
+    this.dragState = null; // { kind: 'card'|'unit', unitId, fromCell, startX, startY, moved, pointerId, isTouch }
     this.suppressNextCardClick = null;
     this.lastTime = 0;
 
@@ -93,6 +93,10 @@ export class DinoController {
       this._syncSettings();
     } else if (id === 'dino-game') {
       this.renderer?.resize();
+      requestAnimationFrame(() => this.renderer?.resize());
+      setTimeout(() => {
+        if (this.active && this.screen === 'dino-game') this.renderer?.resize();
+      }, 120);
     }
   }
 
@@ -108,7 +112,6 @@ export class DinoController {
     const card = document.querySelector(`#dino-card-deck .dino-card[data-unit-id="${unitId}"]`);
     if (!card) return;
     card.classList.remove('dino-card--shake');
-    // Force reflow so rapid repeated feedback still shakes
     void card.offsetWidth;
     card.classList.add('dino-card--shake');
     setTimeout(() => card.classList.remove('dino-card--shake'), 380);
@@ -152,10 +155,10 @@ export class DinoController {
 
     document.getElementById('modal-dino-levels')?.classList.add('hidden');
     document.getElementById('modal-dino-result')?.classList.add('hidden');
-    this.showScreen('dino-game');
     this.engine.loadLevel(lvl, { unlockedUnits: unlocked });
     this._renderDeck();
     this._updateHUD(this.engine.getHudSnapshot());
+    this.showScreen('dino-game');
   }
 
   startEndless() {
@@ -163,10 +166,10 @@ export class DinoController {
     const lvl = generateEndlessDinoLevel(this.endlessRound);
     document.getElementById('modal-dino-levels')?.classList.add('hidden');
     document.getElementById('modal-dino-result')?.classList.add('hidden');
-    this.showScreen('dino-game');
     this.engine.loadLevel(lvl, { unlockedUnits: [...DINO_UNIT_ORDER] });
     this._renderDeck();
     this._updateHUD(this.engine.getHudSnapshot());
+    this.showScreen('dino-game');
   }
 
   _renderDeck() {
@@ -190,9 +193,10 @@ export class DinoController {
         <div class="dino-card-cd"></div>
       `;
 
-      // Drag directly from card onto tactical grid OR tap to select!
+      // Drag directly from card onto tactical grid OR tap cleanly on iPad/desktop
       card.addEventListener('pointerdown', (e) => {
         if (!unlocked || !this.active || this.screen !== 'dino-game' || !this.engine.state) return;
+        if (typeof e.button === 'number' && e.button > 0) return;
         this.audio.unlock();
         this.engine.selectUnit(id);
         this.dragState = {
@@ -202,7 +206,8 @@ export class DinoController {
           startX: e.clientX,
           startY: e.clientY,
           moved: false,
-          pointerId: e.pointerId
+          pointerId: e.pointerId,
+          isTouch: e.pointerType === 'touch'
         };
       });
 
@@ -333,19 +338,41 @@ export class DinoController {
       openLevels();
     });
 
-    window.addEventListener('resize', () => {
+    const onResize = () => {
       if (this.active && this.screen === 'dino-game') this.renderer?.resize();
-    });
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+    const stageEl = document.querySelector('#screen-dino-game .dino-stage');
+    if (typeof ResizeObserver !== 'undefined' && stageEl) {
+      this._stageObserver = new ResizeObserver(onResize);
+      this._stageObserver.observe(stageEl);
+    }
   }
 
   _bindCanvasInput() {
+    const gameScreen = document.getElementById('screen-dino-game');
+    // Guard against iPad Safari rubber-band bounce / scroll swallowing card-drag touches
+    gameScreen?.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!this.active || this.screen !== 'dino-game') return;
+        if (this.dragState || e.target === this.canvas) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
     this.canvas?.addEventListener('pointerdown', (e) => {
       if (!this.active || this.screen !== 'dino-game' || !this.engine.state) return;
+      if (typeof e.button === 'number' && e.button > 0) return;
       this.audio.unlock();
       this.pointerActive = true;
       const pt = this.renderer.clientToWorld(e.clientX, e.clientY);
 
-      if (this.engine.collectOrbAt(pt.x, pt.y, 76) > 0) return;
+      // Collect any battery near tap, without blocking placement onto the tapped cell!
+      this.engine.collectOrbAt(pt.x, pt.y, 76);
 
       const cell = this.engine.screenToCell(pt.x, pt.y);
       if (!cell) return;
@@ -358,7 +385,7 @@ export class DinoController {
 
       const existing = this.engine.state.grid[cell.lane]?.[cell.col];
       if (existing) {
-        // Begin dragging an already-placed dino to reposition tactically!
+        // Drag placed dino to reposition tactically
         this.dragState = {
           kind: 'unit',
           unitId: existing.id,
@@ -366,21 +393,24 @@ export class DinoController {
           startX: e.clientX,
           startY: e.clientY,
           moved: false,
-          pointerId: e.pointerId
+          pointerId: e.pointerId,
+          isTouch: e.pointerType === 'touch'
         };
       } else {
-        // Tap-to-place selected card cleanly on empty cell
         this.engine.placeUnit(this.engine.state.selectedUnitId, cell.lane, cell.col, { showFeedback: true });
       }
     });
 
     window.addEventListener('pointermove', (e) => {
       if (!this.active || this.screen !== 'dino-game' || !this.engine.state || !this.renderer) return;
-      const pt = this.renderer.clientToWorld(e.clientX, e.clientY);
 
       if (this.dragState) {
+        if (this.dragState.pointerId != null && e.pointerId !== this.dragState.pointerId) return;
+        const probeY = this.dragState.isTouch && this.dragState.moved ? e.clientY - 22 : e.clientY;
+        const pt = this.renderer.clientToWorld(e.clientX, probeY);
         const dist = Math.hypot(e.clientX - this.dragState.startX, e.clientY - this.dragState.startY);
-        const threshold = this.dragState.kind === 'card' ? 8 : 14;
+        const threshold = this.dragState.kind === 'card' ? (this.dragState.isTouch ? 14 : 8) : 16;
+
         if (!this.dragState.moved && dist >= threshold) {
           this.dragState.moved = true;
           if (this.dragState.kind === 'card') {
@@ -409,14 +439,13 @@ export class DinoController {
             valid
           };
           this.renderer.hoverCell = targetCell;
-          // Sweep orbs cleanly even while dragging a card!
           this.engine.collectOrbAt(pt.x, pt.y, 70);
           return;
         }
       }
 
+      const pt = this.renderer.clientToWorld(e.clientX, e.clientY);
       this.renderer.hoverCell = this.engine.screenToCell(pt.x, pt.y);
-      // Smooth hover / touch sweep collects energy orbs naturally
       if (pt.x >= 0 && pt.y >= 0) {
         this.engine.collectOrbAt(pt.x, pt.y, this.pointerActive ? 82 : 66);
       }
@@ -425,8 +454,10 @@ export class DinoController {
     const endPtr = (e) => {
       this.pointerActive = false;
       if (this.dragState && this.active && this.screen === 'dino-game' && this.engine.state && this.renderer) {
-        if (this.dragState.moved) {
-          const pt = this.renderer.clientToWorld(e.clientX, e.clientY);
+        if (this.dragState.pointerId != null && e.pointerId !== this.dragState.pointerId) return;
+        if (e.type !== 'pointercancel' && this.dragState.moved) {
+          const probeY = this.dragState.isTouch ? e.clientY - 22 : e.clientY;
+          const pt = this.renderer.clientToWorld(e.clientX, probeY);
           const cell = this.engine.screenToCell(pt.x, pt.y);
           if (this.dragState.kind === 'card') {
             this.suppressNextCardClick = this.dragState.unitId;
