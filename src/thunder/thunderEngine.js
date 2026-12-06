@@ -393,7 +393,7 @@ export class ThunderEngine {
   _spawnBoss(stage) {
     const s = this.state;
     const def = BOSS_ROSTER[(stage - 1) % BOSS_ROSTER.length];
-    const hp = Math.round(3200 * Math.pow(1.42, stage - 1));
+    const hp = Math.round(5200 * Math.pow(1.42, stage - 1));
     s.boss = {
       ...def,
       x: THUNDER_W * 0.5,

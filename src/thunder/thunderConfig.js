@@ -165,6 +165,7 @@ export const WINGMEN = {
 export const BOSS_ROSTER = [
   {
     id: 'pegasus',
+    spriteKey: 'boss-pegasus',
     name: '天马座 · 破坏战舰',
     subtitle: 'PHASE-1 · 圣光交叉弹幕',
     primary: '#38bdf8',
@@ -173,6 +174,7 @@ export const BOSS_ROSTER = [
   },
   {
     id: 'dark_disc',
+    spriteKey: 'boss-darkdisc',
     name: '暗黑魔碟 · 炼狱之眼',
     subtitle: 'PHASE-2 · 螺旋黑洞弹帘',
     primary: '#a855f7',
@@ -181,6 +183,7 @@ export const BOSS_ROSTER = [
   },
   {
     id: 'destroyer',
+    spriteKey: 'boss-destroyer',
     name: '破坏者 · 末日母舰',
     subtitle: 'PHASE-3 · 重炮锁定激光',
     primary: '#ef4444',
@@ -189,6 +192,7 @@ export const BOSS_ROSTER = [
   },
   {
     id: 'usurper',
+    spriteKey: 'boss-pegasus',
     name: '夺权者 · 量子机甲',
     subtitle: 'PHASE-4 · 相位闪烁齐射',
     primary: '#10b981',
@@ -197,6 +201,7 @@ export const BOSS_ROSTER = [
   },
   {
     id: 'inferno',
+    spriteKey: 'boss-destroyer',
     name: '炽焰魔神 · 终极旗舰',
     subtitle: 'PHASE-X · 全屏交织炼狱',
     primary: '#fbbf24',

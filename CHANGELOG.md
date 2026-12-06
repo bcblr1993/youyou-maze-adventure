@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [5.1.0] - 2026-12-06
+
+### Redesigned & Upgraded
+- **《雷霆战机 · 无尽暴走》全套 3D 金属厚涂视觉与光效重构**：
+  - **全套高清预渲染 3D 战机与敌舰贴图（`public/assets/thunder/`）**：废除简易几何色块，全面实装绿幕精抠无杂边 3D 金属厚涂贴图——4 架主战机（`神魔异形`、`幻影零式`、`智慧曙光`、`烈焰凤凰`）、4 类敌机编队（侦察战机、王牌截击机、重装炮艇、红金补给机）以及 3 台巨型多炮塔机械 Boss（`天马座破坏战舰`、`暗黑魔碟`、`破坏者末日母舰`）；
+  - **3 大无缝俯视科幻滚动战场**：高空航母夜航、深空紫青星云轨道环与行星熔岩要塞峡谷镜像无缝卷轴，叠加云雾视差与暴走星光跃迁线条（[thunderRenderer.js](src/thunder/thunderRenderer.js)、[thunderConfig.js](src/thunder/thunderConfig.js)）；
+  - **加法辉光 (`lighter`) 弹幕、暴走光翼与驾驶舱 HUD 精修**：霓虹渐层月牙斩、激光巨柱、黄金暴走羽翼光翼、半透明护盾穹顶与 Boss 狂暴阶段激光预警，同时上调 Boss 基础耐久增强多阶段交锋体验并优化触屏爆弹按钮与驾驶舱顶栏质感（[thunderEngine.js](src/thunder/thunderEngine.js)、[main.css](src/styles/main.css)）。
+
 ## [5.0.0] - 2026-12-06
 
 ### Added
