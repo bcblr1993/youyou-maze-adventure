@@ -1514,5 +1514,394 @@ body {
   display: block;
   touch-action: none;
   border-radius: 22px;
-  box-shadow: 0 12px 32px rgba(44, 42, 58, 0.14);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+}
+
+/* ==================== 商业级底部操作栏与护眼守护弹窗 ==================== */
+.hub-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rest-guard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(16, 185, 129, 0.45);
+  background: rgba(255, 255, 255, 0.92);
+  color: #065f46;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rest-guard-pill:hover,
+.rest-guard-pill:active {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.24);
+}
+
+.rest-guard-pill--warning {
+  border-color: #f59e0b;
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.rest-guard-pill--off {
+  border-color: #cbd5e1;
+  color: #475569;
+  background: #f8fafc;
+}
+
+.rest-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.rest-guard-pill--warning .rest-pill-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.rest-guard-pill--off .rest-pill-dot {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+#screen-parking-game {
+  background: radial-gradient(circle at 50% 15%, #e0f2fe 0%, #dcfce7 52%, #bbf7d0 100%);
+}
+
+#screen-watersort-game {
+  background: radial-gradient(circle at 50% 18%, #1e1b4b 0%, #0f172a 68%, #020617 100%);
+}
+
+#screen-watersort-game .game-topbar--studio {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+#screen-watersort-game .game-topbar--studio .level-badge {
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  color: #ffffff;
+}
+
+#screen-watersort-game .game-topbar--studio .hud-chip {
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+#screen-parking-game .game-topbar--studio {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+}
+
+.mini-stage--watersort .mini-canvas {
+  box-shadow: 0 22px 54px rgba(2, 6, 23, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.mini-stage--parking .mini-canvas {
+  box-shadow: 0 18px 42px rgba(20, 83, 45, 0.22), 0 0 0 2px rgba(255, 255, 255, 0.75);
+}
+
+.game-bottom-dock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 6px 12px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+}
+
+#screen-watersort-game .game-bottom-dock {
+  background: rgba(15, 23, 42, 0.82);
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(14px);
+}
+
+.dock-btn {
+  flex: 1;
+  min-width: 0;
+  max-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 6px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #334155;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #cbd5e1;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  touch-action: manipulation;
+}
+
+#screen-watersort-game .dock-btn {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: #f8fafc;
+  box-shadow: 0 3px 0 #0f172a;
+}
+
+.dock-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #94a3b8;
+}
+
+.dock-btn--warm {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%) !important;
+  color: #78350f !important;
+  box-shadow: 0 3px 0 #d97706 !important;
+}
+
+.dock-btn--accent {
+  background: linear-gradient(180deg, #cffafe 0%, #67e8f9 100%) !important;
+  color: #0e7490 !important;
+  box-shadow: 0 3px 0 #0284c7 !important;
+}
+
+.dock-btn--skip {
+  background: linear-gradient(180deg, #ede9fe 0%, #ddd6fe 100%) !important;
+  color: #5b21b6 !important;
+  box-shadow: 0 3px 0 #7c3aed !important;
+}
+
+.dock-icon {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.dock-label {
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+/* ==================== 护眼强制休息遮罩与家长设置 ==================== */
+.modal--rest-lock {
+  background: radial-gradient(circle at 50% 20%, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.99) 100%);
+  backdrop-filter: blur(18px);
+  z-index: 9999;
+}
+
+.rest-lock-stars {
+  position: absolute;
+  top: 28px;
+  font-size: 26px;
+  letter-spacing: 18px;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.modal-card--rest {
+  max-width: 440px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+}
+
+.rest-moon-badge {
+  font-size: 56px;
+  line-height: 1;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 6px 16px rgba(250, 204, 21, 0.35));
+}
+
+.rest-lock-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.rest-lock-desc {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+.rest-countdown-box {
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  margin-bottom: 14px;
+}
+
+.rest-countdown-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7dd3fc;
+  letter-spacing: 0.08em;
+}
+
+.rest-countdown-time {
+  margin: 4px 0 10px;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(56, 189, 248, 0.4);
+}
+
+.rest-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.rest-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #34d399, #38bdf8);
+  transition: width 0.5s ease;
+}
+
+.rest-tip {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.rest-lock-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.rest-parent-btn {
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  background: rgba(30, 41, 59, 0.7) !important;
+}
+
+.rest-panel {
+  text-align: left;
+}
+
+.rest-math-box {
+  margin: 12px auto;
+  padding: 12px 18px;
+  text-align: center;
+  border-radius: 16px;
+  background: #f0f9ff;
+  border: 2px solid #bae6fd;
+  font-size: 28px;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+.rest-math-input {
+  display: block;
+  margin: 0 auto 10px;
+}
+
+.rest-error {
+  text-align: center;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 800;
+  margin: 4px 0 10px;
+}
+
+.rest-status-banner {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  color: #065f46;
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.rest-toggle-row {
+  margin-bottom: 14px;
+}
+
+.rest-field-group {
+  margin-bottom: 14px;
+}
+
+.rest-field-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.rest-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.rest-num-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rest-extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 520px) {
+  .game-bottom-dock {
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 18px;
+  }
+  .dock-btn {
+    padding: 6px 4px;
+    border-radius: 13px;
+  }
+  .dock-icon {
+    font-size: 16px;
+  }
+  .dock-label {
+    font-size: 11px;
+  }
+  .rest-countdown-time {
+    font-size: 38px;
+  }
 }

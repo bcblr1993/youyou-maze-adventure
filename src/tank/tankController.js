@@ -148,7 +148,21 @@ export class TankController {
     this.screen = id;
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${id}`)?.classList.add('screen--active');
-    if (id === 'tank-game' && this.engine.state) {
+    if (id === 'tank-home') {
+      const startBtn = document.getElementById('btn-tank-start-1p');
+      if (startBtn) {
+        const nextStage = Math.min(TANK_STAGES.length, Math.max(1, this.saveData.unlockedStage || 1));
+        const cleared = Object.keys(this.saveData.starsByStage || {}).length;
+        const strongEl = startBtn.querySelector('strong');
+        const smallEl = startBtn.querySelector('small');
+        if (strongEl && (nextStage > 1 || cleared > 0)) {
+          strongEl.textContent = `继续第 ${nextStage} 关守卫老鹰（1P 金色战车）`;
+        }
+        if (smallEl && cleared > 0) {
+          smallEl.textContent = `已通关 ${cleared}/${TANK_STAGES.length} 关 · 自动保存战绩，随时接着玩`;
+        }
+      }
+    } else if (id === 'tank-game' && this.engine.state) {
       this.renderer.resizeForGrid(this.engine.state.size);
     }
   }

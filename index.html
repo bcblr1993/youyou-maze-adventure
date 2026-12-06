@@ -22,9 +22,16 @@
       </div>
 
       <header class="home-header">
-        <div class="title-pill">3–8岁亲子益智游戏乐园 · iPad / 手机全屏纯触屏可玩</div>
+        <div class="hub-top-bar">
+          <div class="title-pill">3–8岁亲子益智游戏乐园 · iPad / 手机全屏纯触屏</div>
+          <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
+            <span class="rest-pill-dot"></span>
+            <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
+            <span class="rest-pill-gear">⚙️</span>
+          </button>
+        </div>
         <h1 class="game-title">佑佑和爸爸<span class="title-sub">亲子冒险大合集</span></h1>
-        <p class="game-tagline">新增免按键纯触屏益智「停车场大挪车」&amp;「彩虹倒水瓶」，搭配经典《调皮迷宫》与《90坦克大战》！</p>
+        <p class="game-tagline">3D 立体停车场大挪车、炫彩炼金倒水瓶，搭配经典《调皮迷宫》与《90坦克大战》！</p>
       </header>
 
       <main class="hub-grid">
@@ -617,7 +624,7 @@
 
     <!-- ================= 停车场大挪车：主界面 ================= -->
     <section id="screen-parking-game" class="screen" aria-label="佑佑停车场大挪车战场">
-      <header class="game-topbar">
+      <header class="game-topbar game-topbar--studio">
         <div class="topbar-left">
           <button id="btn-parking-home" class="btn btn-icon-pill" type="button" title="返回首页" aria-label="返回首页">🏠</button>
           <button id="btn-parking-levels-in-game" class="btn btn-icon-pill" type="button" title="选关" aria-label="选关">🗺️</button>
@@ -629,20 +636,30 @@
           <div id="parking-hud-theme" class="hud-chip">🌞 3-4岁入门</div>
         </div>
         <div class="topbar-controls">
-          <button id="btn-parking-hint" class="btn btn-icon-pill btn-warm" type="button" title="智能箭头提示" aria-label="提示">💡</button>
-          <button id="btn-parking-undo" class="btn btn-icon-pill" type="button" title="撤回一步" aria-label="撤回">↩️</button>
           <button id="btn-parking-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔈</button>
-          <button id="btn-parking-restart" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩">🔄</button>
-          <button id="btn-parking-skip" class="btn btn-icon-pill" type="button" title="跳过本关进入下一关" aria-label="跳过本关">⏭️</button>
         </div>
       </header>
-      <div class="mini-stage">
+      <div class="mini-stage mini-stage--parking">
         <div id="parking-voice-banner" class="voice-toast" role="status" aria-live="polite">
           <span class="voice-avatar">🚗</span>
           <span id="parking-voice-text" class="voice-text">把红色小汽车顺着车位滑出右侧出口吧！</span>
         </div>
         <canvas id="parking-canvas" class="mini-canvas"></canvas>
       </div>
+      <footer class="game-bottom-dock" aria-label="挪车快捷操作栏">
+        <button id="btn-parking-undo" class="dock-btn" type="button" title="撤回一步">
+          <span class="dock-icon">↩️</span><span class="dock-label">撤回</span>
+        </button>
+        <button id="btn-parking-hint" class="dock-btn dock-btn--warm" type="button" title="智能箭头提示">
+          <span class="dock-icon">💡</span><span class="dock-label">提示</span>
+        </button>
+        <button id="btn-parking-restart" class="dock-btn" type="button" title="重玩本关">
+          <span class="dock-icon">🔄</span><span class="dock-label">重玩</span>
+        </button>
+        <button id="btn-parking-skip" class="dock-btn dock-btn--skip" type="button" title="跳过本关进入下一关">
+          <span class="dock-icon">⏭️</span><span class="dock-label">跳关</span>
+        </button>
+      </footer>
     </section>
 
     <!-- ================= 停车场选关弹窗 ================= -->
@@ -718,7 +735,7 @@
 
     <!-- ================= 彩虹魔法倒水瓶：主界面 ================= -->
     <section id="screen-watersort-game" class="screen" aria-label="彩虹魔法倒水瓶实验室">
-      <header class="game-topbar">
+      <header class="game-topbar game-topbar--studio">
         <div class="topbar-left">
           <button id="btn-watersort-home" class="btn btn-icon-pill" type="button" title="返回首页" aria-label="返回首页">🏠</button>
           <button id="btn-watersort-levels-in-game" class="btn btn-icon-pill" type="button" title="选关" aria-label="选关">🗺️</button>
@@ -726,24 +743,36 @@
         </div>
         <div class="hud-inline-group">
           <div id="watersort-hud-moves" class="hud-chip hud-chip--youyou">🧪 步数 0</div>
-          <div id="watersort-hud-theme" class="hud-chip">🍓 3-4岁入门</div>
+          <div id="watersort-hud-theme" class="hud-chip">🌿 3-4岁入门</div>
         </div>
         <div class="topbar-controls">
-          <button id="btn-watersort-hint" class="btn btn-icon-pill btn-warm" type="button" title="智能提示下一步" aria-label="提示">💡</button>
-          <button id="btn-watersort-undo" class="btn btn-icon-pill" type="button" title="撤回一步" aria-label="撤回">↩️</button>
-          <button id="btn-watersort-extra" class="btn btn-icon-pill" type="button" title="召唤 1 个空瓶帮忙" aria-label="加空瓶">➕</button>
           <button id="btn-watersort-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔈</button>
-          <button id="btn-watersort-restart" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩">🔄</button>
-          <button id="btn-watersort-skip" class="btn btn-icon-pill" type="button" title="跳过本关进入下一关" aria-label="跳过本关">⏭️</button>
         </div>
       </header>
-      <div class="mini-stage">
+      <div class="mini-stage mini-stage--watersort">
         <div id="watersort-voice-banner" class="voice-toast" role="status" aria-live="polite">
           <span class="voice-avatar">🧪</span>
           <span id="watersort-voice-text" class="voice-text">点一个瓶子再点相同颜色或空瓶子倒水吧！</span>
         </div>
         <canvas id="watersort-canvas" class="mini-canvas"></canvas>
       </div>
+      <footer class="game-bottom-dock" aria-label="倒水瓶快捷操作栏">
+        <button id="btn-watersort-undo" class="dock-btn" type="button" title="撤回一步">
+          <span class="dock-icon">↩️</span><span class="dock-label">撤回</span>
+        </button>
+        <button id="btn-watersort-hint" class="dock-btn dock-btn--warm" type="button" title="智能提示下一步">
+          <span class="dock-icon">💡</span><span class="dock-label">提示</span>
+        </button>
+        <button id="btn-watersort-extra" class="dock-btn dock-btn--accent" type="button" title="召唤 1 个空瓶帮忙">
+          <span class="dock-icon">➕</span><span class="dock-label">加瓶</span>
+        </button>
+        <button id="btn-watersort-restart" class="dock-btn" type="button" title="重玩本关">
+          <span class="dock-icon">🔄</span><span class="dock-label">重玩</span>
+        </button>
+        <button id="btn-watersort-skip" class="dock-btn dock-btn--skip" type="button" title="跳过本关进入下一关">
+          <span class="dock-icon">⏭️</span><span class="dock-label">跳关</span>
+        </button>
+      </footer>
     </section>
 
     <!-- ================= 倒水瓶选关弹窗 ================= -->
@@ -768,6 +797,83 @@
           <button id="btn-watersort-result-replay" class="btn btn-secondary" type="button">🔄 再玩一局</button>
           <button id="btn-watersort-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
           <button id="btn-watersort-result-next" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">🚀 下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 全局护眼强制休息锁定界面 ================= -->
+    <div id="modal-rest-lock" class="modal modal--rest-lock hidden" role="dialog" aria-modal="true" aria-labelledby="rest-lock-title">
+      <div class="rest-lock-stars" aria-hidden="true">✨ 🌙 ⭐ ☁️ ✨</div>
+      <div class="modal-card modal-card--rest">
+        <div class="rest-moon-badge">🌙</div>
+        <h3 id="rest-lock-title" class="rest-lock-title">小眼睛休息时间到啦！</h3>
+        <p class="rest-lock-desc">佑佑已经玩了一会儿咯，现在让小眼睛离开屏幕休息一下，看看窗外绿色风景或喝口水吧！</p>
+        <div class="rest-countdown-box">
+          <div class="rest-countdown-label">休息倒计时</div>
+          <div id="rest-lock-countdown" class="rest-countdown-time">15:00</div>
+          <div class="rest-progress-track">
+            <div id="rest-lock-progress-bar" class="rest-progress-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <p id="rest-lock-tip" class="rest-tip">💡 护眼小贴士：远眺窗外 20 秒，眨眨眼睛最舒服！</p>
+        <div class="rest-lock-actions">
+          <button id="btn-rest-lock-parent" class="btn btn-ghost rest-parent-btn" type="button">🔐 家长验证解锁 / 调整时间</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 家长护眼定时设置弹窗（含数学验证） ================= -->
+    <div id="modal-rest-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rest-settings-title">
+      <div class="modal-card modal-card--guide">
+        <div class="modal-emoji">🛡️</div>
+        <h3 id="rest-settings-title" class="modal-title">家长护眼定时守护</h3>
+
+        <div id="rest-gate-step" class="rest-panel">
+          <p class="modal-desc">请输入下方乘法算题答案，验证家长身份后再修改游玩/休息时长或提前结束休息：</p>
+          <div id="rest-math-question" class="rest-math-box">7 × 8 = ?</div>
+          <input id="input-rest-math-answer" class="lan-code-input rest-math-input" type="tel" inputmode="numeric" maxlength="4" placeholder="输入计算结果" />
+          <p id="rest-math-error" class="rest-error hidden">答案不对哦，请再算一算！</p>
+          <div class="modal-actions">
+            <button id="btn-rest-settings-cancel" class="btn btn-pill" type="button">取消</button>
+            <button id="btn-rest-math-verify" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">🔓 验证家长</button>
+          </div>
+        </div>
+
+        <div id="rest-settings-step" class="rest-panel hidden">
+          <div id="rest-settings-status" class="rest-status-banner">当前状态：游玩中 · 剩余 20:00</div>
+          <label class="toggle-label rest-toggle-row" for="input-rest-enabled">
+            <input type="checkbox" id="input-rest-enabled" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">开启护眼防沉迷定时锁定</span>
+          </label>
+          <div class="rest-field-group">
+            <label class="rest-field-label" for="input-rest-play-min">单次连续游玩时长（分钟）</label>
+            <div class="rest-preset-row" data-target="play">
+              <button type="button" class="btn btn-chip rest-preset-btn" data-play="10">10分</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-play="15">15分</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-play="20">20分(默认)</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-play="30">30分</button>
+            </div>
+            <input id="input-rest-play-min" class="rest-num-input" type="number" min="1" max="120" value="20" />
+          </div>
+          <div class="rest-field-group">
+            <label class="rest-field-label" for="input-rest-duration-min">强制护眼休息时长（分钟）</label>
+            <div class="rest-preset-row" data-target="rest">
+              <button type="button" class="btn btn-chip rest-preset-btn" data-rest="5">5分</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-rest="10">10分</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-rest="15">15分(默认)</button>
+              <button type="button" class="btn btn-chip rest-preset-btn" data-rest="20">20分</button>
+            </div>
+            <input id="input-rest-duration-min" class="rest-num-input" type="number" min="1" max="60" value="15" />
+          </div>
+          <div class="rest-extra-actions">
+            <button id="btn-rest-reset-timer" class="btn btn-secondary" type="button">⏱️ 重置游玩计时</button>
+            <button id="btn-rest-unlock-now" class="btn btn-warm hidden" type="button">🔓 立即结束本次休息</button>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-rest-settings-close" class="btn btn-pill" type="button">关闭</button>
+            <button id="btn-rest-settings-save" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">💾 保存设置</button>
+          </div>
         </div>
       </div>
     </div>

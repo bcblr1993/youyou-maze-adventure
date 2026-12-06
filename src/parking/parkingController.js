@@ -85,7 +85,9 @@ export class ParkingController {
     this.screen = id;
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${id}`)?.classList.add('screen--active');
-    if (id === 'parking-game') {
+    if (id === 'parking-home') {
+      this._syncSettings();
+    } else if (id === 'parking-game') {
       this.renderer.resize();
     }
   }
@@ -97,6 +99,25 @@ export class ParkingController {
     if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔈';
     const unlock = document.getElementById('toggle-parking-unlock');
     if (unlock) unlock.checked = !!this.saveData.parentUnlock;
+    const startBtn = document.getElementById('btn-parking-start');
+    if (startBtn) {
+      const nextLvl = Math.min(PARKING_LEVELS.length, Math.max(1, this.saveData.unlockedLevel || 1));
+      const cleared = Object.keys(this.saveData.starsByLevel || {}).length;
+      const strongEl = startBtn.querySelector('strong');
+      const smallEl = startBtn.querySelector('small');
+      if (strongEl) {
+        strongEl.textContent =
+          nextLvl > 1 || cleared > 0
+            ? `继续第 ${nextLvl} 关挪车挑战（共 ${PARKING_LEVELS.length} 关）`
+            : `开始挪车大闯关（${PARKING_LEVELS.length}关阶梯难度）`;
+      }
+      if (smallEl) {
+        smallEl.textContent =
+          cleared > 0
+            ? `已通关 ${cleared}/${PARKING_LEVELS.length} 关 · 自动保存进度，下次打开接着玩`
+            : `1–10关 3岁入门 · 11–20关消防站 · 21–30关游乐场 · 31–40关6–8岁大师`;
+      }
+    }
   }
 
   _bindUI() {

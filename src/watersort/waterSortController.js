@@ -82,7 +82,9 @@ export class WaterSortController {
     this.screen = id;
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${id}`)?.classList.add('screen--active');
-    if (id === 'watersort-game' && this.engine.state) {
+    if (id === 'watersort-home') {
+      this._syncSettings();
+    } else if (id === 'watersort-game' && this.engine.state) {
       this.renderer.resize(this.engine.state.bottles.length);
     }
   }
@@ -94,6 +96,25 @@ export class WaterSortController {
     if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔈';
     const unlock = document.getElementById('toggle-watersort-unlock');
     if (unlock) unlock.checked = !!this.saveData.parentUnlock;
+    const startBtn = document.getElementById('btn-watersort-start');
+    if (startBtn) {
+      const nextLvl = Math.min(WATERSORT_LEVELS.length, Math.max(1, this.saveData.unlockedLevel || 1));
+      const cleared = Object.keys(this.saveData.starsByLevel || {}).length;
+      const strongEl = startBtn.querySelector('strong');
+      const smallEl = startBtn.querySelector('small');
+      if (strongEl) {
+        strongEl.textContent =
+          nextLvl > 1 || cleared > 0
+            ? `继续第 ${nextLvl} 关倒水瓶挑战（共 ${WATERSORT_LEVELS.length} 关）`
+            : `开始倒水瓶挑战（${WATERSORT_LEVELS.length}关由易到难）`;
+      }
+      if (smallEl) {
+        smallEl.textContent =
+          cleared > 0
+            ? `已通关 ${cleared}/${WATERSORT_LEVELS.length} 关 · 自动保存进度，下次接着炼金`
+            : `1–10关 2–4色入门 · 11–20关糖果 · 21–30关星辉 · 31–40关 8–10色大师`;
+      }
+    }
   }
 
   _bindUI() {

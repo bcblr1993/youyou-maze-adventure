@@ -1258,7 +1258,21 @@ export class AppController {
     this._clearWalkQueue();
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${name}`).classList.add('screen--active');
-    if (name === 'levels') {
+    if (name === 'home') {
+      const startBtn = document.getElementById('btn-start-1p');
+      if (startBtn) {
+        const nextLvl = Math.min(LEVELS.length, Math.max(1, this.saveData.unlockedLevel || 1));
+        const cleared = Object.keys(this.saveData.starsByLevel || {}).length;
+        const strongEl = startBtn.querySelector('strong');
+        const smallEl = startBtn.querySelector('small');
+        if (strongEl && (nextLvl > 1 || cleared > 0)) {
+          strongEl.textContent = `继续第 ${nextLvl} 关单人闯关（佑佑救爸爸）`;
+        }
+        if (smallEl && cleared > 0) {
+          smallEl.textContent = `已通关 ${cleared}/${LEVELS.length} 关 · 救出泡泡里的爸爸，下次接着玩`;
+        }
+      }
+    } else if (name === 'levels') {
       this._syncLevelModeTabs();
       this._renderLevels();
     } else if (name === 'game' && this.engine.state) {

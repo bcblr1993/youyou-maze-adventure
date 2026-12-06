@@ -81,6 +81,7 @@ export class ParkingEngine {
       car.vy = clamped;
     }
 
+    this._spawnDustPuffs(car);
     s.moves += 1;
     s.hint = null;
     s.hintTimer = 0;
@@ -131,7 +132,7 @@ export class ParkingEngine {
     const s = this.state;
     if (!s || s.won) return;
     s.honkCarId = carId;
-    s.honkTimer = 0.28;
+    s.honkTimer = 0.34;
     this.emit('sfx', { name: 'carHorn' });
   }
 
@@ -164,11 +165,12 @@ export class ParkingEngine {
     }
     s.hint = res.firstMove;
     s.hintTimer = 5.0;
+    const car = s.cars.find((c) => c.id === res.firstMove.id);
     const dirLabel = res.firstMove.delta > 0
-      ? s.cars.find((c) => c.id === res.firstMove.id)?.dir === 'h'
+      ? car?.dir === 'h'
         ? '向右'
         : '向下'
-      : s.cars.find((c) => c.id === res.firstMove.id)?.dir === 'h'
+      : car?.dir === 'h'
         ? '向左'
         : '向上';
     this.emit('sfx', { name: 'star', arg: 2 });
@@ -180,11 +182,30 @@ export class ParkingEngine {
     return s.hint;
   }
 
+  _spawnDustPuffs(car) {
+    const cx = car.c + (car.dir === 'h' ? car.len * 0.5 : 0.5);
+    const cy = car.r + (car.dir === 'v' ? car.len * 0.5 : 0.5);
+    for (let i = 0; i < 6; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.6 + Math.random() * 1.1;
+      this.state.particles.push({
+        x: cx + (Math.random() - 0.5) * 0.4,
+        y: cy + (Math.random() - 0.5) * 0.4,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 3 + Math.random() * 3,
+        color: '#f8fafc',
+        isDust: true,
+        life: 0.32 + Math.random() * 0.16
+      });
+    }
+  }
+
   _spawnExitConfetti(row, col) {
     const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7'];
-    for (let i = 0; i < 28; i++) {
-      const ang = (Math.random() - 0.5) * Math.PI * 1.4;
-      const spd = 2.0 + Math.random() * 4.5;
+    for (let i = 0; i < 34; i++) {
+      const ang = (Math.random() - 0.5) * Math.PI * 1.5;
+      const spd = 2.2 + Math.random() * 4.8;
       this.state.particles.push({
         x: col + 0.5,
         y: row + 0.5,
@@ -192,7 +213,7 @@ export class ParkingEngine {
         vy: Math.sin(ang) * spd - 1.5,
         size: 4 + Math.random() * 5,
         color: colors[i % colors.length],
-        life: 0.9 + Math.random() * 0.6
+        life: 0.95 + Math.random() * 0.6
       });
     }
   }
@@ -205,7 +226,7 @@ export class ParkingEngine {
     for (const car of s.cars) {
       if (car.id === 'hero' && s.exiting) {
         s.exitProgress = Math.min(1, s.exitProgress + dt * 1.45);
-        car.vx = car.c + s.exitProgress * 2.5;
+        car.vx = car.c + s.exitProgress * 2.8;
         car.vy = car.r;
       } else {
         car.vx += (car.c - car.vx) * lerpRate;
@@ -225,7 +246,7 @@ export class ParkingEngine {
 
     for (let i = s.particles.length - 1; i >= 0; i--) {
       const pt = s.particles[i];
-      pt.vy += 5.5 * dt;
+      if (!pt.isDust) pt.vy += 5.5 * dt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
       pt.life -= dt;

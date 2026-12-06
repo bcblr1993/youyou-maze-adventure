@@ -1,10 +1,10 @@
 import { generateWaterSortPuzzle } from "./waterSortSolver.js";
 
 export const WATERSORT_THEMES = {
-  meadow: { name: "晨露果园台", emoji: "🌸", bgTop: "#fffbeb", bgBottom: "#dcfce7" },
-  candy: { name: "彩虹糖果坊", emoji: "🍭", bgTop: "#fff1f2", bgBottom: "#fce7f3" },
-  ocean: { name: "珊瑚海晶阁", emoji: "🌊", bgTop: "#ecfeff", bgBottom: "#cffafe" },
-  royal: { name: "星辰皇家殿", emoji: "👑", bgTop: "#f5f3ff", bgBottom: "#e0e7ff" }
+  meadow: { name: "萤火森林台", emoji: "🌿", bgTop: "#064e3b", bgBottom: "#022c22" },
+  candy: { name: "莓果甜梦阁", emoji: "🍓", bgTop: "#4c0519", bgBottom: "#2a0826" },
+  ocean: { name: "深海星晶坊", emoji: "🌊", bgTop: "#0c4a6e", bgBottom: "#082f49" },
+  royal: { name: "午夜星辰殿", emoji: "👑", bgTop: "#2e1065", bgBottom: "#170b3b" }
 };
 
 export const WATERSORT_LEVELS = [

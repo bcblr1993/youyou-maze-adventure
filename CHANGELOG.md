@@ -2,6 +2,21 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [4.2.0] - 2026-12-06
+
+### Added & Redesigned
+- **全局家长护眼防沉迷系统（全平台 4 款游戏通用）**：
+  - 新增 wall-clock 持久化 `RestGuard` 定时引擎（[restGuard.js](src/core/restGuard.js)）：默认 **连续游玩 20 分钟后强制休息 15 分钟**，刷新网页仍保持倒计时状态，提前 2 分钟温和语音提醒；
+  - 新增全屏柔和星空休息锁定界面（`#modal-rest-lock`）与 **家长乘法验证设置弹窗**（`#modal-rest-settings`），大人通过随机乘法题验证后可自由设置游玩时长（1–120 分钟）、休息时长（1–60 分钟）、关闭护眼锁定、重置计时或提前解锁休息（[index.html](index.html)、[main.js](src/main.js)）。
+- **《彩虹魔法倒水瓶》商业级夜光炼金实验室 UI 与手感升级**：
+  - 全面升级 3D 立雕木质陈列架、微光晶透广口试验瓶、3D 圆柱液柱高光及椭圆液面半月盘、不遮挡的高抛物线重力倾斜水流与金色弹跳软木塞（[waterSortRenderer.js](src/watersort/waterSortRenderer.js)、[waterSortLevels.js](src/watersort/waterSortLevels.js)）；
+  - 全新深海星夜实验室主题皮肤与符合人体工学的底部触控操作坞（撤回 / 提示 / 加瓶 / 重玩 / 跳关），手机及 iPad 单手拇指点按更舒适（[main.css](src/styles/main.css)）。
+- **《佑佑停车场大挪车》3D 公园实景美学重绘与 40 关阶梯难度重采**：
+  - 重绘绿荫公园草坪、立体道牙石砖路、斑马线、收费亭与可升起道闸、警灯闪烁、消防梯与双后视镜 3D 玩具汽车、滑动导轨光影与轮胎烟尘粒子（[parkingRenderer.js](src/parking/parkingRenderer.js)、[parkingEngine.js](src/parking/parkingEngine.js)）；
+  - 通过求解器与爬山搜索重新挖掘 **40 个严格递增且各不相同的挪车关卡**（最优步数 `par` 从 `2 → 24` 平滑爬坡，彻底告别连续多关同难度），并重构底部触控操作坞（[parkingLevels.js](src/parking/parkingLevels.js)）。
+- **4 款游戏全线强化“通关进度记忆续玩”**：
+  - 《调皮迷宫》、《90坦克》、《停车场》、《倒水瓶》首页主按钮实时显示“继续第 X 关 · 已通关 Y/N”，下次打开随时接着闯关（[parkingController.js](src/parking/parkingController.js)、[waterSortController.js](src/watersort/waterSortController.js)、[tankController.js](src/tank/tankController.js)、[appController.js](src/ui/appController.js)）。
+
 ## [4.1.0] - 2026-12-06
 
 ### Improved & Redesigned

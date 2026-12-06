@@ -30,6 +30,16 @@ test('all 40 Parking levels have valid non-overlapping boards, exact optimal par
   assert.ok(maxParByTier[1] <= minParByTier[2], 'Tier 2 should be at least as hard as Tier 1');
   assert.ok(maxParByTier[2] <= minParByTier[3], 'Tier 3 should be at least as hard as Tier 2');
   assert.ok(maxParByTier[3] <= minParByTier[4], 'Tier 4 should be at least as hard as Tier 3');
+
+  const distinctPars = new Set(PARKING_LEVELS.map((l) => l.par));
+  assert.ok(distinctPars.size >= 14, `Expected diverse progressive par steps, got ${distinctPars.size}`);
+  assert.ok(maxParByTier[4] >= 18, `Expected master tier par >= 18, got ${maxParByTier[4]}`);
+  for (let i = 1; i < PARKING_LEVELS.length; i++) {
+    assert.ok(
+      PARKING_LEVELS[i].par >= PARKING_LEVELS[i - 1].par,
+      `Level ${PARKING_LEVELS[i].id} par ${PARKING_LEVELS[i].par} dropped below previous ${PARKING_LEVELS[i - 1].par}`
+    );
+  }
 });
 
 test('ParkingEngine slides cars within bounds, undoes cleanly, provides hints, and solves levels 1, 15, 25, 40', () => {
