@@ -329,6 +329,7 @@ export class WaterSortRenderer {
   }
 
   _drawBottle(ctx, bottle, x, y, w, h, opts = {}) {
+    const time = opts.time || 0;
     const neckW = w * 0.54;
     const neckX = x + (w - neckW) / 2;
     const fillHeight = opts.fillHeight !== undefined ? opts.fillHeight : bottle.length;
