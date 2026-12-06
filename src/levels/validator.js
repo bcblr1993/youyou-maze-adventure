@@ -1,6 +1,15 @@
 const VALID_CHARS = new Set([
-  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'C', 'K', 'X', 'L', 'P', 'm', 'M', 'Y', 'D', 'G', 'E', 'T'
+  '#', '.', 'W', 'V', '*', 'S', 'B', 's', 'b', '~', 'C', 'K', 'X', 'L', 'P', 'm', 'M', 'Y', 'D', 'G', 'E', 'T',
+  'I', 'J', '>', '<', '^', 'v'
 ]);
+
+const isWindAllowed = (ch, dr, dc) => {
+  if (ch === '>') return dr === 0 && dc === 1;
+  if (ch === '<') return dr === 0 && dc === -1;
+  if (ch === '^') return dr === -1 && dc === 0;
+  if (ch === 'v') return dr === 1 && dc === 0;
+  return true;
+};
 
 const DIRS = [
   [-1, 0],
@@ -114,6 +123,77 @@ export function validateLevel(level) {
       seen[sr][sc] = true;
       queue.push([sr, sc]);
     }
+    const isBlockedCell = (ch) =>
+      ch === '#' ||
+      (ch === 'V' && !unlocked.water) ||
+      (ch === 'S' && !unlocked.redOff) ||
+      (ch === 's' && !unlocked.blueOff) ||
+      (ch === 'm' && !unlocked.gun) ||
+      (ch === 'M' && !(unlocked.gun && unlocked.stars.size >= 3)) ||
+      (ch === 'C' && !unlocked.gun) ||
+      (ch === 'K' && !unlocked.drill) ||
+      (ch === 'X' && !(unlocked.gun && unlocked.drill));
+
+    const isSpringObstacle = (ch) =>
+      ch === '#' ||
+      ch === 'V' ||
+      ch === 'C' ||
+      ch === 'K' ||
+      ch === 'X' ||
+      (ch === 'S' && !unlocked.redOff) ||
+      (ch === 's' && !unlocked.blueOff) ||
+      ch === 'm' ||
+      ch === 'M';
+
+    const canSlideStep = (r, c, dr, dc) => {
+      if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
+      const ch = grid[r][c];
+      if (
+        ch === '#' ||
+        ch === 'V' ||
+        ch === 'C' ||
+        ch === 'K' ||
+        ch === 'X' ||
+        (ch === 'S' && !unlocked.redOff) ||
+        (ch === 's' && !unlocked.blueOff) ||
+        ch === 'm' ||
+        ch === 'M'
+      ) {
+        return false;
+      }
+      return isWindAllowed(ch, dr, dc);
+    };
+
+    const enqueueDest = (destR, destC, dr, dc) => {
+      let cr = destR;
+      let cc = destC;
+      const passed = [[cr, cc]];
+      if (grid[cr][cc] === 'I') {
+        let steps = 0;
+        while (grid[cr][cc] === 'I' && steps < rows * cols) {
+          const sr = cr + dr;
+          const sc = cc + dc;
+          if (!canSlideStep(sr, sc, dr, dc)) break;
+          cr = sr;
+          cc = sc;
+          steps++;
+          passed.push([cr, cc]);
+          if (grid[cr][cc] === 'T') break;
+        }
+      }
+      const needPush = !seen[cr][cc];
+      for (const [pr, pc] of passed) seen[pr][pc] = true;
+      if (grid[cr][cc] === 'T') {
+        const partner = portalPartner(cr, cc);
+        if (partner && !seen[partner[0]][partner[1]]) {
+          seen[partner[0]][partner[1]] = true;
+          queue.push([partner[0], partner[1]]);
+        }
+        return;
+      }
+      if (needPush) queue.push([cr, cc]);
+    };
+
     while (queue.length) {
       const [r, c] = queue.shift();
       for (const [dr, dc] of DIRS) {
@@ -121,7 +201,24 @@ export function validateLevel(level) {
         const nc = c + dc;
         if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
         const ch = grid[nr][nc];
+
+        // 弹簧蘑菇跳板 J
+        if (grid[r][c] === 'J' && isSpringObstacle(ch)) {
+          const lr = r + dr * 2;
+          const lc = c + dc * 2;
+          if (canSlideStep(lr, lc, dr, dc)) {
+            enqueueDest(lr, lc, dr, dc);
+          }
+          continue;
+        }
+
         if (ch === '#') continue;
+        if (!isWindAllowed(ch, dr, dc)) continue;
+
+        if (ch === 'I') {
+          enqueueDest(nr, nc, dr, dc);
+          continue;
+        }
 
         if (ch === 'T') {
           if (!seen[nr][nc]) {
@@ -137,14 +234,7 @@ export function validateLevel(level) {
         }
 
         if (seen[nr][nc]) continue;
-        if (ch === 'V' && !unlocked.water) continue;
-        if (ch === 'S' && !unlocked.redOff) continue;
-        if (ch === 's' && !unlocked.blueOff) continue;
-        if (ch === 'm' && !unlocked.gun) continue;
-        if (ch === 'M' && !(unlocked.gun && unlocked.stars.size >= 3)) continue;
-        if (ch === 'C' && !unlocked.gun) continue;
-        if (ch === 'K' && !unlocked.drill) continue;
-        if (ch === 'X' && !(unlocked.gun && unlocked.drill)) continue;
+        if (isBlockedCell(ch)) continue;
         seen[nr][nc] = true;
         queue.push([nr, nc]);
       }

@@ -17,6 +17,9 @@ import {
   drawDirtWall,
   drawCrackedRock,
   drawDiamondRock,
+  drawIceTile,
+  drawSpringPad,
+  drawWindTile,
   drawFinishGate,
   drawStarItem,
   drawKeyItem,
@@ -100,7 +103,7 @@ export class MazeRenderer {
       const targetTile = Math.floor(Math.min(maxW, maxH) / divisor);
       this.tileSize = Math.max(fitTile, Math.min(76, Math.max(52, targetTile)));
     } else {
-      this.tileSize = Math.max(28, Math.min(112, fitTile));
+      this.tileSize = Math.max(22, Math.min(112, fitTile));
     }
 
     const fullW = cols * this.tileSize + this.padding * 2;
@@ -204,8 +207,12 @@ export class MazeRenderer {
       for (const step of walkQueue) {
         const sx = pad + (step.c + 0.5) * ts;
         const sy = pad + (step.r + 0.5) * ts;
-        if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) > 1) {
+        if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) > 2) {
           ctx.moveTo(sx, sy);
+        } else if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) === 2 && (step.r === prevR || step.c === prevC)) {
+          const mx = (pad + (prevC + 0.5) * ts + sx) / 2;
+          const my = (pad + (prevR + 0.5) * ts + sy) / 2 - ts * 0.45;
+          ctx.quadraticCurveTo(mx, my, sx, sy);
         } else {
           ctx.lineTo(sx, sy);
         }
@@ -276,6 +283,12 @@ export class MazeRenderer {
           drawCrackedRock(ctx, x, y, ts, time);
         } else if (ch === 'X') {
           drawDiamondRock(ctx, x, y, ts, time);
+        } else if (ch === 'I') {
+          drawIceTile(ctx, x, y, ts, time);
+        } else if (ch === 'J') {
+          drawSpringPad(ctx, x, y, ts, time);
+        } else if (ch === '>' || ch === '<' || ch === '^' || ch === 'v') {
+          drawWindTile(ctx, x, y, ts, ch, time);
         } else if (ch === 'G') {
           drawFinishGate(ctx, x, y, ts, time, !state.hasKey);
         }

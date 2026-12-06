@@ -266,6 +266,27 @@ export class SoundFX {
     });
   }
 
+  iceSlide() {
+    [880, 1174.66, 1567.98].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.14, gain: 0.17, delay: i * 0.045, harmonic: 0.22 });
+    });
+  }
+
+  springJump() {
+    this._playTone({ freq: 230, endFreq: 720, type: 'sine', duration: 0.22, gain: 0.28, harmonic: 0.2 });
+    this._playTone({ freq: 523.25, endFreq: 1046.5, type: 'triangle', duration: 0.14, gain: 0.15, delay: 0.06, harmonic: 0.12 });
+  }
+
+  windStep() {
+    this._playSoftNoise({ duration: 0.18, gain: 0.14, centerFreq: 1200, q: 1.5 });
+    this._playTone({ freq: 587.33, endFreq: 783.99, type: 'sine', duration: 0.15, gain: 0.14, harmonic: 0.12 });
+  }
+
+  windBlow() {
+    this._playSoftNoise({ duration: 0.2, gain: 0.18, centerFreq: 750, q: 1.2 });
+    this._playTone({ freq: 420, endFreq: 240, type: 'triangle', duration: 0.16, gain: 0.18, harmonic: 0.08 });
+  }
+
   victory() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5];
     const delays = [0, 0.1, 0.2, 0.32, 0.48, 0.6, 0.74];

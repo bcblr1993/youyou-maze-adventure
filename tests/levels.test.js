@@ -4,8 +4,8 @@ import { LEVELS } from '../src/levels/levels.js';
 import { validateLevel } from '../src/levels/validator.js';
 import { generateEndlessLevel } from '../src/levels/endlessGenerator.js';
 
-test('all 20 v2.0 handcrafted levels exist and pass strict 1P/2P solvability validation', () => {
-  assert.equal(LEVELS.length, 20);
+test('all 32 handcrafted levels exist across 8 chapters and pass strict 1P/2P solvability validation', () => {
+  assert.equal(LEVELS.length, 32);
   for (const level of LEVELS) {
     const result = validateLevel(level);
     assert.equal(
@@ -16,7 +16,7 @@ test('all 20 v2.0 handcrafted levels exist and pass strict 1P/2P solvability val
   }
 });
 
-test('every v2.0 level has 1 purple magic potion W, 1 key E, 3 stars, <=1 spike trap, and no bombs O', () => {
+test('every level has 1 purple magic potion W, 1 key E, 3 stars, <=1 spike trap, no bombs O, and new chapter mechanics', () => {
   for (const level of LEVELS) {
     const flat = level.grid.join('');
     assert.equal([...flat].filter((c) => c === 'W').length, 1, `Level ${level.id} W!=1`);
@@ -31,20 +31,31 @@ test('every v2.0 level has 1 purple magic potion W, 1 key E, 3 stars, <=1 spike 
     assert.ok(portalCount === 0 || portalCount === 2, `Level ${level.id} portalCount=${portalCount}`);
   }
 
-  // Every level has a unique layout and progressive mechanics across chapters 2-5
+  // Every level has a unique layout and progressive mechanics across chapters 2-8
   const uniqueLayouts = new Set(LEVELS.map((l) => l.grid.join('|')));
-  assert.equal(uniqueLayouts.size, 20, 'All 20 levels should have distinct handcrafted layouts');
-  for (const l of LEVELS.filter((x) => x.chapter === 2 || x.id >= 11)) {
+  assert.equal(uniqueLayouts.size, 32, 'All 32 levels should have distinct handcrafted layouts');
+  for (const l of LEVELS.filter((x) => x.chapter === 2 || (x.id >= 11 && x.id <= 20))) {
     const flat = l.grid.join('');
     assert.ok(flat.includes('C'), `Level ${l.id} in Ch.${l.chapter} should feature crumbly dirt walls C`);
   }
-  for (const l of LEVELS.filter((x) => x.chapter >= 3)) {
+  for (const l of LEVELS.filter((x) => x.chapter >= 3 && x.chapter <= 5)) {
     const flat = l.grid.join('');
     assert.ok(flat.includes('K'), `Level ${l.id} in Ch.${l.chapter} should feature cracked rocks K`);
   }
-  for (const l of LEVELS.filter((x) => x.chapter >= 4)) {
+  for (const l of LEVELS.filter((x) => x.chapter >= 4 && x.chapter <= 5)) {
     const flat = l.grid.join('');
     assert.ok(flat.includes('X'), `Level ${l.id} in Ch.${l.chapter} should feature diamond rocks X`);
+  }
+  for (const l of LEVELS.filter((x) => x.chapter === 6)) {
+    assert.ok(l.grid.join('').includes('I'), `Level ${l.id} in Ch.6 should feature Ice slides I`);
+  }
+  for (const l of LEVELS.filter((x) => x.chapter === 7)) {
+    const flat = l.grid.join('');
+    assert.ok(flat.includes('J') || /[><^v]/.test(flat), `Level ${l.id} in Ch.7 should feature Spring J or Wind`);
+  }
+  for (const l of LEVELS.filter((x) => x.chapter === 8)) {
+    const flat = l.grid.join('');
+    assert.ok(flat.includes('I') && flat.includes('J') && /[><^v]/.test(flat), `Level ${l.id} in Ch.8 should combine I + J + Wind`);
   }
 });
 

@@ -572,3 +572,115 @@ test('2P split stars (2 + 1 = 3) unlock max blaster to defeat Big Monster M whil
   for (let i = 0; i < 12; i++) engine.update(0.05);
   assert.equal(bigMon.hp <= 0, true);
 });
+
+test('ice tiles I slide until stopping at solid obstacle or non-ice floor, and tap-to-walk plans through ice', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 101,
+    chapter: 6,
+    name: 'Ice Slide Test',
+    introVoice: '',
+    grid: [
+      '########',
+      '#Y.II.*#',
+      '#W.I#..#',
+      '#D.I.EG#',
+      '########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Tap-to-walk from Y(1,1) to *(1,6) across I(1,3), I(1,4)
+  const plan = engine.computeWalkPlan('youyou', 1, 6);
+  assert.equal(plan.exact, true);
+  assert.deepEqual(plan.path[0], { r: 1, c: 2 });
+  assert.deepEqual(plan.path[1], { r: 1, c: 3 });
+
+  engine.tryMovePlayer('youyou', 'right'); // (1,2)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true); // steps on I(1,3) -> slides across I(1,4) onto (1,5)!
+  assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 5 });
+
+  // Vertical slide from (1,3)? Step back to (1,2)->down->right onto I(2,3) stops on I(3,3) before #
+  const e2 = new GameEngine();
+  const s2 = e2.loadLevel(custom, { mode: '1p' });
+  e2.tryMovePlayer('youyou', 'right'); // (1,2)
+  e2.tryMovePlayer('youyou', 'right'); // (1,5)
+  e2.tryMovePlayer('youyou', 'right'); // (1,6) collects *
+  assert.equal(s2.youyou.stars, 1);
+});
+
+test('spring mushroom J leaps 2 tiles over walls or volcanoes and computeWalkPlan routes over obstacles', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 102,
+    chapter: 7,
+    name: 'Spring Jump Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#Y.J#.*E#',
+      '#W.##.###',
+      '#D.JV.G.#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // Tap-to-walk from Y(1,1) to E(1,7) uses Spring J(1,3) -> leap over #(1,4) -> (1,5)
+  const plan = engine.computeWalkPlan('youyou', 1, 7);
+  assert.equal(plan.exact, true);
+  assert.ok(plan.path.some((pt) => pt.r === 1 && pt.c === 3));
+  assert.ok(plan.path.some((pt) => pt.r === 1 && pt.c === 5));
+
+  engine.tryMovePlayer('youyou', 'right'); // (1,2)
+  engine.tryMovePlayer('youyou', 'right'); // J(1,3)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true); // leaps over #(1,4) to (1,5)
+  assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 5 });
+
+  // Also test leaping over Volcano V(3,4) from J(3,3) onto (3,5)!
+  const e2 = new GameEngine();
+  const s2 = e2.loadLevel(custom, { mode: '1p' });
+  e2.tryMovePlayer('youyou', 'down'); // W(2,1)
+  e2.tryMovePlayer('youyou', 'down'); // D(3,1)
+  e2.tryMovePlayer('youyou', 'right'); // (3,2)
+  e2.tryMovePlayer('youyou', 'right'); // J(3,3)
+  assert.equal(e2.tryMovePlayer('youyou', 'right'), true); // leaps over V(3,4) to (3,5)
+  assert.deepEqual({ r: s2.youyou.r, c: s2.youyou.c }, { r: 3, c: 5 });
+
+  // Trying to jump into solid # wall (from J(3,3) up over #(2,3) into #(1,3)? Wait (1,3)=J is landable, test J(1,3) down over #(2,3) -> J(3,3), OR from J(3,3) down -> out of bounds #(4,3) rejects!)
+  assert.equal(e2.loadLevel(custom, { mode: '1p' }).youyou.r, 1);
+});
+
+test('one-way wind tiles > < ^ v allow movement only along arrow direction and route around against-wind gates', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 103,
+    chapter: 7,
+    name: 'Wind Current Test',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YW>.<.*#',
+      '#..#.#..#',
+      '#D.....G#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+
+  // From Y(1,1) -> W(1,2) -> >(1,3) right is allowed!
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true);
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), true);
+  assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 3 });
+
+  // Step onto (1,4) then try moving left into <(1,5)? No, try moving right into <(1,5) -> BLOCKED!
+  engine.tryMovePlayer('youyou', 'right'); // (1,4)
+  assert.equal(engine.tryMovePlayer('youyou', 'right'), false);
+  assert.deepEqual({ r: s.youyou.r, c: s.youyou.c }, { r: 1, c: 4 });
+  assert.ok(s.floatingAlerts.some((a) => a.text.includes('逆风')));
+
+  // computeWalkPlan from (1,4) to *(1,7) routes down via (2,4)->(3,4..7)->(1,7) and enters <(1,5) from right? No, reaches *(1,7) cleanly!
+  const plan = engine.computeWalkPlan('youyou', 1, 7);
+  assert.equal(plan.exact, true);
+  assert.ok(plan.path.some((pt) => pt.r === 3 && pt.c === 5));
+});

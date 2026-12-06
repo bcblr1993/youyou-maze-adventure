@@ -141,6 +141,8 @@ export function generateEndlessLevel(roundIndex = 1) {
     if (roundIndex >= 2) {
       const diamondCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.5)), 999);
       if (diamondCell) grid[diamondCell.r][diamondCell.c] = 'X';
+      const iceCell = pickFree(2, Math.max(4, Math.floor(goalCell.d * 0.6)));
+      if (iceCell) grid[iceCell.r][iceCell.c] = 'I';
     }
 
     const monsterCount = roundIndex >= 2 ? 2 : 1;
@@ -154,7 +156,7 @@ export function generateEndlessLevel(roundIndex = 1) {
 
     const level = {
       id: `endless-${roundIndex}`,
-      chapter: ((roundIndex - 1) % 5) + 1,
+      chapter: ((roundIndex - 1) % 8) + 1,
       name: `无限迷宫 #${roundIndex}`,
       introVoice: `随机冒险第${roundIndex}关！拿紫色魔法药水、电钻和手枪，找金钥匙过关哦！`,
       grid: grid.map((r) => r.join('')),
