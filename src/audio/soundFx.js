@@ -392,11 +392,24 @@ export class SoundFX {
     this._playTone({ freq: 1318.5, type: 'sine', duration: 0.14, gain: 0.16, delay: 0.04, harmonic: 0.15 });
   }
 
-  waterPour() {
-    this._playSoftNoise({ duration: 0.34, gain: 0.14, centerFreq: 920, q: 1.5 });
-    [392, 466.16, 554.37, 659.25].forEach((f, i) => {
-      this._playTone({ freq: f, endFreq: f * 1.18, type: 'sine', duration: 0.1, gain: 0.18, delay: i * 0.075, harmonic: 0.12 });
-    });
+  waterPour(layers = 1, targetFillAfter = 2) {
+    const count = Math.max(1, Math.min(4, layers));
+    const fillBoost = 1 + Math.max(0, targetFillAfter - 1) * 0.085;
+    this._playSoftNoise({ duration: 0.28 + count * 0.09, gain: 0.14, centerFreq: 860 * fillBoost, q: 1.5 });
+    const baseNotes = [392.0, 466.16, 554.37, 659.25, 783.99, 880.0];
+    const drops = count + 2;
+    for (let i = 0; i < drops; i++) {
+      const f = baseNotes[Math.min(baseNotes.length - 1, i)] * fillBoost;
+      this._playTone({
+        freq: f,
+        endFreq: f * 1.24,
+        type: 'sine',
+        duration: 0.095,
+        gain: 0.16,
+        delay: 0.06 + i * 0.065,
+        harmonic: 0.14
+      });
+    }
   }
 
   corkPop() {

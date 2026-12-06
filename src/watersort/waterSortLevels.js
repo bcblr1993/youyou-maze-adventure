@@ -1,10 +1,10 @@
 import { generateWaterSortPuzzle } from "./waterSortSolver.js";
 
 export const WATERSORT_THEMES = {
-  meadow: { name: "草莓新手台", emoji: "🍓", bgTop: "#fef9ef", bgBottom: "#fde68a" },
-  candy: { name: "彩虹糖果台", emoji: "🍭", bgTop: "#fdf2f8", bgBottom: "#fbcfe8" },
-  starlight: { name: "星辉炼金台", emoji: "🌟", bgTop: "#eef2ff", bgBottom: "#c7d2fe" },
-  royal: { name: "皇家魔药殿", emoji: "👑", bgTop: "#f5f3ff", bgBottom: "#ddd6fe" }
+  meadow: { name: "晨露果园台", emoji: "🌸", bgTop: "#fffbeb", bgBottom: "#dcfce7" },
+  candy: { name: "彩虹糖果坊", emoji: "🍭", bgTop: "#fff1f2", bgBottom: "#fce7f3" },
+  ocean: { name: "珊瑚海晶阁", emoji: "🌊", bgTop: "#ecfeff", bgBottom: "#cffafe" },
+  royal: { name: "星辰皇家殿", emoji: "👑", bgTop: "#f5f3ff", bgBottom: "#e0e7ff" }
 };
 
 export const WATERSORT_LEVELS = [
@@ -12,23 +12,23 @@ export const WATERSORT_LEVELS = [
     "id": 1,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 2,
-    "name": "草莓双色饮",
+    "name": "草莓柠檬杯",
     "par": 3,
-    "introVoice": "第1关草莓双色饮！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第1关草莓柠檬杯！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
-      [
-        "gold",
-        "gold",
-        "pink",
-        "pink"
-      ],
       [
         "pink",
         "pink",
         "gold",
         "gold"
+      ],
+      [
+        "gold",
+        "gold",
+        "pink",
+        "pink"
       ],
       []
     ]
@@ -37,11 +37,11 @@ export const WATERSORT_LEVELS = [
     "id": 2,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 2,
-    "name": "柠檬蓝莓汁",
+    "name": "双色果汁露",
     "par": 3,
-    "introVoice": "第2关柠檬蓝莓汁！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第2关双色果汁露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "pink",
@@ -62,29 +62,29 @@ export const WATERSORT_LEVELS = [
     "id": 3,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 3,
-    "name": "三色水果杯",
-    "par": 3,
-    "introVoice": "第3关三色水果杯！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "三味水果茶",
+    "par": 4,
+    "introVoice": "第3关三味水果茶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "sky",
-        "sky",
+        "gold",
+        "gold",
         "sky",
         "sky"
       ],
       [
-        "gold",
-        "gold",
         "pink",
-        "pink"
+        "pink",
+        "sky",
+        "sky"
       ],
       [
-        "gold",
-        "gold",
         "pink",
-        "pink"
+        "pink",
+        "gold",
+        "gold"
       ],
       [],
       []
@@ -94,11 +94,11 @@ export const WATERSORT_LEVELS = [
     "id": 4,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 3,
-    "name": "薄荷橘子茶",
+    "name": "彩虹气泡水",
     "par": 4,
-    "introVoice": "第4关薄荷橘子茶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第4关彩虹气泡水！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "gold",
@@ -109,14 +109,14 @@ export const WATERSORT_LEVELS = [
       [
         "pink",
         "pink",
-        "sky",
-        "sky"
-      ],
-      [
-        "pink",
-        "pink",
         "gold",
         "gold"
+      ],
+      [
+        "sky",
+        "sky",
+        "pink",
+        "pink"
       ],
       [],
       []
@@ -126,15 +126,15 @@ export const WATERSORT_LEVELS = [
     "id": 5,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 3,
-    "name": "彩虹气泡水",
-    "par": 3,
-    "introVoice": "第5关彩虹气泡水！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "薄荷甜橙汁",
+    "par": 4,
+    "introVoice": "第5关薄荷甜橙汁！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "gold",
+        "sky",
+        "sky",
         "pink",
         "pink"
       ],
@@ -147,8 +147,8 @@ export const WATERSORT_LEVELS = [
       [
         "sky",
         "sky",
-        "sky",
-        "sky"
+        "gold",
+        "gold"
       ],
       [],
       []
@@ -158,29 +158,35 @@ export const WATERSORT_LEVELS = [
     "id": 6,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
-    "numColors": 3,
-    "name": "奶油苏打瓶",
-    "par": 4,
-    "introVoice": "第6关奶油苏打瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "ageTag": "3-4岁启蒙",
+    "numColors": 4,
+    "name": "小熊调色盘",
+    "par": 9,
+    "introVoice": "第6关小熊调色盘！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "gold",
         "pink",
-        "pink"
-      ],
-      [
-        "sky",
-        "sky",
-        "pink",
-        "pink"
-      ],
-      [
-        "gold",
         "gold",
         "sky",
         "sky"
+      ],
+      [
+        "pink",
+        "pink",
+        "pink",
+        "mint"
+      ],
+      [
+        "sky",
+        "gold",
+        "gold",
+        "mint"
+      ],
+      [
+        "sky",
+        "gold",
+        "mint",
+        "mint"
       ],
       [],
       []
@@ -190,35 +196,35 @@ export const WATERSORT_LEVELS = [
     "id": 7,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 4,
-    "name": "四喜果汁露",
-    "par": 4,
-    "introVoice": "第7关四喜果汁露！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "四叶草鲜饮",
+    "par": 10,
+    "introVoice": "第7关四叶草鲜饮！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
+        "gold",
         "sky",
         "sky",
-        "mint",
-        "mint"
+        "pink"
       ],
       [
-        "mint",
-        "mint",
         "gold",
+        "sky",
+        "sky",
         "gold"
       ],
       [
-        "sky",
-        "sky",
         "gold",
-        "gold"
-      ],
-      [
-        "pink",
-        "pink",
+        "mint",
         "pink",
         "pink"
+      ],
+      [
+        "pink",
+        "mint",
+        "mint",
+        "mint"
       ],
       [],
       []
@@ -228,35 +234,35 @@ export const WATERSORT_LEVELS = [
     "id": 8,
     "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 4,
-    "name": "阳光鲜榨坊",
-    "par": 4,
-    "introVoice": "第8关阳光鲜榨坊！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "阳光果园露",
+    "par": 11,
+    "introVoice": "第8关阳光果园露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
-        "pink",
-        "sky",
+        "mint",
+        "mint",
+        "gold",
         "sky"
       ],
       [
-        "mint",
-        "mint",
-        "mint",
-        "mint"
-      ],
-      [
+        "sky",
+        "sky",
         "gold",
-        "gold",
-        "pink",
         "pink"
       ],
       [
-        "sky",
-        "sky",
+        "pink",
         "gold",
-        "gold"
+        "mint",
+        "pink"
+      ],
+      [
+        "gold",
+        "mint",
+        "sky",
+        "pink"
       ],
       [],
       []
@@ -264,37 +270,37 @@ export const WATERSORT_LEVELS = [
   },
   {
     "id": 9,
-    "tier": 2,
+    "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 4,
-    "name": "小熊魔法瓶",
-    "par": 10,
-    "introVoice": "第9关小熊魔法瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "蜜糖彩虹瓶",
+    "par": 11,
+    "introVoice": "第9关蜜糖彩虹瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "gold",
         "pink",
-        "mint"
-      ],
-      [
-        "sky",
+        "pink",
         "mint",
-        "pink",
         "mint"
       ],
       [
         "pink",
-        "gold",
-        "gold",
-        "pink"
+        "sky",
+        "mint",
+        "gold"
       ],
       [
+        "sky",
+        "gold",
         "mint",
+        "gold"
+      ],
+      [
+        "pink",
         "sky",
         "sky",
-        "sky"
+        "gold"
       ],
       [],
       []
@@ -302,37 +308,37 @@ export const WATERSORT_LEVELS = [
   },
   {
     "id": 10,
-    "tier": 2,
+    "tier": 1,
     "theme": "meadow",
-    "ageTag": "3-4岁入门",
+    "ageTag": "3-4岁启蒙",
     "numColors": 4,
-    "name": "花朵调色盘",
-    "par": 15,
-    "introVoice": "第10关花朵调色盘！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "花朵魔法瓶",
+    "par": 11,
+    "introVoice": "第10关花朵魔法瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
-        "gold",
         "sky",
-        "mint"
+        "sky",
+        "mint",
+        "pink"
       ],
       [
         "pink",
         "mint",
-        "pink",
+        "mint",
         "gold"
       ],
       [
-        "pink",
+        "gold",
         "sky",
         "mint",
-        "sky"
+        "pink"
       ],
       [
-        "gold",
         "sky",
+        "pink",
         "gold",
-        "mint"
+        "gold"
       ],
       [],
       []
@@ -343,34 +349,40 @@ export const WATERSORT_LEVELS = [
     "tier": 2,
     "theme": "candy",
     "ageTag": "4-5岁进阶",
-    "numColors": 4,
-    "name": "糖霜甜心杯",
-    "par": 8,
-    "introVoice": "第11关糖霜甜心杯！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 5,
+    "name": "草莓棉花糖",
+    "par": 14,
+    "introVoice": "第11关草莓棉花糖！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "sky",
+        "gold",
         "sky",
         "pink",
         "pink"
       ],
       [
+        "mint",
         "sky",
-        "pink",
-        "pink",
+        "grape",
         "mint"
       ],
       [
         "gold",
-        "gold",
-        "gold",
-        "mint"
+        "mint",
+        "pink",
+        "gold"
       ],
       [
+        "grape",
+        "grape",
         "mint",
-        "mint",
+        "pink"
+      ],
+      [
+        "sky",
+        "sky",
         "gold",
-        "sky"
+        "grape"
       ],
       [],
       []
@@ -381,34 +393,40 @@ export const WATERSORT_LEVELS = [
     "tier": 2,
     "theme": "candy",
     "ageTag": "4-5岁进阶",
-    "numColors": 4,
-    "name": "棉花糖气泡",
-    "par": 12,
-    "introVoice": "第12关棉花糖气泡！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 5,
+    "name": "双色奶昔瓶",
+    "par": 15,
+    "introVoice": "第12关双色奶昔瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "mint",
         "gold",
-        "gold",
-        "sky"
+        "sky",
+        "grape"
+      ],
+      [
+        "grape",
+        "mint",
+        "pink",
+        "gold"
       ],
       [
         "sky",
-        "pink",
         "gold",
-        "pink"
+        "mint",
+        "gold"
       ],
       [
-        "mint",
-        "mint",
-        "pink",
-        "sky"
-      ],
-      [
-        "pink",
-        "gold",
+        "sky",
+        "grape",
         "sky",
         "mint"
+      ],
+      [
+        "pink",
+        "pink",
+        "pink",
+        "grape"
       ],
       [],
       []
@@ -420,38 +438,38 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 5,
-    "name": "蓝莓葡萄露",
-    "par": 18,
-    "introVoice": "第13关蓝莓葡萄露！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "五彩果冻露",
+    "par": 16,
+    "introVoice": "第13关五彩果冻露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "gold",
-        "mint",
         "sky",
-        "gold"
-      ],
-      [
-        "pink",
-        "grape",
-        "mint",
+        "sky",
         "sky"
       ],
       [
+        "gold",
+        "grape",
         "pink",
+        "mint"
+      ],
+      [
         "grape",
         "gold",
+        "mint",
+        "gold"
+      ],
+      [
+        "mint",
+        "pink",
+        "grape",
         "pink"
       ],
       [
-        "grape",
-        "mint",
-        "sky",
-        "grape"
-      ],
-      [
-        "gold",
         "sky",
         "pink",
+        "grape",
         "mint"
       ],
       [],
@@ -464,39 +482,39 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 5,
-    "name": "五彩果冻瓶",
-    "par": 14,
-    "introVoice": "第14关五彩果冻瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "葡萄跳跳糖",
+    "par": 16,
+    "introVoice": "第14关葡萄跳跳糖！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "mint",
+        "pink",
+        "grape",
+        "sky",
+        "sky"
+      ],
+      [
+        "grape",
+        "gold",
+        "sky",
+        "pink"
+      ],
+      [
+        "grape",
         "grape",
         "mint",
         "pink"
       ],
       [
         "mint",
-        "grape",
-        "pink",
-        "gold"
+        "gold",
+        "mint",
+        "sky"
       ],
       [
+        "gold",
+        "gold",
         "pink",
-        "gold",
-        "gold",
-        "pink"
-      ],
-      [
-        "sky",
-        "sky",
-        "grape",
         "mint"
-      ],
-      [
-        "grape",
-        "sky",
-        "sky",
-        "gold"
       ],
       [],
       []
@@ -507,40 +525,46 @@ export const WATERSORT_LEVELS = [
     "tier": 2,
     "theme": "candy",
     "ageTag": "4-5岁进阶",
-    "numColors": 5,
-    "name": "跳跳糖药水",
-    "par": 15,
-    "introVoice": "第15关跳跳糖药水！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 6,
+    "name": "奶油糖霜台",
+    "par": 17,
+    "introVoice": "第15关奶油糖霜台！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "sky",
-        "sky",
+        "tangerine",
+        "mint",
         "grape",
         "sky"
       ],
       [
-        "grape",
-        "pink",
         "mint",
-        "mint"
-      ],
-      [
-        "mint",
-        "grape",
         "gold",
-        "sky"
-      ],
-      [
         "pink",
-        "mint",
-        "grape",
         "pink"
       ],
       [
+        "mint",
         "gold",
-        "gold",
+        "grape",
+        "sky"
+      ],
+      [
+        "grape",
+        "sky",
+        "sky",
+        "tangerine"
+      ],
+      [
         "pink",
-        "gold"
+        "pink",
+        "gold",
+        "grape"
+      ],
+      [
+        "gold",
+        "tangerine",
+        "tangerine",
+        "mint"
       ],
       [],
       []
@@ -551,39 +575,45 @@ export const WATERSORT_LEVELS = [
     "tier": 2,
     "theme": "candy",
     "ageTag": "4-5岁进阶",
-    "numColors": 5,
-    "name": "奶油蛋糕台",
-    "par": 17,
-    "introVoice": "第16关奶油蛋糕台！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 6,
+    "name": "六色甜品杯",
+    "par": 18,
+    "introVoice": "第16关六色甜品杯！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
         "sky",
+        "mint",
+        "sky",
+        "gold"
+      ],
+      [
+        "grape",
+        "mint",
+        "pink",
+        "mint"
+      ],
+      [
+        "grape",
+        "tangerine",
+        "pink",
+        "mint"
+      ],
+      [
+        "sky",
+        "tangerine",
         "gold",
+        "gold"
+      ],
+      [
+        "tangerine",
+        "tangerine",
+        "grape",
         "sky"
       ],
       [
         "grape",
-        "mint",
-        "grape",
-        "pink"
-      ],
-      [
-        "grape",
         "pink",
-        "mint",
-        "grape"
-      ],
-      [
-        "mint",
-        "gold",
-        "mint",
-        "sky"
-      ],
-      [
-        "gold",
         "pink",
-        "sky",
         "gold"
       ],
       [],
@@ -596,45 +626,45 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 6,
-    "name": "六色梦幻屋",
-    "par": 20,
-    "introVoice": "第17关六色梦幻屋！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "梦幻棒棒糖",
+    "par": 19,
+    "introVoice": "第17关梦幻棒棒糖！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "sky",
-        "mint",
-        "grape",
-        "gold"
-      ],
-      [
-        "grape",
-        "tangerine",
-        "tangerine",
-        "gold"
-      ],
-      [
-        "mint",
-        "pink",
-        "mint",
-        "tangerine"
-      ],
-      [
-        "mint",
-        "tangerine",
         "gold",
-        "gold"
+        "mint",
+        "mint",
+        "pink"
       ],
       [
+        "gold",
         "sky",
-        "grape",
-        "pink",
+        "gold",
         "grape"
       ],
       [
+        "tangerine",
+        "tangerine",
+        "gold",
+        "mint"
+      ],
+      [
+        "tangerine",
         "pink",
-        "sky",
-        "sky",
+        "mint",
         "pink"
+      ],
+      [
+        "sky",
+        "grape",
+        "pink",
+        "sky"
+      ],
+      [
+        "sky",
+        "grape",
+        "grape",
+        "tangerine"
       ],
       [],
       []
@@ -646,45 +676,45 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 6,
-    "name": "彩虹软糖阵",
-    "par": 21,
-    "introVoice": "第18关彩虹软糖阵！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "蜂蜜苏打瓶",
+    "par": 19,
+    "introVoice": "第18关蜂蜜苏打瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
+        "mint",
         "tangerine",
+        "mint",
+        "pink"
+      ],
+      [
+        "grape",
+        "pink",
+        "tangerine",
+        "pink"
+      ],
+      [
+        "sky",
+        "sky",
+        "grape",
+        "grape"
+      ],
+      [
+        "gold",
+        "tangerine",
+        "pink",
+        "mint"
+      ],
+      [
+        "gold",
         "gold",
         "grape",
         "sky"
       ],
       [
+        "sky",
+        "gold",
         "mint",
-        "mint",
-        "tangerine",
-        "pink"
-      ],
-      [
-        "tangerine",
-        "grape",
-        "gold",
-        "pink"
-      ],
-      [
-        "pink",
-        "gold",
-        "gold",
-        "grape"
-      ],
-      [
-        "sky",
-        "tangerine",
-        "sky",
-        "mint"
-      ],
-      [
-        "pink",
-        "grape",
-        "sky",
-        "mint"
+        "tangerine"
       ],
       [],
       []
@@ -696,44 +726,44 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 6,
-    "name": "甜品调酒师",
+    "name": "樱桃波波饮",
     "par": 19,
-    "introVoice": "第19关甜品调酒师！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第19关樱桃波波饮！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "grape",
-        "grape",
+        "tangerine",
+        "sky",
         "pink",
-        "tangerine"
-      ],
-      [
-        "gold",
-        "grape",
-        "mint",
-        "sky"
+        "gold"
       ],
       [
         "sky",
-        "gold",
+        "pink",
+        "pink",
+        "grape"
+      ],
+      [
+        "sky",
         "mint",
-        "sky"
+        "gold",
+        "gold"
       ],
       [
         "pink",
+        "gold",
         "grape",
+        "grape"
+      ],
+      [
+        "mint",
         "tangerine",
+        "mint",
         "tangerine"
       ],
       [
-        "pink",
+        "grape",
+        "sky",
         "tangerine",
-        "gold",
-        "sky"
-      ],
-      [
-        "gold",
-        "pink",
-        "mint",
         "mint"
       ],
       [],
@@ -746,45 +776,45 @@ export const WATERSORT_LEVELS = [
     "theme": "candy",
     "ageTag": "4-5岁进阶",
     "numColors": 6,
-    "name": "糖果大炼金",
-    "par": 16,
-    "introVoice": "第20关糖果大炼金！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "糖果调酒师",
+    "par": 20,
+    "introVoice": "第20关糖果调酒师！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
+        "pink",
         "mint",
         "gold",
-        "mint",
-        "gold"
-      ],
-      [
-        "sky",
-        "grape",
-        "tangerine",
         "grape"
       ],
       [
         "sky",
-        "pink",
         "tangerine",
+        "mint",
+        "mint"
+      ],
+      [
+        "gold",
+        "pink",
+        "sky",
         "sky"
       ],
       [
         "grape",
+        "mint",
         "gold",
-        "tangerine",
         "tangerine"
       ],
       [
-        "gold",
-        "pink",
-        "pink",
+        "grape",
+        "tangerine",
+        "sky",
         "pink"
       ],
       [
-        "mint",
-        "mint",
-        "sky",
-        "grape"
+        "pink",
+        "gold",
+        "grape",
+        "tangerine"
       ],
       [],
       []
@@ -793,48 +823,54 @@ export const WATERSORT_LEVELS = [
   {
     "id": 21,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
-    "numColors": 6,
-    "name": "银河双星露",
-    "par": 18,
-    "introVoice": "第21关银河双星露！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 7,
+    "name": "珊瑚浅海露",
+    "par": 21,
+    "introVoice": "第21关珊瑚浅海露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
-        "tangerine",
-        "gold",
+        "cobalt",
+        "mint",
+        "sky",
         "gold"
       ],
       [
-        "grape",
+        "sky",
+        "cobalt",
         "tangerine",
-        "sky",
-        "mint"
-      ],
-      [
-        "gold",
-        "sky",
-        "gold",
-        "mint"
-      ],
-      [
-        "pink",
-        "pink",
-        "grape",
         "tangerine"
       ],
       [
-        "sky",
-        "tangerine",
         "mint",
-        "mint"
+        "grape",
+        "grape",
+        "cobalt"
       ],
       [
-        "sky",
-        "grape",
+        "tangerine",
         "pink",
+        "grape",
+        "pink"
+      ],
+      [
+        "gold",
+        "gold",
+        "sky",
         "grape"
+      ],
+      [
+        "tangerine",
+        "sky",
+        "mint",
+        "gold"
+      ],
+      [
+        "cobalt",
+        "pink",
+        "pink",
+        "mint"
       ],
       [],
       []
@@ -843,46 +879,52 @@ export const WATERSORT_LEVELS = [
   {
     "id": 22,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
-    "numColors": 6,
-    "name": "流星许可瓶",
-    "par": 23,
-    "introVoice": "第22关流星许可瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 7,
+    "name": "蓝鲸珍珠瓶",
+    "par": 22,
+    "introVoice": "第22关蓝鲸珍珠瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "pink",
-        "grape",
         "tangerine",
-        "gold"
+        "cobalt",
+        "mint"
       ],
       [
+        "cobalt",
+        "mint",
         "gold",
-        "tangerine",
-        "sky",
         "grape"
       ],
       [
-        "grape",
-        "mint",
         "gold",
-        "pink"
+        "gold",
+        "cobalt",
+        "sky"
       ],
       [
         "mint",
+        "pink",
         "grape",
+        "gold"
+      ],
+      [
+        "tangerine",
+        "cobalt",
         "tangerine",
         "mint"
       ],
       [
-        "sky",
+        "grape",
         "pink",
-        "gold",
-        "pink"
+        "pink",
+        "sky"
       ],
       [
+        "grape",
         "sky",
-        "mint",
         "tangerine",
         "sky"
       ],
@@ -893,54 +935,54 @@ export const WATERSORT_LEVELS = [
   {
     "id": 23,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 7,
-    "name": "七彩星尘瓶",
-    "par": 22,
-    "introVoice": "第23关七彩星尘瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "七彩海星饮",
+    "par": 24,
+    "introVoice": "第23关七彩海星饮！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "pink",
         "tangerine",
-        "mint"
+        "grape",
+        "tangerine",
+        "pink"
       ],
       [
+        "gold",
+        "sky",
         "grape",
-        "grape",
-        "tangerine",
-        "cobalt"
+        "pink"
+      ],
+      [
+        "gold",
+        "gold",
+        "cobalt",
+        "tangerine"
       ],
       [
         "sky",
-        "grape",
-        "gold",
-        "sky"
-      ],
-      [
-        "pink",
+        "cobalt",
         "sky",
-        "pink",
         "grape"
       ],
       [
-        "tangerine",
-        "tangerine",
-        "cobalt",
-        "mint"
-      ],
-      [
-        "cobalt",
         "mint",
-        "gold",
-        "sky"
-      ],
-      [
-        "gold",
         "mint",
-        "cobalt",
+        "sky",
         "pink"
+      ],
+      [
+        "mint",
+        "pink",
+        "mint",
+        "cobalt"
+      ],
+      [
+        "gold",
+        "grape",
+        "tangerine",
+        "cobalt"
       ],
       [],
       []
@@ -949,53 +991,53 @@ export const WATERSORT_LEVELS = [
   {
     "id": 24,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 7,
-    "name": "极光魔药台",
-    "par": 26,
-    "introVoice": "第24关极光魔药台！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "贝壳微风水",
+    "par": 25,
+    "introVoice": "第24关贝壳微风水！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
+        "pink",
         "tangerine",
-        "mint",
+        "pink",
         "grape"
       ],
       [
+        "gold",
+        "mint",
         "cobalt",
+        "grape"
+      ],
+      [
+        "gold",
+        "cobalt",
+        "pink",
+        "grape"
+      ],
+      [
+        "gold",
+        "sky",
         "grape",
+        "tangerine"
+      ],
+      [
+        "sky",
+        "mint",
         "tangerine",
         "sky"
       ],
       [
-        "pink",
-        "cobalt",
-        "grape",
-        "sky"
-      ],
-      [
-        "pink",
         "gold",
         "cobalt",
-        "sky"
-      ],
-      [
-        "mint",
-        "pink",
-        "gold",
-        "tangerine"
-      ],
-      [
         "cobalt",
-        "mint",
+        "mint"
+      ],
+      [
+        "tangerine",
+        "pink",
         "sky",
-        "tangerine"
-      ],
-      [
-        "gold",
-        "grape",
-        "pink",
         "mint"
       ],
       [],
@@ -1005,54 +1047,54 @@ export const WATERSORT_LEVELS = [
   {
     "id": 25,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 7,
-    "name": "木星果冻露",
-    "par": 23,
-    "introVoice": "第25关木星果冻露！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "深海荧光瓶",
+    "par": 25,
+    "introVoice": "第25关深海荧光瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "grape",
-        "tangerine",
-        "pink",
-        "pink"
-      ],
-      [
-        "sky",
-        "sky",
         "mint",
-        "cobalt"
-      ],
-      [
         "pink",
-        "grape",
-        "cobalt",
-        "cobalt"
-      ],
-      [
-        "sky",
-        "tangerine",
-        "sky",
+        "gold",
         "tangerine"
       ],
       [
+        "sky",
         "tangerine",
+        "sky",
+        "grape"
+      ],
+      [
+        "sky",
+        "pink",
+        "mint",
+        "tangerine"
+      ],
+      [
+        "pink",
+        "cobalt",
+        "tangerine",
+        "grape"
+      ],
+      [
+        "gold",
+        "cobalt",
+        "sky",
+        "cobalt"
+      ],
+      [
+        "grape",
+        "gold",
+        "mint",
+        "gold"
+      ],
+      [
         "grape",
         "mint",
-        "gold"
-      ],
-      [
         "cobalt",
-        "mint",
-        "pink",
-        "gold"
-      ],
-      [
-        "gold",
-        "mint",
-        "gold",
-        "grape"
+        "pink"
       ],
       [],
       []
@@ -1061,53 +1103,59 @@ export const WATERSORT_LEVELS = [
   {
     "id": 26,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
-    "numColors": 7,
-    "name": "星座实验室",
+    "numColors": 8,
+    "name": "水母霓虹露",
     "par": 25,
-    "introVoice": "第26关星座实验室！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第26关水母霓虹露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "tangerine",
         "pink",
-        "pink",
-        "sky"
-      ],
-      [
-        "cobalt",
-        "grape",
-        "gold",
-        "grape"
-      ],
-      [
-        "sky",
-        "pink",
-        "cobalt",
-        "grape"
-      ],
-      [
-        "gold",
-        "tangerine",
-        "gold",
-        "grape"
-      ],
-      [
-        "tangerine",
         "mint",
+        "magenta",
+        "grape"
+      ],
+      [
         "pink",
+        "sky",
+        "magenta",
         "gold"
       ],
       [
-        "cobalt",
+        "mint",
+        "mint",
+        "grape",
+        "gold"
+      ],
+      [
+        "gold",
+        "tangerine",
+        "magenta",
+        "grape"
+      ],
+      [
         "sky",
         "mint",
+        "tangerine",
+        "magenta"
+      ],
+      [
+        "pink",
+        "grape",
+        "tangerine",
+        "cobalt"
+      ],
+      [
+        "sky",
+        "cobalt",
+        "pink",
         "sky"
       ],
       [
         "cobalt",
-        "mint",
-        "mint",
+        "cobalt",
+        "gold",
         "tangerine"
       ],
       [],
@@ -1117,59 +1165,59 @@ export const WATERSORT_LEVELS = [
   {
     "id": 27,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 8,
-    "name": "八色星辰瓶",
-    "par": 26,
-    "introVoice": "第27关八色星辰瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "极光八色瓶",
+    "par": 27,
+    "introVoice": "第27关极光八色瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
+        "magenta",
         "mint",
-        "pink",
-        "gold"
+        "mint",
+        "pink"
       ],
       [
-        "tangerine",
         "pink",
         "magenta",
-        "magenta"
-      ],
-      [
-        "tangerine",
-        "cobalt",
-        "tangerine",
+        "grape",
         "sky"
       ],
       [
-        "magenta",
-        "grape",
         "cobalt",
+        "sky",
+        "mint",
+        "tangerine"
+      ],
+      [
+        "tangerine",
+        "cobalt",
+        "gold",
+        "tangerine"
+      ],
+      [
+        "cobalt",
+        "tangerine",
+        "sky",
         "mint"
       ],
       [
         "grape",
-        "sky",
-        "tangerine",
-        "gold"
-      ],
-      [
-        "mint",
-        "mint",
-        "sky",
-        "grape"
-      ],
-      [
-        "sky",
+        "gold",
         "magenta",
-        "pink",
-        "gold"
+        "pink"
       ],
       [
-        "cobalt",
-        "pink",
+        "gold",
+        "gold",
         "grape",
+        "sky"
+      ],
+      [
+        "grape",
+        "pink",
+        "magenta",
         "cobalt"
       ],
       [],
@@ -1179,59 +1227,59 @@ export const WATERSORT_LEVELS = [
   {
     "id": 28,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 8,
-    "name": "银河调香师",
-    "par": 28,
-    "introVoice": "第28关银河调香师！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "潮汐宝石茶",
+    "par": 27,
+    "introVoice": "第28关潮汐宝石茶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "magenta",
-        "pink",
+        "grape",
+        "gold",
+        "grape",
+        "tangerine"
+      ],
+      [
+        "tangerine",
         "sky",
-        "mint"
-      ],
-      [
-        "grape",
-        "mint",
-        "gold",
-        "magenta"
-      ],
-      [
-        "gold",
-        "cobalt",
-        "grape",
+        "tangerine",
         "cobalt"
       ],
       [
-        "tangerine",
-        "mint",
+        "grape",
         "sky",
-        "gold"
-      ],
-      [
-        "pink",
-        "pink",
-        "tangerine",
-        "grape"
-      ],
-      [
         "gold",
+        "mint"
+      ],
+      [
         "sky",
+        "gold",
+        "mint",
+        "cobalt"
+      ],
+      [
+        "grape",
         "pink",
+        "magenta",
+        "pink"
+      ],
+      [
+        "cobalt",
+        "tangerine",
+        "gold",
+        "sky"
+      ],
+      [
+        "mint",
+        "mint",
+        "magenta",
         "magenta"
       ],
       [
         "magenta",
-        "tangerine",
-        "cobalt",
-        "grape"
-      ],
-      [
-        "mint",
-        "sky",
-        "tangerine",
+        "pink",
+        "pink",
         "cobalt"
       ],
       [],
@@ -1241,60 +1289,60 @@ export const WATERSORT_LEVELS = [
   {
     "id": 29,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 8,
-    "name": "彗星魔力水",
-    "par": 25,
-    "introVoice": "第29关彗星魔力水！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "人鱼魔法露",
+    "par": 28,
+    "introVoice": "第29关人鱼魔法露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "grape",
         "pink",
-        "mint"
-      ],
-      [
-        "mint",
-        "mint",
-        "cobalt",
-        "tangerine"
-      ],
-      [
-        "sky",
-        "grape",
-        "cobalt",
+        "magenta",
+        "magenta",
         "sky"
       ],
       [
         "tangerine",
-        "magenta",
+        "pink",
         "grape",
-        "magenta"
+        "tangerine"
       ],
       [
-        "cobalt",
-        "pink",
-        "pink",
-        "pink"
-      ],
-      [
+        "grape",
         "gold",
-        "gold",
-        "tangerine",
+        "pink",
         "gold"
       ],
       [
+        "mint",
         "sky",
+        "magenta",
+        "sky"
+      ],
+      [
         "tangerine",
-        "cobalt",
-        "magenta"
+        "mint",
+        "grape",
+        "cobalt"
       ],
       [
         "sky",
         "grape",
         "magenta",
-        "mint"
+        "cobalt"
+      ],
+      [
+        "mint",
+        "tangerine",
+        "cobalt",
+        "gold"
+      ],
+      [
+        "pink",
+        "cobalt",
+        "mint",
+        "gold"
       ],
       [],
       []
@@ -1303,60 +1351,60 @@ export const WATERSORT_LEVELS = [
   {
     "id": 30,
     "tier": 3,
-    "theme": "starlight",
+    "theme": "ocean",
     "ageTag": "5-7岁动脑",
     "numColors": 8,
-    "name": "璀璨星辉殿",
-    "par": 27,
-    "introVoice": "第30关璀璨星辉殿！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "海洋协奏曲",
+    "par": 30,
+    "introVoice": "第30关海洋协奏曲！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
-        "cobalt",
         "magenta",
-        "mint"
+        "mint",
+        "cobalt",
+        "tangerine"
       ],
       [
         "pink",
-        "sky",
+        "tangerine",
+        "pink",
+        "tangerine"
+      ],
+      [
+        "gold",
+        "grape",
         "sky",
         "gold"
       ],
       [
-        "grape",
         "mint",
-        "gold",
-        "sky"
-      ],
-      [
         "magenta",
-        "gold",
-        "grape",
-        "pink"
+        "magenta",
+        "cobalt"
       ],
       [
-        "cobalt",
+        "mint",
+        "grape",
         "pink",
-        "grape",
-        "tangerine"
-      ],
-      [
-        "tangerine",
-        "magenta",
-        "tangerine",
         "grape"
       ],
       [
-        "gold",
-        "tangerine",
+        "cobalt",
         "sky",
-        "mint"
+        "mint",
+        "gold"
       ],
       [
+        "pink",
+        "sky",
+        "grape",
+        "magenta"
+      ],
+      [
+        "tangerine",
+        "gold",
         "cobalt",
-        "magenta",
-        "mint",
-        "cobalt"
+        "sky"
       ],
       [],
       []
@@ -1367,58 +1415,64 @@ export const WATERSORT_LEVELS = [
     "tier": 4,
     "theme": "royal",
     "ageTag": "6-8岁大师",
-    "numColors": 8,
-    "name": "宝石晶簇瓶",
-    "par": 24,
-    "introVoice": "第31关宝石晶簇瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 9,
+    "name": "紫晶炼金台",
+    "par": 30,
+    "introVoice": "第31关紫晶炼金台！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "cobalt",
-        "grape",
         "magenta",
-        "grape"
+        "cobalt",
+        "sky",
+        "cobalt"
       ],
       [
-        "mint",
-        "tangerine",
-        "tangerine",
+        "sky",
+        "grape",
+        "sky",
         "mint"
       ],
       [
-        "magenta",
-        "tangerine",
-        "sky",
-        "pink"
-      ],
-      [
-        "gold",
-        "cobalt",
-        "grape",
-        "cobalt"
-      ],
-      [
-        "mint",
         "pink",
-        "sky",
-        "cobalt"
-      ],
-      [
         "mint",
-        "magenta",
-        "sky",
+        "tangerine",
         "tangerine"
       ],
       [
-        "grape",
-        "gold",
         "pink",
-        "pink"
+        "cobalt",
+        "grape",
+        "magenta"
       ],
       [
+        "magenta",
         "sky",
         "gold",
+        "lime"
+      ],
+      [
+        "pink",
+        "grape",
+        "mint",
+        "mint"
+      ],
+      [
+        "lime",
         "gold",
-        "magenta"
+        "pink",
+        "tangerine"
+      ],
+      [
+        "cobalt",
+        "magenta",
+        "gold",
+        "lime"
+      ],
+      [
+        "lime",
+        "grape",
+        "gold",
+        "tangerine"
       ],
       [],
       []
@@ -1429,58 +1483,64 @@ export const WATERSORT_LEVELS = [
     "tier": 4,
     "theme": "royal",
     "ageTag": "6-8岁大师",
-    "numColors": 8,
-    "name": "紫晶炼金室",
-    "par": 24,
-    "introVoice": "第32关紫晶炼金室！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 9,
+    "name": "星月精灵露",
+    "par": 30,
+    "introVoice": "第32关星月精灵露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "tangerine",
-        "sky",
-        "grape",
-        "mint"
-      ],
-      [
-        "sky",
-        "cobalt",
-        "mint",
+        "lime",
+        "gold",
+        "magenta",
         "magenta"
       ],
       [
-        "cobalt",
-        "pink",
-        "cobalt",
-        "gold"
-      ],
-      [
-        "magenta",
         "grape",
-        "magenta",
+        "gold",
+        "sky",
         "grape"
       ],
       [
         "mint",
-        "mint",
-        "magenta",
-        "pink"
+        "grape",
+        "tangerine",
+        "sky"
       ],
       [
+        "mint",
+        "grape",
+        "sky",
+        "lime"
+      ],
+      [
+        "lime",
+        "gold",
         "tangerine",
-        "tangerine",
-        "pink",
+        "cobalt"
+      ],
+      [
+        "lime",
+        "cobalt",
+        "cobalt",
         "tangerine"
       ],
       [
         "gold",
+        "pink",
         "sky",
-        "sky",
-        "cobalt"
+        "magenta"
       ],
       [
         "pink",
-        "gold",
-        "grape",
-        "gold"
+        "magenta",
+        "tangerine",
+        "pink"
+      ],
+      [
+        "cobalt",
+        "mint",
+        "mint",
+        "pink"
       ],
       [],
       []
@@ -1492,63 +1552,63 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 9,
-    "name": "九色精灵水",
+    "name": "九色翡翠瓶",
     "par": 31,
-    "introVoice": "第33关九色精灵水！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第33关九色翡翠瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "sky",
-        "gold",
-        "grape",
-        "grape"
-      ],
-      [
-        "mint",
-        "gold",
+        "lime",
         "cobalt",
+        "sky",
         "tangerine"
       ],
       [
-        "grape",
-        "sky",
-        "cobalt",
-        "pink"
-      ],
-      [
-        "tangerine",
-        "lime",
         "mint",
-        "mint"
-      ],
-      [
-        "magenta",
         "gold",
-        "lime",
+        "cobalt",
         "magenta"
       ],
       [
-        "cobalt",
-        "pink",
-        "cobalt",
-        "grape"
-      ],
-      [
+        "grape",
+        "mint",
         "magenta",
-        "sky",
-        "tangerine",
-        "lime"
+        "gold"
       ],
       [
-        "pink",
+        "grape",
+        "tangerine",
+        "magenta",
+        "cobalt"
+      ],
+      [
+        "mint",
+        "sky",
+        "magenta",
+        "tangerine"
+      ],
+      [
+        "sky",
+        "grape",
         "lime",
+        "gold"
+      ],
+      [
+        "lime",
+        "mint",
         "pink",
         "sky"
       ],
       [
-        "gold",
-        "mint",
-        "magenta",
+        "cobalt",
+        "pink",
+        "pink",
         "tangerine"
+      ],
+      [
+        "grape",
+        "pink",
+        "lime",
+        "gold"
       ],
       [],
       []
@@ -1560,63 +1620,63 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 9,
-    "name": "翡翠皇家瓶",
+    "name": "月光宝盒饮",
     "par": 31,
-    "introVoice": "第34关翡翠皇家瓶！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第34关月光宝盒饮！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
+        "magenta",
         "tangerine",
         "cobalt",
-        "mint",
-        "sky"
+        "pink"
       ],
       [
         "cobalt",
-        "gold",
-        "lime",
-        "magenta"
-      ],
-      [
-        "gold",
         "pink",
-        "grape",
+        "tangerine",
         "sky"
       ],
       [
         "magenta",
+        "mint",
         "magenta",
-        "gold",
-        "pink"
-      ],
-      [
-        "mint",
-        "sky",
-        "gold",
-        "tangerine"
-      ],
-      [
-        "grape",
-        "lime",
-        "cobalt",
-        "tangerine"
-      ],
-      [
-        "cobalt",
-        "lime",
-        "mint",
-        "pink"
-      ],
-      [
-        "sky",
-        "grape",
-        "mint",
-        "pink"
+        "grape"
       ],
       [
         "magenta",
+        "mint",
+        "lime",
+        "lime"
+      ],
+      [
+        "gold",
+        "mint",
+        "mint",
+        "grape"
+      ],
+      [
+        "pink",
         "lime",
         "grape",
-        "tangerine"
+        "gold"
+      ],
+      [
+        "tangerine",
+        "sky",
+        "grape",
+        "cobalt"
+      ],
+      [
+        "cobalt",
+        "sky",
+        "gold",
+        "lime"
+      ],
+      [
+        "sky",
+        "tangerine",
+        "gold",
+        "pink"
       ],
       [],
       []
@@ -1628,63 +1688,63 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 9,
-    "name": "神秘炼金术",
+    "name": "皇家魔药师",
     "par": 33,
-    "introVoice": "第35关神秘炼金术！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "introVoice": "第35关皇家魔药师！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "mint",
-        "tangerine",
-        "grape",
-        "sky"
-      ],
-      [
         "lime",
-        "gold",
-        "mint",
+        "cobalt",
+        "sky",
         "tangerine"
       ],
       [
-        "sky",
-        "tangerine",
-        "grape",
-        "magenta"
+        "magenta",
+        "pink",
+        "magenta",
+        "lime"
       ],
       [
-        "cobalt",
-        "pink",
-        "cobalt",
+        "gold",
+        "lime",
+        "magenta",
         "gold"
       ],
       [
-        "cobalt",
         "sky",
+        "pink",
+        "gold",
+        "sky"
+      ],
+      [
+        "grape",
+        "pink",
+        "cobalt",
+        "grape"
+      ],
+      [
+        "sky",
+        "mint",
         "pink",
         "grape"
       ],
       [
-        "lime",
-        "pink",
         "tangerine",
-        "magenta"
+        "magenta",
+        "lime",
+        "gold"
       ],
       [
-        "pink",
-        "magenta",
+        "tangerine",
+        "mint",
         "cobalt",
         "mint"
       ],
       [
-        "lime",
-        "gold",
-        "sky",
-        "magenta"
-      ],
-      [
-        "gold",
-        "grape",
-        "lime",
-        "mint"
+        "mint",
+        "tangerine",
+        "cobalt",
+        "grape"
       ],
       [],
       []
@@ -1695,64 +1755,70 @@ export const WATERSORT_LEVELS = [
     "tier": 4,
     "theme": "royal",
     "ageTag": "6-8岁大师",
-    "numColors": 9,
-    "name": "王冠魔法水",
-    "par": 30,
-    "introVoice": "第36关王冠魔法水！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "numColors": 10,
+    "name": "银河十全露",
+    "par": 35,
+    "introVoice": "第36关银河十全露！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "gold",
-        "tangerine",
-        "tangerine",
-        "sky"
-      ],
-      [
-        "lime",
-        "pink",
-        "grape",
-        "pink"
-      ],
-      [
-        "mint",
-        "gold",
-        "grape",
-        "grape"
-      ],
-      [
-        "magenta",
-        "grape",
-        "gold",
-        "tangerine"
-      ],
-      [
-        "lime",
-        "cobalt",
-        "cobalt",
-        "lime"
-      ],
-      [
         "sky",
-        "tangerine",
-        "magenta",
-        "magenta"
-      ],
-      [
-        "sky",
-        "pink",
         "mint",
+        "pink",
         "cobalt"
       ],
       [
-        "mint",
-        "magenta",
+        "grape",
+        "lime",
         "cobalt",
         "gold"
       ],
       [
         "lime",
-        "mint",
+        "cobalt",
+        "teal",
+        "gold"
+      ],
+      [
+        "tangerine",
         "pink",
-        "sky"
+        "grape",
+        "cobalt"
+      ],
+      [
+        "teal",
+        "tangerine",
+        "gold",
+        "magenta"
+      ],
+      [
+        "sky",
+        "pink",
+        "magenta",
+        "magenta"
+      ],
+      [
+        "sky",
+        "mint",
+        "sky",
+        "teal"
+      ],
+      [
+        "lime",
+        "lime",
+        "mint",
+        "gold"
+      ],
+      [
+        "tangerine",
+        "grape",
+        "mint",
+        "tangerine"
+      ],
+      [
+        "teal",
+        "pink",
+        "grape",
+        "magenta"
       ],
       [],
       []
@@ -1764,69 +1830,69 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 10,
-    "name": "十全彩虹露",
-    "par": 31,
-    "introVoice": "第37关十全彩虹露！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "星辰王冠瓶",
+    "par": 35,
+    "introVoice": "第37关星辰王冠瓶！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "mint",
-        "lime",
-        "grape",
-        "teal"
+        "teal",
+        "cobalt",
+        "pink",
+        "gold"
       ],
       [
-        "lime",
+        "sky",
+        "teal",
+        "tangerine",
+        "lime"
+      ],
+      [
+        "mint",
         "magenta",
         "pink",
-        "pink"
-      ],
-      [
-        "gold",
-        "gold",
-        "lime",
         "sky"
       ],
       [
-        "lime",
-        "tangerine",
         "cobalt",
-        "teal"
-      ],
-      [
-        "mint",
-        "tangerine",
+        "cobalt",
         "pink",
-        "grape"
-      ],
-      [
-        "tangerine",
-        "grape",
-        "cobalt",
         "magenta"
-      ],
-      [
-        "cobalt",
-        "magenta",
-        "sky",
-        "magenta"
-      ],
-      [
-        "pink",
-        "sky",
-        "sky",
-        "teal"
       ],
       [
         "gold",
         "teal",
+        "grape",
+        "lime"
+      ],
+      [
+        "grape",
+        "mint",
+        "sky",
+        "tangerine"
+      ],
+      [
         "tangerine",
-        "cobalt"
+        "grape",
+        "mint",
+        "magenta"
       ],
       [
         "grape",
         "gold",
+        "lime",
+        "gold"
+      ],
+      [
+        "lime",
+        "tangerine",
+        "teal",
+        "magenta"
+      ],
+      [
+        "pink",
         "mint",
-        "mint"
+        "cobalt",
+        "sky"
       ],
       [],
       []
@@ -1838,69 +1904,69 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 10,
-    "name": "大法师试炼",
-    "par": 35,
-    "introVoice": "第38关大法师试炼！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "秘境大法师",
+    "par": 37,
+    "introVoice": "第38关秘境大法师！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
-        "pink",
-        "grape",
-        "teal",
-        "lime"
-      ],
-      [
-        "gold",
         "magenta",
         "tangerine",
-        "lime"
-      ],
-      [
         "sky",
-        "teal",
-        "cobalt",
-        "pink"
-      ],
-      [
-        "lime",
-        "magenta",
-        "cobalt",
-        "tangerine"
-      ],
-      [
-        "mint",
-        "grape",
-        "gold",
-        "teal"
-      ],
-      [
-        "lime",
-        "sky",
-        "cobalt",
-        "mint"
-      ],
-      [
-        "tangerine",
-        "pink",
-        "gold",
-        "teal"
-      ],
-      [
-        "mint",
-        "mint",
-        "pink",
         "cobalt"
       ],
       [
-        "tangerine",
         "grape",
-        "magenta",
-        "grape"
+        "teal",
+        "pink",
+        "teal"
+      ],
+      [
+        "lime",
+        "grape",
+        "pink",
+        "sky"
       ],
       [
         "magenta",
-        "gold",
+        "mint",
+        "lime",
+        "lime"
+      ],
+      [
+        "grape",
+        "tangerine",
         "sky",
+        "cobalt"
+      ],
+      [
+        "grape",
+        "gold",
+        "teal",
+        "mint"
+      ],
+      [
+        "gold",
+        "mint",
+        "teal",
+        "pink"
+      ],
+      [
+        "magenta",
+        "mint",
+        "lime",
+        "pink"
+      ],
+      [
+        "gold",
+        "tangerine",
+        "magenta",
         "sky"
+      ],
+      [
+        "gold",
+        "cobalt",
+        "tangerine",
+        "cobalt"
       ],
       [],
       []
@@ -1912,69 +1978,69 @@ export const WATERSORT_LEVELS = [
     "theme": "royal",
     "ageTag": "6-8岁大师",
     "numColors": 10,
-    "name": "奇幻魔药师",
-    "par": 34,
-    "introVoice": "第39关奇幻魔药师！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "name": "奇幻水晶祭",
+    "par": 37,
+    "introVoice": "第39关奇幻水晶祭！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
+        "teal",
         "grape",
-        "tangerine",
         "mint",
-        "grape"
+        "cobalt"
       ],
       [
-        "sky",
-        "sky",
-        "teal",
-        "magenta"
-      ],
-      [
-        "sky",
-        "pink",
-        "teal",
-        "lime"
-      ],
-      [
-        "teal",
+        "mint",
         "gold",
-        "tangerine",
+        "gold",
         "pink"
       ],
       [
-        "cobalt",
+        "grape",
+        "tangerine",
         "magenta",
+        "tangerine"
+      ],
+      [
+        "sky",
+        "teal",
+        "gold",
+        "cobalt"
+      ],
+      [
+        "teal",
+        "sky",
         "grape",
         "tangerine"
       ],
       [
-        "gold",
-        "mint",
-        "magenta",
-        "pink"
-      ],
-      [
-        "cobalt",
-        "tangerine",
-        "cobalt",
-        "grape"
-      ],
-      [
         "pink",
-        "magenta",
         "mint",
-        "gold"
+        "lime",
+        "tangerine"
+      ],
+      [
+        "grape",
+        "magenta",
+        "lime",
+        "cobalt"
+      ],
+      [
+        "lime",
+        "gold",
+        "pink",
+        "magenta"
       ],
       [
         "teal",
-        "mint",
-        "lime",
-        "lime"
+        "pink",
+        "cobalt",
+        "magenta"
       ],
       [
         "sky",
-        "lime",
-        "cobalt",
-        "gold"
+        "mint",
+        "sky",
+        "lime"
       ],
       [],
       []
@@ -1987,68 +2053,68 @@ export const WATERSORT_LEVELS = [
     "ageTag": "6-8岁大师",
     "numColors": 10,
     "name": "终极彩虹王",
-    "par": 34,
-    "introVoice": "第40关终极彩虹王！点一个水晶瓶，再点相同颜色或空瓶，把每种魔法药水集满一瓶吧！",
+    "par": 37,
+    "introVoice": "第40关终极彩虹王！轻点或拖动水晶瓶，把同色魔法药水倒在一起吧！",
     "bottles": [
       [
         "mint",
-        "mint",
-        "grape",
-        "teal"
-      ],
-      [
         "tangerine",
-        "pink",
-        "cobalt",
-        "tangerine"
+        "tangerine",
+        "mint"
       ],
       [
+        "pink",
+        "gold",
         "lime",
-        "mint",
-        "sky",
-        "gold"
+        "cobalt"
       ],
       [
-        "magenta",
-        "pink",
-        "magenta",
-        "sky"
-      ],
-      [
-        "pink",
-        "sky",
-        "gold",
-        "lime"
-      ],
-      [
-        "magenta",
-        "teal",
-        "gold",
-        "lime"
-      ],
-      [
-        "mint",
-        "teal",
         "grape",
+        "grape",
+        "cobalt",
+        "magenta"
+      ],
+      [
+        "magenta",
+        "lime",
+        "teal",
+        "pink"
+      ],
+      [
+        "gold",
+        "mint",
+        "tangerine",
         "teal"
       ],
       [
-        "cobalt",
-        "tangerine",
-        "grape",
+        "teal",
+        "gold",
+        "sky",
+        "teal"
+      ],
+      [
+        "sky",
+        "gold",
+        "sky",
         "grape"
       ],
       [
+        "mint",
+        "lime",
         "sky",
-        "gold",
+        "pink"
+      ],
+      [
+        "lime",
+        "magenta",
         "magenta",
         "tangerine"
       ],
       [
-        "cobalt",
-        "cobalt",
         "pink",
-        "lime"
+        "cobalt",
+        "grape",
+        "cobalt"
       ],
       [],
       []
@@ -2058,10 +2124,11 @@ export const WATERSORT_LEVELS = [
 
 export function generateEndlessWaterLevel(round = 1) {
   const numColors = Math.min(10, 4 + Math.floor((round - 1) / 2));
+  const minMoves = Math.min(34, 6 + round * 2);
   const puz =
-    generateWaterSortPuzzle({ numColors, emptyBottles: 2, seed: 80000 + round * 53, tier: 3 }) ||
-    generateWaterSortPuzzle({ numColors: 5, emptyBottles: 2, seed: 85000 + round * 53, tier: 2 });
-  const themes = ["meadow", "candy", "starlight", "royal"];
+    generateWaterSortPuzzle({ numColors, emptyBottles: 2, seed: 80000 + round * 53, tier: 3, minMoves, maxMoves: minMoves + 12, attempts: 220 }) ||
+    generateWaterSortPuzzle({ numColors: 5, emptyBottles: 2, seed: 85000 + round * 53, tier: 2, minMoves: 8, maxMoves: 24, attempts: 200 });
+  const themes = ["meadow", "candy", "ocean", "royal"];
   const picked = puz || { bottles: WATERSORT_LEVELS[(round - 1) % WATERSORT_LEVELS.length].bottles, par: 12 };
   return {
     id: `endless-${round}`,

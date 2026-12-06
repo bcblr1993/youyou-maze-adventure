@@ -9,10 +9,25 @@ import {
   solveWaterSort
 } from './waterSortSolver.js';
 
+function createBottleAnim(index, complete) {
+  return {
+    lift: 0,
+    liftVel: 0,
+    scaleX: 1,
+    scaleY: 1,
+    shake: 0,
+    waveAmp: 0,
+    wavePhase: index * 1.15,
+    corkProgress: complete ? 1 : 0,
+    glow: 0
+  };
+}
+
 export class WaterSortEngine {
   constructor(onEvent = () => {}) {
     this.onEvent = onEvent;
     this.state = null;
+    this._nextPourId = 1;
   }
 
   emit(type, payload = {}) {
@@ -20,38 +35,105 @@ export class WaterSortEngine {
   }
 
   loadLevel(levelDef) {
+    const bottles = levelDef.bottles.map((b) => b.slice());
     this.state = {
       level: levelDef,
       theme: levelDef.theme || 'meadow',
-      bottles: levelDef.bottles.map((b) => b.slice()),
+      bottles,
+      bottleAnim: bottles.map((b, i) => createBottleAnim(i, isBottleComplete(b))),
       selectedIdx: null,
       moves: 0,
       par: levelDef.par || 8,
       history: [],
       extraBottleUsed: false,
-      activePour: null,
+      activePours: [],
       hint: null,
       hintTimer: 0,
       won: false,
-      corkGlow: {},
+      confetti: [],
       particles: []
     };
     this.emit('hud');
     return this.state;
   }
 
+  _finishPoursTouching(idx) {
+    const s = this.state;
+    if (!s) return;
+    for (let i = s.activePours.length - 1; i >= 0; i--) {
+      const p = s.activePours[i];
+      if (p.from === idx || p.to === idx) {
+        if (!p.finalized) this._finalizePourVisuals(p);
+        s.activePours.splice(i, 1);
+      }
+    }
+  }
+
+  _finalizePourVisuals(pour) {
+    const s = this.state;
+    if (!s || pour.finalized) return;
+    pour.finalized = true;
+
+    const dstAnim = s.bottleAnim[pour.to];
+    if (dstAnim) {
+      dstAnim.scaleX = 1.07;
+      dstAnim.scaleY = 0.94;
+      dstAnim.waveAmp = Math.max(dstAnim.waveAmp, 0.85);
+    }
+
+    if (isBottleComplete(s.bottles[pour.to])) {
+      if (dstAnim) {
+        dstAnim.corkProgress = 0.01;
+        dstAnim.glow = 1.0;
+      }
+      this._spawnBottleStars(pour.to);
+      this.emit('sfx', { name: 'corkPop' });
+      const colorName = POTION_COLORS[s.bottles[pour.to][0]]?.name || '彩虹';
+      this.emit('voice', {
+        text: `哇！集满一瓶闪亮的${colorName}魔法药水啦！`,
+        opts: { key: `ws-cork-${pour.to}`, priority: true }
+      });
+    }
+
+    if (isWaterSortSolved(s.bottles) && !s.won) {
+      s.won = true;
+      this._spawnWinConfetti();
+      const stars = s.extraBottleUsed ? 2 : s.moves <= s.par + 4 ? 3 : 2;
+      this.emit('sfx', { name: 'victory' });
+      this.emit('victory', { moves: s.moves, par: s.par, stars });
+    }
+  }
+
   tapBottle(idx) {
     const s = this.state;
-    if (!s || s.won || s.activePour) return false;
+    if (!s || s.won) return false;
     if (idx < 0 || idx >= s.bottles.length) return false;
 
+    const touching = s.activePours.filter((p) => p.from === idx || p.to === idx);
+    if (touching.length > 0) {
+      if (touching.every((p) => p.finalized || p.progress >= 0.45)) {
+        this._finishPoursTouching(idx);
+      } else {
+        this._triggerShake(idx);
+        return false;
+      }
+    }
+
     const bottle = s.bottles[idx];
+    const anim = s.bottleAnim[idx];
+
     if (s.selectedIdx === null) {
       if (bottle.length === 0 || isBottleComplete(bottle)) {
+        this._triggerShake(idx);
         this.emit('sfx', { name: 'bump' });
         return false;
       }
       s.selectedIdx = idx;
+      if (anim) {
+        anim.scaleX = 0.94;
+        anim.scaleY = 1.07;
+        anim.waveAmp = Math.max(anim.waveAmp, 0.45);
+      }
       this.emit('sfx', { name: 'bottlePick' });
       this.emit('hud');
       return true;
@@ -59,44 +141,74 @@ export class WaterSortEngine {
 
     if (s.selectedIdx === idx) {
       s.selectedIdx = null;
+      if (anim) {
+        anim.scaleX = 1.04;
+        anim.scaleY = 0.96;
+      }
       this.emit('sfx', { name: 'step' });
       return true;
     }
 
-    const src = s.bottles[s.selectedIdx];
+    const fromIdx = s.selectedIdx;
+    this._finishPoursTouching(fromIdx);
+    const src = s.bottles[fromIdx];
+
     if (canPour(src, bottle)) {
-      const from = s.selectedIdx;
+      const srcBefore = src.slice();
+      const dstBefore = bottle.slice();
       const color = src[src.length - 1];
       const topRun = countTopRun(src);
       const count = Math.min(topRun, BOTTLE_CAPACITY - bottle.length);
 
+      // Snapshot pre-pour logical state atomically, then apply logical pour immediately
       s.history.push({
         bottles: s.bottles.map((b) => b.slice()),
         moves: s.moves
       });
+      const res = applyPour(s.bottles, fromIdx, idx);
+      if (res) {
+        s.bottles = res.bottles;
+        s.moves += 1;
+      }
+
       s.selectedIdx = null;
       s.hint = null;
       s.hintTimer = 0;
-      s.activePour = {
-        from,
+
+      const pour = {
+        id: this._nextPourId++,
+        from: fromIdx,
         to: idx,
         color,
         count,
+        srcStartLen: srcBefore.length,
+        dstStartLen: dstBefore.length,
+        srcBefore,
+        dstBefore,
         progress: 0,
-        duration: 0.38,
-        applied: false
+        duration: 0.56 + count * 0.08,
+        finalized: false,
+        dropletAccum: 0
       };
-      this.emit('sfx', { name: 'waterPour' });
+      s.activePours.push(pour);
+      this.emit('sfx', { name: 'waterPour', arg: count });
+      this.emit('hud');
       return true;
     }
 
-    // Mismatch: if tapped bottle is valid selectable source, switch selection cleanly
+    // Mismatch: if tapped bottle is valid selectable source, switch cleanly
     if (bottle.length > 0 && !isBottleComplete(bottle)) {
       s.selectedIdx = idx;
+      if (anim) {
+        anim.scaleX = 0.94;
+        anim.scaleY = 1.07;
+        anim.waveAmp = Math.max(anim.waveAmp, 0.45);
+      }
       this.emit('sfx', { name: 'bottlePick' });
       return true;
     }
 
+    this._triggerShake(idx);
     this.emit('sfx', { name: 'bump' });
     this.emit('voice', {
       text: '只能倒进顶部颜色相同，或者空着的水晶瓶里哦！',
@@ -105,45 +217,46 @@ export class WaterSortEngine {
     return false;
   }
 
+  tryDragPour(fromIdx, toIdx) {
+    const s = this.state;
+    if (!s || s.won || fromIdx === toIdx) return false;
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= s.bottles.length || toIdx >= s.bottles.length) return false;
+    this._finishPoursTouching(fromIdx);
+    this._finishPoursTouching(toIdx);
+    const src = s.bottles[fromIdx];
+    const dst = s.bottles[toIdx];
+    if (canPour(src, dst)) {
+      s.selectedIdx = fromIdx;
+      return this.tapBottle(toIdx);
+    }
+    this._triggerShake(toIdx);
+    this.emit('sfx', { name: 'bump' });
+    return false;
+  }
+
+  _triggerShake(idx) {
+    const anim = this.state?.bottleAnim?.[idx];
+    if (!anim) return;
+    anim.shake = 1.0;
+    anim.scaleX = 1.08;
+    anim.scaleY = 0.94;
+  }
+
   finishPourImmediately() {
     const s = this.state;
-    if (!s || !s.activePour || s.activePour.applied) return false;
-    const { from, to } = s.activePour;
-    const res = applyPour(s.bottles, from, to);
-    s.activePour.applied = true;
-    s.activePour = null;
-    if (!res) return false;
-
-    s.bottles = res.bottles;
-    s.moves += 1;
-
-    if (isBottleComplete(s.bottles[to])) {
-      s.corkGlow[to] = 1.0;
-      this._spawnBottleStars(to);
-      this.emit('sfx', { name: 'corkPop' });
-      const colorName = POTION_COLORS[s.bottles[to][0]]?.name || '彩虹';
-      this.emit('voice', {
-        text: `哇！集满一瓶闪亮的${colorName}魔法药水啦！`,
-        opts: { key: `ws-cork-${to}`, priority: true }
-      });
+    if (!s || s.activePours.length === 0) return false;
+    for (const p of s.activePours) {
+      if (!p.finalized) this._finalizePourVisuals(p);
     }
-
-    if (isWaterSortSolved(s.bottles)) {
-      s.won = true;
-      const stars = s.extraBottleUsed ? 2 : s.moves <= s.par + 4 ? 3 : 2;
-      this.emit('sfx', { name: 'victory' });
-      this.emit('victory', { moves: s.moves, par: s.par, stars });
-    }
-
-    this.emit('hud');
+    s.activePours = [];
     return true;
   }
 
   undo() {
     const s = this.state;
     if (!s || s.won) return false;
-    if (s.activePour) {
-      s.activePour = null;
+    if (s.activePours.length > 0) {
+      s.activePours = [];
     }
     if (s.history.length === 0) return false;
     const snap = s.history.pop();
@@ -152,6 +265,11 @@ export class WaterSortEngine {
     s.selectedIdx = null;
     s.hint = null;
     s.hintTimer = 0;
+    s.bottleAnim.forEach((a, i) => {
+      a.corkProgress = isBottleComplete(s.bottles[i]) ? 1 : 0;
+      a.waveAmp = 0.35;
+      a.glow = 0;
+    });
     this.emit('sfx', { name: 'step' });
     this.emit('hud');
     return true;
@@ -160,8 +278,11 @@ export class WaterSortEngine {
   addExtraBottle() {
     const s = this.state;
     if (!s || s.won || s.extraBottleUsed) return false;
-    if (s.activePour) this.finishPourImmediately();
+    this.finishPourImmediately();
     s.bottles.push([]);
+    s.bottleAnim.push(createBottleAnim(s.bottles.length - 1, false));
+    s.bottleAnim[s.bottles.length - 1].scaleX = 0.72;
+    s.bottleAnim[s.bottles.length - 1].scaleY = 1.24;
     s.extraBottleUsed = true;
     s.selectedIdx = null;
     s.hint = null;
@@ -173,7 +294,8 @@ export class WaterSortEngine {
 
   requestHint() {
     const s = this.state;
-    if (!s || s.won || s.activePour) return null;
+    if (!s || s.won) return null;
+    this.finishPourImmediately();
     const res = solveWaterSort(s.bottles, 25000);
     if (!res.solvable || !res.firstMove) {
       this.emit('voice', {
@@ -196,15 +318,46 @@ export class WaterSortEngine {
   }
 
   _spawnBottleStars(bottleIdx) {
-    const colors = ['#fde047', '#f43f5e', '#38bdf8', '#a855f7', '#34d399'];
-    for (let i = 0; i < 16; i++) {
+    const colors = ['#fde047', '#f43f5e', '#38bdf8', '#a855f7', '#34d399', '#fb923c'];
+    for (let i = 0; i < 24; i++) {
       this.state.particles.push({
         bottleIdx,
-        ang: (Math.PI * 2 * i) / 16,
-        dist: 0,
-        speed: 45 + Math.random() * 55,
+        ang: (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25,
+        dist: 4,
+        speed: 48 + Math.random() * 72,
+        size: 4 + Math.random() * 4.5,
         color: colors[i % colors.length],
-        life: 0.75 + Math.random() * 0.35
+        life: 0.75 + Math.random() * 0.45
+      });
+    }
+  }
+
+  _spawnSplashDroplet(bottleIdx, colorHex) {
+    this.state.particles.push({
+      bottleIdx,
+      ang: -Math.PI / 2 + (Math.random() - 0.5) * 1.4,
+      dist: 2,
+      speed: 28 + Math.random() * 34,
+      size: 2.5 + Math.random() * 2.2,
+      color: colorHex,
+      isDrop: true,
+      life: 0.34 + Math.random() * 0.14
+    });
+  }
+
+  _spawnWinConfetti() {
+    const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7', '#fb923c'];
+    for (let i = 0; i < 42; i++) {
+      this.state.confetti.push({
+        nx: Math.random(),
+        ny: -0.05 - Math.random() * 0.25,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: 0.24 + Math.random() * 0.32,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 6,
+        size: 5 + Math.random() * 6,
+        color: colors[i % colors.length],
+        life: 2.2 + Math.random() * 1.4
       });
     }
   }
@@ -213,10 +366,43 @@ export class WaterSortEngine {
     const s = this.state;
     if (!s) return;
 
-    if (s.activePour) {
-      s.activePour.progress = Math.min(1, s.activePour.progress + dt / s.activePour.duration);
-      if (s.activePour.progress >= 1) {
-        this.finishPourImmediately();
+    for (let i = 0; i < s.bottleAnim.length; i++) {
+      const a = s.bottleAnim[i];
+      const targetLift = s.selectedIdx === i ? -20 : 0;
+      a.lift += (targetLift - a.lift) * Math.min(1, dt * 16);
+
+      a.scaleX += (1 - a.scaleX) * Math.min(1, dt * 14);
+      a.scaleY += (1 - a.scaleY) * Math.min(1, dt * 14);
+      a.shake = Math.max(0, a.shake - dt * 3.8);
+      a.waveAmp = Math.max(0, a.waveAmp - dt * 1.6);
+      a.wavePhase += dt * 7.5;
+      a.glow = Math.max(0, a.glow - dt * 0.7);
+
+      if (a.corkProgress > 0 && a.corkProgress < 1) {
+        a.corkProgress = Math.min(1, a.corkProgress + dt * 2.8);
+      }
+    }
+
+    for (let i = s.activePours.length - 1; i >= 0; i--) {
+      const p = s.activePours[i];
+      p.progress = Math.min(1, p.progress + dt / p.duration);
+
+      if (p.progress >= 0.24 && p.progress <= 0.76) {
+        const dstAnim = s.bottleAnim[p.to];
+        if (dstAnim) dstAnim.waveAmp = Math.max(dstAnim.waveAmp, 0.9);
+        p.dropletAccum += dt;
+        if (p.dropletAccum >= 0.07) {
+          p.dropletAccum = 0;
+          this._spawnSplashDroplet(p.to, POTION_COLORS[p.color]?.light || '#ffffff');
+        }
+      }
+
+      if (p.progress >= 0.76 && !p.finalized) {
+        this._finalizePourVisuals(p);
+      }
+
+      if (p.progress >= 1) {
+        s.activePours.splice(i, 1);
       }
     }
 
@@ -225,15 +411,20 @@ export class WaterSortEngine {
       if (s.hintTimer === 0) s.hint = null;
     }
 
-    for (const [k, v] of Object.entries(s.corkGlow)) {
-      if (v > 0) s.corkGlow[k] = Math.max(0, v - dt * 0.9);
-    }
-
     for (let i = s.particles.length - 1; i >= 0; i--) {
       const pt = s.particles[i];
       pt.dist += pt.speed * dt;
       pt.life -= dt;
       if (pt.life <= 0) s.particles.splice(i, 1);
+    }
+
+    for (let i = s.confetti.length - 1; i >= 0; i--) {
+      const c = s.confetti[i];
+      c.nx += c.vx * dt;
+      c.ny += c.vy * dt;
+      c.rot += c.vrot * dt;
+      c.life -= dt;
+      if (c.life <= 0) s.confetti.splice(i, 1);
     }
   }
 }

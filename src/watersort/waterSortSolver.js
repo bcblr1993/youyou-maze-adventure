@@ -1,16 +1,16 @@
 export const BOTTLE_CAPACITY = 4;
 
 export const POTION_COLORS = {
-  pink: { hex: '#f43f5e', light: '#fda4af', name: '草莓粉' },
-  gold: { hex: '#f59e0b', light: '#fde047', name: '柠檬黄' },
-  sky: { hex: '#0ea5e9', light: '#7dd3fc', name: '天空蓝' },
-  mint: { hex: '#10b981', light: '#6ee7b7', name: '薄荷绿' },
-  grape: { hex: '#8b5cf6', light: '#c4b5fd', name: '葡萄紫' },
-  tangerine: { hex: '#f97316', light: '#fdba74', name: '蜜橙橘' },
-  cobalt: { hex: '#2563eb', light: '#93c5fd', name: '宝石蓝' },
-  magenta: { hex: '#d946ef', light: '#f5d0fe', name: '火龙果粉' },
-  lime: { hex: '#84cc16', light: '#d9f99d', name: '青苹果绿' },
-  teal: { hex: '#14b8a6', light: '#99f6e4', name: '孔雀青' }
+  pink: { hex: '#f43f5e', light: '#fda4af', name: '草莓粉', motif: 'heart' },
+  gold: { hex: '#f59e0b', light: '#fde047', name: '柠檬黄', motif: 'sun' },
+  sky: { hex: '#0ea5e9', light: '#7dd3fc', name: '天空蓝', motif: 'drop' },
+  mint: { hex: '#10b981', light: '#6ee7b7', name: '薄荷绿', motif: 'clover' },
+  grape: { hex: '#8b5cf6', light: '#c4b5fd', name: '葡萄紫', motif: 'moon' },
+  tangerine: { hex: '#f97316', light: '#fdba74', name: '蜜橙橘', motif: 'star' },
+  cobalt: { hex: '#2563eb', light: '#93c5fd', name: '宝石蓝', motif: 'diamond' },
+  magenta: { hex: '#d946ef', light: '#f5d0fe', name: '火龙果粉', motif: 'flower' },
+  lime: { hex: '#84cc16', light: '#d9f99d', name: '青苹果绿', motif: 'spark' },
+  teal: { hex: '#14b8a6', light: '#99f6e4', name: '孔雀青', motif: 'berry' }
 };
 
 function mulberry32(seed) {
@@ -197,14 +197,24 @@ export function solveWaterSort(bottles, maxNodes = 45000) {
 
 const COLOR_KEYS = Object.keys(POTION_COLORS);
 
-export function generateWaterSortPuzzle({ numColors = 4, emptyBottles = 2, seed = 1, tier = 1 } = {}) {
+export function generateWaterSortPuzzle({
+  numColors = 4,
+  emptyBottles = 2,
+  seed = 1,
+  tier = 1,
+  minMoves = null,
+  maxMoves = null,
+  attempts = 240
+} = {}) {
   const rand = mulberry32(seed);
   const colors = COLOR_KEYS.slice(0, Math.min(COLOR_KEYS.length, numColors));
+  const targetMin = minMoves ?? (tier === 1 ? 2 : numColors);
+  const targetMax = maxMoves ?? 99;
 
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     let pool;
-    if (tier === 1) {
-      // Gentle mixing for 3-4yo: chunked pairs
+    if (tier === 1 && numColors <= 3) {
+      // Gentle chunked pairs for youngest 3-4yo kids
       const chunks = [];
       for (const c of colors) {
         chunks.push([c, c], [c, c]);
@@ -235,11 +245,10 @@ export function generateWaterSortPuzzle({ numColors = 4, emptyBottles = 2, seed 
     for (let e = 0; e < emptyBottles; e++) pool.push([]);
 
     if (isWaterSortSolved(pool)) continue;
-    // For tier >= 2, ensure no bottle starts already 4-of-a-kind
-    if (tier >= 2 && pool.some((b) => isBottleComplete(b))) continue;
+    if (pool.some((b) => isBottleComplete(b))) continue;
 
-    const res = solveWaterSort(pool, 18000);
-    if (res.solvable && res.moves.length >= (tier === 1 ? 2 : numColors)) {
+    const res = solveWaterSort(pool, 20000);
+    if (res.solvable && res.moves.length >= targetMin && res.moves.length <= targetMax) {
       return { bottles: pool, par: res.moves.length };
     }
   }

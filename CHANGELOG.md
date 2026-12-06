@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [4.1.0] - 2026-12-06
+
+### Improved & Redesigned
+- **《彩虹魔法倒水瓶》丝滑液体物理引擎与全 40 关重制**：
+  - **真·重力水平倾倒与多段丝滑动画**：重绘高透亮水晶魔药瓶与反重力液面裁剪，瓶身倾斜倒水时瓶内液体始终保持水平倾泻，搭配精确对齐瓶口的渐变粗细水流、液面正弦波纹荡漾、落地水花飞溅粒子、集满木塞弹跳落下及随液位升高的音高水流声（[waterSortRenderer.js](src/watersort/waterSortRenderer.js)、[soundFx.js](src/audio/soundFx.js)）；
+  - **零卡顿并发点击 + 单手拖拽即倒**：支持多组互不冲突的瓶子同时倾倒（不必傻等前一只瓶子播完动画），收尾点击自动顺畅衔接，并支持从 A 瓶直接一划拖到 B 瓶松手即倒（[waterSortEngine.js](src/watersort/waterSortEngine.js)、[waterSortController.js](src/watersort/waterSortController.js)）；
+  - **全部 40 关严格由易到难重新编排**：彻底梳理 4 大难度阶梯（1–10 关 2–4 色启蒙 → 11–20 关 5–6 色 → 21–30 关 7–8 色 → 31–40 关 9–10 色大师，最优步数 `3 → 37` 步平滑递进），内置色块图案徽章辅助低龄识别，100% 通过求解器可解验证。
+
 ## [4.0.0] - 2026-12-06
 
 ### Added

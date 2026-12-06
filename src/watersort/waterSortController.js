@@ -175,6 +175,10 @@ export class WaterSortController {
   }
 
   _bindCanvasInput() {
+    let dragStartIdx = -1;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
     this.canvas?.addEventListener('pointerdown', (e) => {
       if (!this.active || this.screen !== 'watersort-game') return;
       const s = this.engine.state;
@@ -184,8 +188,34 @@ export class WaterSortController {
 
       const idx = this.renderer.hitTestBottle(s, e.clientX, e.clientY);
       if (idx >= 0) {
+        this.canvas.setPointerCapture?.(e.pointerId);
+        dragStartIdx = idx;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
         this.engine.tapBottle(idx);
+      } else {
+        dragStartIdx = -1;
       }
+    });
+
+    this.canvas?.addEventListener('pointerup', (e) => {
+      if (dragStartIdx < 0 || !this.active || this.screen !== 'watersort-game') return;
+      const fromIdx = dragStartIdx;
+      dragStartIdx = -1;
+      this.canvas.releasePointerCapture?.(e.pointerId);
+
+      const moveDist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+      if (moveDist < 16) return;
+      const s = this.engine.state;
+      if (!s || s.won) return;
+      const targetIdx = this.renderer.hitTestBottle(s, e.clientX, e.clientY);
+      if (targetIdx >= 0 && targetIdx !== fromIdx) {
+        this.engine.tryDragPour(fromIdx, targetIdx);
+      }
+    });
+
+    this.canvas?.addEventListener('pointercancel', () => {
+      dragStartIdx = -1;
     });
   }
 
