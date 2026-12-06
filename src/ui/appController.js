@@ -772,13 +772,6 @@ export class AppController {
     const nr = p.r + d[0];
     const nc = p.c + d[1];
     if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) return true;
-    if (state.grid[p.r]?.[p.c] === 'J' && state.grid[nr][nc] === '#') {
-      const lr = p.r + d[0] * 2;
-      const lc = p.c + d[1] * 2;
-      if (lr >= 0 && lr < state.rows && lc >= 0 && lc < state.cols && state.grid[lr][lc] !== '#') {
-        return false;
-      }
-    }
     return state.grid[nr][nc] === '#';
   }
 
@@ -822,12 +815,8 @@ export class AppController {
 
     const p = s[actor];
     const next = this.walkQueue[0];
-    const drAbs = Math.abs(next.r - p.r);
-    const dcAbs = Math.abs(next.c - p.c);
-    const manhattan = drAbs + dcAbs;
-    const validSpringLeap =
-      manhattan === 2 && (drAbs === 0 || dcAbs === 0) && s.grid[p.r]?.[p.c] === 'J';
-    if (manhattan !== 1 && !validSpringLeap) {
+    const manhattan = Math.abs(next.r - p.r) + Math.abs(next.c - p.c);
+    if (manhattan !== 1) {
       if (this._isLanGuest() && this.walkWaitTicks < 3) {
         this.walkWaitTicks += 1;
         return;

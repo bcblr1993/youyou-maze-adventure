@@ -11,48 +11,6 @@ function _findPortalPartner(state, r, c) {
   return null;
 }
 
-function isWindAllowed(ch, dr, dc) {
-  if (ch === '>') return dr === 0 && dc === 1;
-  if (ch === '<') return dr === 0 && dc === -1;
-  if (ch === '^') return dr === -1 && dc === 0;
-  if (ch === 'v') return dr === 1 && dc === 0;
-  return true;
-}
-
-function isSpringObstacle(state, r, c) {
-  if (r < 0 || r >= state.rows || c < 0 || c >= state.cols) return false;
-  const ch = state.grid[r][c];
-  if (ch === '#' || ch === 'V' || ch === 'C' || ch === 'K' || ch === 'X') return true;
-  if ((ch === 'S' && !state.redSpikesOff) || (ch === 's' && !state.blueSpikesOff)) return true;
-  return !!(state.monsters && state.monsters.some((m) => m.hp > 0 && m.r === r && m.c === c));
-}
-
-function canFreeEnter(state, r, c, dr, dc) {
-  if (r < 0 || r >= state.rows || c < 0 || c >= state.cols) return false;
-  const ch = state.grid[r][c];
-  if (ch === '#' || ch === 'V' || ch === 'C' || ch === 'K' || ch === 'X') return false;
-  if ((ch === 'S' && !state.redSpikesOff) || (ch === 's' && !state.blueSpikesOff)) return false;
-  if (state.monsters?.some((m) => m.hp > 0 && m.r === r && m.c === c)) return false;
-  return isWindAllowed(ch, dr, dc);
-}
-
-function resolveIceSlideEnd(state, startR, startC, dr, dc) {
-  let cr = startR;
-  let cc = startC;
-  let steps = 0;
-  const maxSteps = state.rows * state.cols;
-  while (state.grid[cr][cc] === 'I' && steps < maxSteps) {
-    const nr = cr + dr;
-    const nc = cc + dc;
-    if (!canFreeEnter(state, nr, nc, dr, dc)) break;
-    cr = nr;
-    cc = nc;
-    steps += 1;
-    if (state.grid[cr][cc] === 'T') break;
-  }
-  return { r: cr, c: cc, steps };
-}
-
 export function bfsPath(
   state,
   startR,
@@ -93,56 +51,9 @@ export function bfsPath(
       const nr = r + d.dr;
       const nc = c + d.dc;
       if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) continue;
-
-      // 弹簧蘑菇跳板 J：遇到障碍尝试越过两格
-      if (state.grid[r][c] === 'J' && isSpringObstacle(state, nr, nc)) {
-        const lr = r + d.dr * 2;
-        const lc = c + d.dc * 2;
-        if (canFreeEnter(state, lr, lc, d.dr, d.dc)) {
-          let destR = lr;
-          let destC = lc;
-          if (state.grid[lr][lc] === 'I') {
-            const end = resolveIceSlideEnd(state, lr, lc, d.dr, d.dc);
-            destR = end.r;
-            destC = end.c;
-          }
-          if (state.grid[destR][destC] === 'T' && !(allowTargetTile && isTarget(destR, destC))) {
-            const partner = _findPortalPartner(state, destR, destC);
-            if (partner && !visited[partner.r][partner.c]) {
-              visited[partner.r][partner.c] = true;
-              parent[partner.r][partner.c] = { r, c, stepR: lr, stepC: lc };
-              q.push([partner.r, partner.c]);
-            }
-          } else if (!visited[destR][destC]) {
-            visited[destR][destC] = true;
-            parent[destR][destC] = { r, c, stepR: lr, stepC: lc };
-            q.push([destR, destC]);
-          }
-        }
-        continue;
-      }
-
       const ch = state.grid[nr][nc];
       const goalHere = allowTargetTile && isTarget(nr, nc);
       if (ch === '#') continue;
-      if (!isWindAllowed(ch, d.dr, d.dc)) continue;
-
-      if (ch === 'I' && !goalHere) {
-        const end = resolveIceSlideEnd(state, nr, nc, d.dr, d.dc);
-        if (state.grid[end.r][end.c] === 'T') {
-          const partner = _findPortalPartner(state, end.r, end.c);
-          if (partner && !visited[partner.r][partner.c]) {
-            visited[partner.r][partner.c] = true;
-            parent[partner.r][partner.c] = { r, c, stepR: nr, stepC: nc };
-            q.push([partner.r, partner.c]);
-          }
-        } else if (!visited[end.r][end.c]) {
-          visited[end.r][end.c] = true;
-          parent[end.r][end.c] = { r, c, stepR: nr, stepC: nc };
-          q.push([end.r, end.c]);
-        }
-        continue;
-      }
 
       if (ch === 'T' && !goalHere) {
         const partner = _findPortalPartner(state, nr, nc);
@@ -220,72 +131,10 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
       const nc = cur.c + d.dc;
       if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) continue;
 
-      // 弹簧蘑菇跳板 J：前方受阻且落点安全时规划两格跳跃
-      if (state.grid[cur.r][cur.c] === 'J' && isSpringObstacle(state, nr, nc)) {
-        const lr = cur.r + d.dr * 2;
-        const lc = cur.c + d.dc * 2;
-        if (canFreeEnter(state, lr, lc, d.dr, d.dc)) {
-          let destR = lr;
-          let destC = lc;
-          if (state.grid[lr][lc] === 'I') {
-            const end = resolveIceSlideEnd(state, lr, lc, d.dr, d.dc);
-            destR = end.r;
-            destC = end.c;
-          }
-          if (state.grid[destR][destC] === 'T' && !(destR === targetR && destC === targetC)) {
-            const partner = _findPortalPartner(state, destR, destC);
-            if (partner) {
-              const pKey = `${partner.r},${partner.c},${cur.w}`;
-              const nextCost = cur.cost + 2;
-              if (nextCost < (bestCost.get(pKey) ?? Infinity)) {
-                bestCost.set(pKey, nextCost);
-                parent.set(pKey, { prevKey: cur.key, stepR: lr, stepC: lc });
-                nodes.push({ r: partner.r, c: partner.c, w: cur.w, cost: nextCost, key: pKey });
-              }
-            }
-          } else {
-            const nKey = `${destR},${destC},${cur.w}`;
-            const nextCost = cur.cost + 1.5;
-            if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
-              bestCost.set(nKey, nextCost);
-              parent.set(nKey, { prevKey: cur.key, stepR: lr, stepC: lc });
-              nodes.push({ r: destR, c: destC, w: cur.w, cost: nextCost, key: nKey });
-            }
-          }
-          continue;
-        }
-      }
-
       const ch = state.grid[nr][nc];
       if (ch === '#') continue;
 
       const isGoalTile = nr === targetR && nc === targetC;
-      if (!isWindAllowed(ch, d.dr, d.dc)) continue;
-
-      if (ch === 'I') {
-        const end = resolveIceSlideEnd(state, nr, nc, d.dr, d.dc);
-        if (state.grid[end.r][end.c] === 'T' && !(end.r === targetR && end.c === targetC)) {
-          const partner = _findPortalPartner(state, end.r, end.c);
-          if (partner) {
-            const nextCost = cur.cost + 2;
-            const pKey = `${partner.r},${partner.c},${cur.w}`;
-            if (nextCost < (bestCost.get(pKey) ?? Infinity)) {
-              bestCost.set(pKey, nextCost);
-              parent.set(pKey, { prevKey: cur.key, stepR: nr, stepC: nc });
-              nodes.push({ r: partner.r, c: partner.c, w: cur.w, cost: nextCost, key: pKey });
-            }
-          }
-        } else {
-          const nextCost = cur.cost + 1 + end.steps * 0.2;
-          const nKey = `${end.r},${end.c},${cur.w}`;
-          if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
-            bestCost.set(nKey, nextCost);
-            parent.set(nKey, { prevKey: cur.key, stepR: nr, stepC: nc });
-            nodes.push({ r: end.r, c: end.c, w: cur.w, cost: nextCost, key: nKey });
-          }
-        }
-        continue;
-      }
 
       if (ch === 'T' && !isGoalTile) {
         const partner = _findPortalPartner(state, nr, nc);

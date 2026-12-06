@@ -2,18 +2,6 @@ import { DIRS, GUN_TIERS } from './constants.js';
 import { CHAPTERS } from '../levels/chapters.js';
 import { findWalkPath, findSmartHint } from './hintFinder.js';
 
-function isWindTile(ch) {
-  return ch === '>' || ch === '<' || ch === '^' || ch === 'v';
-}
-
-function isWindAllowed(ch, dr, dc) {
-  if (ch === '>') return dr === 0 && dc === 1;
-  if (ch === '<') return dr === 0 && dc === -1;
-  if (ch === '^') return dr === -1 && dc === 0;
-  if (ch === 'v') return dr === 1 && dc === 0;
-  return true;
-}
-
 export class GameEngine {
   constructor(onEvent = () => {}) {
     this.onEvent = onEvent;
@@ -390,54 +378,6 @@ export class GameEngine {
     const tile = s.grid[nr][nc];
     const whoName = playerId === 'youyou' ? '佑佑' : '爸爸';
 
-    // 弹簧蘑菇跳板 J：站在弹簧上面对障碍物时，若前方第 2 格可落脚，直接飞跃两格！
-    if (s.grid[p.r][p.c] === 'J' && this._isSpringObstacle(nr, nc)) {
-      const lr = p.r + delta.dr * 2;
-      const lc = p.c + delta.dc * 2;
-      if (this._canLandFromSpring(lr, lc, delta.dr, delta.dc)) {
-        this.spawnParticles(p.r, p.c, '#4ade80', 10, 'star');
-        p.r = lr;
-        p.c = lc;
-        p.hopTimer = 0.34;
-        p.bounceScale = 1.32;
-        if (s.portalTransfers && s.portalTransfers[playerId]) {
-          delete s.portalTransfers[playerId];
-        }
-        this.emit('sfx', { name: 'springJump' });
-        this.spawnParticles(lr, lc, '#fbbf24', 14, 'star');
-        this.addFloatingAlert(lr, lc, '🍄 咻—跳过啦！', '#16a34a');
-        this.emit('voice', {
-          text: `哇！${whoName}踩上弹簧蘑菇咻地飞过去啦！`,
-          opts: { key: `spring-${playerId}`, cooldownMs: 1800 }
-        });
-        this._handleTileInteractions(playerId);
-        if (s.grid[p.r][p.c] === 'I' && !s.won) {
-          this._performIceSlide(playerId, delta);
-        }
-        if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
-          s.baba.r = p.r;
-          s.baba.c = p.c;
-          s.baba.hopTimer = 0.24;
-        }
-        this.emit('hud');
-        this._checkWin();
-        return true;
-      }
-    }
-
-    // 单向魔法风道 (> < ^ v)：只能顺着箭头方向进入
-    if (isWindTile(tile) && !isWindAllowed(tile, delta.dr, delta.dc)) {
-      this.emit('sfx', { name: 'windBlow' });
-      p.bounceScale = 1.18;
-      this.spawnParticles(nr, nc, '#34d399', 10);
-      this.addFloatingAlert(p.r, p.c, '💨 逆风吹回啦!', '#059669');
-      this.emit('voice', {
-        text: '呼呼——风太大啦，魔法风道只能顺着箭头方向走过去哦！',
-        opts: { key: `wind-block-${playerId}`, cooldownMs: 2000 }
-      });
-      return false;
-    }
-
     if (tile === '#') {
       this.emit('sfx', { name: 'bump' });
       p.bounceScale = 1.12;
@@ -584,13 +524,7 @@ export class GameEngine {
     if (s.portalTransfers && s.portalTransfers[playerId]) {
       delete s.portalTransfers[playerId];
     }
-    this.emit('sfx', { name: isWindTile(tile) ? 'windStep' : 'step' });
-
-    this._handleTileInteractions(playerId);
-
-    if (s.grid[p.r][p.c] === 'I' && !s.won) {
-      this._performIceSlide(playerId, delta);
-    }
+    this.emit('sfx', { name: 'step' });
 
     if (s.mode === '1p' && playerId === 'youyou' && s.dadRescued) {
       s.baba.r = p.r;
@@ -598,61 +532,10 @@ export class GameEngine {
       s.baba.hopTimer = 0.16;
     }
 
+    this._handleTileInteractions(playerId);
     this.emit('hud');
     this._checkWin();
     return true;
-  }
-
-  _isSpringObstacle(r, c) {
-    const s = this.state;
-    if (r < 0 || r >= s.rows || c < 0 || c >= s.cols) return false;
-    const ch = s.grid[r][c];
-    if (ch === '#' || ch === 'V' || ch === 'C' || ch === 'K' || ch === 'X') return true;
-    if ((ch === 'S' && !s.redSpikesOff) || (ch === 's' && !s.blueSpikesOff)) return true;
-    return s.monsters.some((m) => m.hp > 0 && m.r === r && m.c === c);
-  }
-
-  _canLandFromSpring(r, c, dr, dc) {
-    const s = this.state;
-    if (r < 0 || r >= s.rows || c < 0 || c >= s.cols) return false;
-    const ch = s.grid[r][c];
-    if (ch === '#' || ch === 'V' || ch === 'C' || ch === 'K' || ch === 'X') return false;
-    if ((ch === 'S' && !s.redSpikesOff) || (ch === 's' && !s.blueSpikesOff)) return false;
-    if (s.monsters.some((m) => m.hp > 0 && m.r === r && m.c === c)) return false;
-    return isWindAllowed(ch, dr, dc);
-  }
-
-  _canSlideInto(r, c, dr, dc) {
-    return this._canLandFromSpring(r, c, dr, dc);
-  }
-
-  _performIceSlide(playerId, delta) {
-    const s = this.state;
-    const p = s[playerId];
-    let slidSteps = 0;
-    const maxSteps = s.rows * s.cols;
-    while (s.grid[p.r][p.c] === 'I' && !s.won && slidSteps < maxSteps) {
-      const sr = p.r + delta.dr;
-      const sc = p.c + delta.dc;
-      if (!this._canSlideInto(sr, sc, delta.dr, delta.dc)) break;
-      this.spawnParticles(p.r, p.c, '#bae6fd', 7);
-      p.r = sr;
-      p.c = sc;
-      p.hopTimer = 0.2;
-      slidSteps += 1;
-      this._handleTileInteractions(playerId);
-      if (s.grid[sr][sc] === 'T') break;
-    }
-    this.emit('sfx', { name: 'iceSlide' });
-    this.spawnParticles(p.r, p.c, '#7dd3fc', 10, 'star');
-    if (slidSteps >= 1) {
-      const whoName = playerId === 'youyou' ? '佑佑' : '爸爸';
-      this.addFloatingAlert(p.r, p.c, '🧊 咻—滑冰啦!', '#0284c7');
-      this.emit('voice', {
-        text: `滋溜——！${whoName}在滑冰道上哧溜滑到底啦！`,
-        opts: { key: `ice-${playerId}`, cooldownMs: 1800 }
-      });
-    }
   }
 
   findPortalPartner(r, c) {

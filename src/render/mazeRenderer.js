@@ -17,9 +17,6 @@ import {
   drawDirtWall,
   drawCrackedRock,
   drawDiamondRock,
-  drawIceTile,
-  drawSpringPad,
-  drawWindTile,
   drawFinishGate,
   drawStarItem,
   drawKeyItem,
@@ -207,12 +204,8 @@ export class MazeRenderer {
       for (const step of walkQueue) {
         const sx = pad + (step.c + 0.5) * ts;
         const sy = pad + (step.r + 0.5) * ts;
-        if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) > 2) {
+        if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) > 1) {
           ctx.moveTo(sx, sy);
-        } else if (Math.abs(step.r - prevR) + Math.abs(step.c - prevC) === 2 && (step.r === prevR || step.c === prevC)) {
-          const mx = (pad + (prevC + 0.5) * ts + sx) / 2;
-          const my = (pad + (prevR + 0.5) * ts + sy) / 2 - ts * 0.45;
-          ctx.quadraticCurveTo(mx, my, sx, sy);
         } else {
           ctx.lineTo(sx, sy);
         }
@@ -283,12 +276,6 @@ export class MazeRenderer {
           drawCrackedRock(ctx, x, y, ts, time);
         } else if (ch === 'X') {
           drawDiamondRock(ctx, x, y, ts, time);
-        } else if (ch === 'I') {
-          drawIceTile(ctx, x, y, ts, time);
-        } else if (ch === 'J') {
-          drawSpringPad(ctx, x, y, ts, time);
-        } else if (ch === '>' || ch === '<' || ch === '^' || ch === 'v') {
-          drawWindTile(ctx, x, y, ts, ch, time);
         } else if (ch === 'G') {
           drawFinishGate(ctx, x, y, ts, time, !state.hasKey);
         }
@@ -497,7 +484,13 @@ export class MazeRenderer {
       canyon: 'rgba(250, 204, 21, 0.35)',
       starlight: 'rgba(192, 132, 252, 0.45)',
       ocean: 'rgba(103, 232, 249, 0.4)',
-      royal: 'rgba(253, 224, 71, 0.4)'
+      royal: 'rgba(253, 224, 71, 0.4)',
+      candy: 'rgba(244, 114, 182, 0.4)',
+      forest: 'rgba(250, 204, 21, 0.38)',
+      desert: 'rgba(245, 158, 11, 0.38)',
+      space: 'rgba(129, 140, 248, 0.45)',
+      pirate: 'rgba(56, 189, 248, 0.4)',
+      sakura: 'rgba(251, 113, 133, 0.42)'
     };
     ctx.fillStyle = colors[theme] || colors.volcano;
     for (let i = 0; i < 8; i++) {

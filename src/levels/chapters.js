@@ -78,50 +78,66 @@ export const CHAPTERS = [
   },
   {
     id: 6,
-    title: '第6章 · 冰晶滑道奇境',
-    shortTitle: '冰晶滑道岛',
-    emoji: '🧊',
-    theme: 'ice',
-    banner: 'starlight',
-    islandColor: '#e0f2fe',
-    accentColor: '#0284c7',
-    desc: '踩上亮晶晶的冰道会一路咻地滑到底，看清拐角和停靠点就能收集冰雪宝藏！',
+    title: '第6章 · 糖果甜品王国',
+    shortTitle: '糖果甜品岛',
+    emoji: '🍭',
+    theme: 'candy',
+    banner: 'garden',
+    islandColor: '#fce7f3',
+    accentColor: '#ec4899',
+    desc: '来到粉嫩甜蜜的棒棒糖与蛋糕迷宫！用星星手枪打碎饼干土块，合体超级电钻打开甜品宝库！',
     tutorial: {
-      emoji: '🧊✨',
-      title: '滑溜溜冰晶滑道解锁！',
-      desc: '踩进淡蓝色的冰晶滑道，佑佑就会顺着方向咻地滑到对面雪地或石墙前停下！滑过星星和钥匙也能顺手带走哦！'
+      emoji: '🍭🔫',
+      title: '糖果甜品王国开启啦！',
+      desc: '全新的糖果甜品主题场景上线！前方迷宫岔路更多啦，记得集齐 3 颗星升级满级手枪，和手枪+电钻合体超级电钻！'
     }
   },
   {
     id: 7,
-    title: '第7章 · 弹簧蘑菇风车谷',
-    shortTitle: '弹簧风车谷',
-    emoji: '🍄',
-    theme: 'garden',
-    banner: 'garden',
+    title: '第7章 · 恐龙森林与金字塔',
+    shortTitle: '恐龙金字塔',
+    emoji: '🦖',
+    theme: 'forest',
+    banner: 'canyon',
     islandColor: '#dcfce7',
-    accentColor: '#16a34a',
-    desc: '踩上Q弹弹簧蘑菇飞跃城墙与火山，顺着呼呼单向风道寻找隐藏钥匙！',
+    accentColor: '#059669',
+    desc: '穿越郁郁葱葱的恐龙森林，走进闪耀黄金法老金字塔，双传送门与多重机关等你挑战！',
     tutorial: {
-      emoji: '🍄💨',
-      title: '弹簧蘑菇 & 魔法风道登场！',
-      desc: '站在红点点弹簧蘑菇上面朝矮墙或火山，能咻地跳两格直接越过去！绿色单向魔法风道只能顺着箭头方向前进哦！'
+      emoji: '🦖🏜️',
+      title: '恐龙森林 & 黄金金字塔解锁！',
+      desc: '这里的 15×13 超大立体迷宫路线错综复杂！先踩开关、拿手枪和电钻合体，穿越大传送门救出爸爸！'
     }
   },
   {
     id: 8,
-    title: '第8章 · 奇幻迷宫大宗师',
-    shortTitle: '大宗师圣殿',
-    emoji: '🌌',
-    theme: 'royal',
-    banner: 'volcano',
-    islandColor: '#fef3c7',
-    accentColor: '#d97706',
-    desc: '冰道滑行、弹簧飞跃、单向风道、电钻与魔药全机关大合奏的宗师挑战！',
+    title: '第8章 · 太空星球与海盗岛',
+    shortTitle: '太空海盗湾',
+    emoji: '🚀',
+    theme: 'space',
+    banner: 'starlight',
+    islandColor: '#e0e7ff',
+    accentColor: '#4f46e5',
+    desc: '坐上宇宙飞船巡游土星环空间站，再闯入南海海盗寻宝岛争夺闪亮金钥匙！',
     tutorial: {
-      emoji: '🌌🏆',
-      title: '迷宫大宗师终极挑战！',
-      desc: '恭喜进入第 8 章！全系列有趣机关齐聚一堂，爸爸和佑佑开动脑筋一起拿下总冠军吧！'
+      emoji: '🚀🏴‍☠️',
+      title: '太空空间站 & 海盗宝岛启航！',
+      desc: '超复杂双区大迷宫来袭！多座火山和重重岩壁需要反复装满紫魔药并运用超级电钻才能全盘打通哦！'
+    }
+  },
+  {
+    id: 9,
+    title: '第9章 · 樱花皇冠大宗师',
+    shortTitle: '樱花大宗师',
+    emoji: '🌸',
+    theme: 'sakura',
+    banner: 'volcano',
+    islandColor: '#ffe4e6',
+    accentColor: '#e11d48',
+    desc: '漫天粉色樱花飞舞的终极迷宫宗师殿！36 关收官之战，父亲与宝宝携手拿下总冠军！',
+    tutorial: {
+      emoji: '🌸👑',
+      title: '樱花皇冠大宗师终极挑战！',
+      desc: '恭喜挑战最后四大超难迷宫！手枪打土块打怪兽、电钻碎岩、超级电钻破金刚岩，全家用智慧赢取总冠军吧！'
     }
   }
 ];

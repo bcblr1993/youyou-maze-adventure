@@ -81,6 +81,66 @@ export const THEME_PALETTES = {
     wallSide: '#92400e',
     wallHighlight: '#fef08a',
     wallOutline: '#78350f'
+  },
+  candy: {
+    floorA: '#fff5f9',
+    floorB: '#ffe6f2',
+    floorSpeck: '#f9a8d4',
+    wallTopA: '#f472b6',
+    wallTopB: '#ec4899',
+    wallSide: '#be185d',
+    wallHighlight: '#fce7f3',
+    wallOutline: '#9d174d'
+  },
+  forest: {
+    floorA: '#f0fdf4',
+    floorB: '#dcfce7',
+    floorSpeck: '#86efac',
+    wallTopA: '#34d399',
+    wallTopB: '#059669',
+    wallSide: '#065f46',
+    wallHighlight: '#a7f3d0',
+    wallOutline: '#064e3b'
+  },
+  desert: {
+    floorA: '#fffbeb',
+    floorB: '#fef3c7',
+    floorSpeck: '#fcd34d',
+    wallTopA: '#fbbf24',
+    wallTopB: '#d97706',
+    wallSide: '#92400e',
+    wallHighlight: '#fef9c3',
+    wallOutline: '#78350f'
+  },
+  space: {
+    floorA: '#eef2ff',
+    floorB: '#e0e7ff',
+    floorSpeck: '#a5b4fc',
+    wallTopA: '#6366f1',
+    wallTopB: '#4338ca',
+    wallSide: '#312e81',
+    wallHighlight: '#a5f3fc',
+    wallOutline: '#1e1b4b'
+  },
+  pirate: {
+    floorA: '#fffbeb',
+    floorB: '#fef0c7',
+    floorSpeck: '#7dd3fc',
+    wallTopA: '#2dd4bf',
+    wallTopB: '#0d9488',
+    wallSide: '#115e59',
+    wallHighlight: '#ccfbf1',
+    wallOutline: '#134e4a'
+  },
+  sakura: {
+    floorA: '#fff1f2',
+    floorB: '#ffe4e6',
+    floorSpeck: '#fda4af',
+    wallTopA: '#fb7185',
+    wallTopB: '#e11d48',
+    wallSide: '#9f1239',
+    wallHighlight: '#ffe4e6',
+    wallOutline: '#881337'
   }
 };
 
@@ -88,19 +148,34 @@ export function drawFloorDetail(ctx, x, y, ts, r, c, theme, palette) {
   const n = cellNoise(r, c, 1);
   if (n > 0.65) {
     ctx.fillStyle = palette.floorSpeck;
-    if (theme === 'garden') {
+    if (theme === 'garden' || theme === 'sakura') {
       ctx.beginPath();
       ctx.arc(x + ts * 0.28, y + ts * 0.72, ts * 0.04, 0, Math.PI * 2);
       ctx.arc(x + ts * 0.36, y + ts * 0.74, ts * 0.032, 0, Math.PI * 2);
       ctx.fill();
       if (n > 0.88) {
-        ctx.fillStyle = '#f472b6';
+        ctx.fillStyle = theme === 'sakura' ? '#fb7185' : '#f472b6';
         ctx.beginPath();
         ctx.arc(x + ts * 0.32, y + ts * 0.68, ts * 0.032, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (theme === 'starlight') {
+    } else if (theme === 'candy') {
+      ctx.fillStyle = n > 0.84 ? '#38bdf8' : n > 0.75 ? '#fbbf24' : '#f472b6';
+      ctx.fillRect(x + ts * 0.66, y + ts * 0.68, ts * 0.1, ts * 0.045);
+    } else if (theme === 'starlight' || theme === 'space') {
       drawStarShape(ctx, x + ts * 0.72, y + ts * 0.3, ts * 0.058, ts * 0.025);
+      ctx.fill();
+    } else if (theme === 'forest') {
+      ctx.fillStyle = '#4ade80';
+      for (const [dx, dy] of [[-0.03, 0], [0.03, 0], [0, -0.04]]) {
+        ctx.beginPath();
+        ctx.arc(x + ts * (0.28 + dx), y + ts * (0.72 + dy), ts * 0.03, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (theme === 'pirate') {
+      ctx.fillStyle = n > 0.84 ? '#f472b6' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(x + ts * 0.7, y + ts * 0.72, ts * 0.045, 0, Math.PI, true);
       ctx.fill();
     } else {
       ctx.beginPath();
@@ -263,6 +338,121 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
     if (seed > 0.66) {
       ctx.fillStyle = seed > 0.84 ? '#fef08a' : '#fde68a';
       drawStarShape(ctx, cx, cy, ts * 0.1, ts * 0.044);
+      ctx.fill();
+    }
+  } else if (theme === 'candy') {
+    if (seed > 0.74) {
+      // 棒棒糖小装饰
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.5, ts * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + ts * 0.04);
+      ctx.lineTo(cx, cy + ts * 0.22);
+      ctx.stroke();
+      ctx.fillStyle = seed > 0.88 ? '#38bdf8' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(cx, cy - ts * 0.03, ts * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = Math.max(1.2, ts * 0.03);
+      ctx.beginPath();
+      ctx.arc(cx, cy - ts * 0.03, ts * 0.07, 0, Math.PI * 1.4);
+      ctx.stroke();
+    } else if (seed < 0.24) {
+      // 奶油糖霜彩珠
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - ts * 0.1, cy, ts * 0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(cx + ts * 0.1, cy + ts * 0.04, ts * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'forest') {
+    if (seed > 0.72) {
+      // 萌萌小松树冠
+      ctx.fillStyle = '#065f46';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.18);
+      ctx.lineTo(cx + ts * 0.16, cy + ts * 0.1);
+      ctx.lineTo(cx - ts * 0.16, cy + ts * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(cx + ts * 0.14, cy - ts * 0.1, ts * 0.035, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'desert') {
+    if (seed > 0.76) {
+      // 迷你黄金金字塔
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.18);
+      ctx.lineTo(cx + ts * 0.19, cy + ts * 0.14);
+      ctx.lineTo(cx - ts * 0.19, cy + ts * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(180, 83, 9, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.18);
+      ctx.lineTo(cx + ts * 0.19, cy + ts * 0.14);
+      ctx.lineTo(cx, cy + ts * 0.14);
+      ctx.closePath();
+      ctx.fill();
+    } else if (seed < 0.22) {
+      // 翠绿沙漠小仙人掌
+      ctx.fillStyle = '#16a34a';
+      roundRect(ctx, cx - ts * 0.06, cy - ts * 0.12, ts * 0.12, ts * 0.26, ts * 0.05);
+      ctx.fill();
+    }
+  } else if (theme === 'space') {
+    if (seed > 0.72) {
+      // 迷你带光环小行星
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(1.4, ts * 0.035);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, ts * 0.21, ts * 0.065, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (seed < 0.24) {
+      ctx.fillStyle = '#fde047';
+      drawStarShape(ctx, cx, cy, ts * 0.085, ts * 0.038);
+      ctx.fill();
+    }
+  } else if (theme === 'pirate') {
+    if (seed > 0.72) {
+      // 闪亮海盗金币
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = Math.max(1.2, ts * 0.03);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (seed < 0.22) {
+      // 珊瑚海星
+      ctx.fillStyle = '#fb7185';
+      drawStarShape(ctx, cx, cy, ts * 0.11, ts * 0.048);
+      ctx.fill();
+    }
+  } else if (theme === 'sakura') {
+    if (seed > 0.66) {
+      // 五瓣粉色小樱花
+      ctx.fillStyle = '#ffe4e6';
+      for (let a = 0; a < 5; a++) {
+        const ang = (a * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * ts * 0.075, cy + Math.sin(ang) * ts * 0.075, ts * 0.052, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.036, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1769,155 +1959,5 @@ export function drawPortal(ctx, x, y, ts, time) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('传送', cx, cy + ts * 0.01);
-  ctx.restore();
-}
-
-/**
- * 晶莹冰雪滑冰道地砖 (I)
- */
-export function drawIceTile(ctx, x, y, ts, time) {
-  const m = 1.5;
-  const ix = x + m;
-  const iy = y + m;
-  const iw = ts - m * 2;
-  const ih = ts - m * 2;
-
-  ctx.save();
-  const grad = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
-  grad.addColorStop(0, '#e0f2fe');
-  grad.addColorStop(0.5, '#bae6fd');
-  grad.addColorStop(1, '#7dd3fc');
-  ctx.fillStyle = grad;
-  roundRect(ctx, ix, iy, iw, ih, ts * 0.16);
-  ctx.fill();
-
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = Math.max(1.2, ts * 0.035);
-  ctx.stroke();
-
-  // 斜向冰面高光光泽
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-  ctx.lineWidth = Math.max(1.8, ts * 0.06);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x + ts * 0.22, y + ts * 0.42);
-  ctx.lineTo(x + ts * 0.45, y + ts * 0.2);
-  ctx.moveTo(x + ts * 0.42, y + ts * 0.78);
-  ctx.lineTo(x + ts * 0.78, y + ts * 0.42);
-  ctx.stroke();
-
-  // 闪烁小雪花星点
-  const twinkle = (Math.sin(time * 0.005 + x * 0.07 + y * 0.05) + 1) * 0.5;
-  ctx.fillStyle = `rgba(255, 255, 255, ${0.45 + twinkle * 0.5})`;
-  drawStarShape(ctx, x + ts * 0.72, y + ts * 0.26, ts * 0.075, ts * 0.032);
-  ctx.fill();
-  ctx.restore();
-}
-
-/**
- * Q 弹绘本弹簧蘑菇跳板 (J)
- */
-export function drawSpringPad(ctx, x, y, ts, time) {
-  const cx = x + ts / 2;
-  const cy = y + ts / 2;
-  const bounce = Math.sin(time * 0.007) * ts * 0.04;
-
-  ctx.save();
-  // 底座阴影
-  ctx.fillStyle = 'rgba(22, 101, 52, 0.18)';
-  ctx.beginPath();
-  ctx.ellipse(cx, y + ts * 0.84, ts * 0.34, ts * 0.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 螺旋金属弹簧底座
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = Math.max(2, ts * 0.06);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - ts * 0.15, y + ts * 0.8);
-  ctx.lineTo(cx + ts * 0.15, y + ts * 0.72 + bounce * 0.3);
-  ctx.lineTo(cx - ts * 0.14, y + ts * 0.64 + bounce * 0.6);
-  ctx.lineTo(cx + ts * 0.14, y + ts * 0.56 + bounce);
-  ctx.stroke();
-
-  // 胖嘟嘟红底白点蘑菇伞盖
-  const capY = cy - ts * 0.05 + bounce;
-  const capGrad = ctx.createRadialGradient(cx - ts * 0.1, capY - ts * 0.1, ts * 0.05, cx, capY, ts * 0.38);
-  capGrad.addColorStop(0, '#fb7185');
-  capGrad.addColorStop(1, '#dc2626');
-  ctx.fillStyle = capGrad;
-  ctx.beginPath();
-  ctx.ellipse(cx, capY, ts * 0.36, ts * 0.22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#991b1b';
-  ctx.lineWidth = Math.max(1.4, ts * 0.04);
-  ctx.stroke();
-
-  // 奶油白波点
-  ctx.fillStyle = '#fff7ed';
-  for (const [dx, dy, r] of [
-    [-0.16, -0.02, 0.065],
-    [0.15, -0.03, 0.06],
-    [0, -0.09, 0.07]
-  ]) {
-    ctx.beginPath();
-    ctx.arc(cx + ts * dx, capY + ts * dy, ts * r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 上方弹跳小箭头提示
-  ctx.strokeStyle = '#16a34a';
-  ctx.lineWidth = Math.max(1.6, ts * 0.045);
-  ctx.beginPath();
-  ctx.moveTo(cx - ts * 0.1, y + ts * 0.18 + bounce);
-  ctx.lineTo(cx, y + ts * 0.09 + bounce);
-  ctx.lineTo(cx + ts * 0.1, y + ts * 0.18 + bounce);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/**
- * 呼呼魔法单向风道 (> < ^ v)
- */
-export function drawWindTile(ctx, x, y, ts, dirChar, time) {
-  const cx = x + ts / 2;
-  const cy = y + ts / 2;
-  const rotMap = { '>': 0, v: Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 };
-  const angle = rotMap[dirChar] ?? 0;
-
-  ctx.save();
-  ctx.fillStyle = '#dcfce7';
-  roundRect(ctx, x + 1.5, y + 1.5, ts - 3, ts - 3, ts * 0.16);
-  ctx.fill();
-  ctx.strokeStyle = '#4ade80';
-  ctx.lineWidth = Math.max(1.2, ts * 0.035);
-  ctx.stroke();
-
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-
-  // 流动风线
-  const shift = ((time * 0.0028) % 1) * ts * 0.24;
-  ctx.strokeStyle = 'rgba(22, 163, 74, 0.45)';
-  ctx.lineWidth = Math.max(1.4, ts * 0.045);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-ts * 0.34 + shift * 0.5, -ts * 0.2);
-  ctx.lineTo(ts * 0.08 + shift * 0.5, -ts * 0.2);
-  ctx.moveTo(-ts * 0.28 + shift * 0.5, ts * 0.2);
-  ctx.lineTo(ts * 0.14 + shift * 0.5, ts * 0.2);
-  ctx.stroke();
-
-  // 双层大箭头清晰指明单向风向
-  ctx.strokeStyle = '#15803d';
-  ctx.lineWidth = Math.max(2, ts * 0.075);
-  for (const ox of [-ts * 0.14, ts * 0.08]) {
-    const px = ox + shift * 0.35;
-    ctx.beginPath();
-    ctx.moveTo(px - ts * 0.12, -ts * 0.18);
-    ctx.lineTo(px + ts * 0.08, 0);
-    ctx.lineTo(px - ts * 0.12, ts * 0.18);
-    ctx.stroke();
-  }
   ctx.restore();
 }
