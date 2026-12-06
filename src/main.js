@@ -5,6 +5,7 @@ import { ParkingController } from './parking/parkingController.js';
 import { WaterSortController } from './watersort/waterSortController.js';
 import { ThunderController } from './thunder/thunderController.js';
 import { DinoController } from './dino/dinoController.js';
+import { DetectiveController } from './detective/detectiveController.js';
 import { RestGuard } from './core/restGuard.js';
 
 const REST_TIPS = [
@@ -21,6 +22,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let waterSortApp = null;
   let thunderApp = null;
   let dinoApp = null;
+  let detectiveApp = null;
 
   const deactivateAll = () => {
     mazeApp?.deactivate();
@@ -29,6 +31,7 @@ window.addEventListener('DOMContentLoaded', () => {
     waterSortApp?.deactivate();
     thunderApp?.deactivate();
     dinoApp?.deactivate();
+    detectiveApp?.deactivate();
   };
 
   const showHub = () => {
@@ -43,6 +46,7 @@ window.addEventListener('DOMContentLoaded', () => {
   waterSortApp = new WaterSortController({ onBackToHub: showHub });
   thunderApp = new ThunderController({ onBackToHub: showHub });
   dinoApp = new DinoController({ onBackToHub: showHub });
+  detectiveApp = new DetectiveController({ onBackToHub: showHub });
 
   window.__mazeApp = mazeApp;
   window.__tankApp = tankApp;
@@ -50,6 +54,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.__waterSortApp = waterSortApp;
   window.__thunderApp = thunderApp;
   window.__dinoApp = dinoApp;
+  window.__detectiveApp = detectiveApp;
 
   let currentChallenge = null;
 
@@ -69,6 +74,9 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (dinoApp?.active) {
         dinoApp.pauseForRest();
+      }
+      if (detectiveApp?.active) {
+        detectiveApp.pauseForRest();
       }
     } catch { /* ignore */ }
   };
@@ -132,7 +140,7 @@ window.addEventListener('DOMContentLoaded', () => {
     onUpdate: renderRestUI,
     onEarlyWarning: (remainingSec) => {
       const msg = `还有 ${Math.ceil(remainingSec / 60)} 分钟就要休息小眼睛啦，先把这一小关玩完吧！`;
-      [mazeApp, tankApp, parkingApp, waterSortApp].forEach((app) => {
+      [mazeApp, tankApp, parkingApp, waterSortApp, detectiveApp].forEach((app) => {
         if (app?.active && !app.saveData?.muted) {
           app.voice?.speak?.(msg, { priority: true });
         }
@@ -140,7 +148,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onRestStart: (restDurationMin) => {
       pauseAllGamesForRest();
-      const activeApp = [mazeApp, tankApp, parkingApp, waterSortApp].find((app) => app?.active);
+      const activeApp = [mazeApp, tankApp, parkingApp, waterSortApp, detectiveApp].find((app) => app?.active);
       if (activeApp && !activeApp.saveData?.muted) {
         activeApp.voice?.speak?.(`休息时间到啦，让小眼睛休息 ${restDurationMin} 分钟吧！`, { priority: true });
       }
@@ -256,17 +264,25 @@ window.addEventListener('DOMContentLoaded', () => {
     dinoApp.activate();
   };
 
+  const enterDetective = () => {
+    deactivateAll();
+    detectiveApp.activate();
+  };
+
   document.getElementById('btn-hub-maze')?.addEventListener('click', enterMaze);
   document.getElementById('btn-hub-tank')?.addEventListener('click', enterTank);
   document.getElementById('btn-hub-parking')?.addEventListener('click', enterParking);
   document.getElementById('btn-hub-watersort')?.addEventListener('click', enterWaterSort);
   document.getElementById('btn-hub-thunder')?.addEventListener('click', enterThunder);
   document.getElementById('btn-hub-dino')?.addEventListener('click', enterDino);
+  document.getElementById('btn-hub-detective')?.addEventListener('click', enterDetective);
 
   const params = new URLSearchParams(window.location.search);
   const game = params.get('game');
   const room = params.get('room');
-  if (game === 'dino') {
+  if (game === 'detective') {
+    enterDetective();
+  } else if (game === 'dino') {
     enterDino();
   } else if (game === 'thunder') {
     enterThunder();

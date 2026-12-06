@@ -23,7 +23,7 @@
 
       <header class="home-header">
         <div class="hub-top-bar">
-          <div class="title-pill">iPad / 手机全屏纯触屏 · 六大精品齐聚乐园</div>
+          <div class="title-pill">iPad / 手机全屏纯触屏 · 七大精品齐聚乐园</div>
           <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
             <span class="rest-pill-dot"></span>
             <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
@@ -31,10 +31,23 @@
           </button>
         </div>
         <h1 class="game-title">佑佑和爸爸<span class="title-sub">经典全明星游戏乐园</span></h1>
-        <p class="game-tagline">重磅新上线 3D 机甲塔防《恐龙机甲守卫战》，还有《雷霆战机 · 无尽暴走》、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
+        <p class="game-tagline">重磅新上线水彩绘本推理《佑佑小侦探 · 谁是小调皮？》，还有恐龙机甲守卫战、雷霆战机、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
       </header>
 
       <main class="hub-grid">
+        <button id="btn-hub-detective" class="hub-card hub-card--detective" type="button">
+          <div class="hub-badge hub-badge--detective">🔍 3–6岁绘本推理</div>
+          <div class="hub-emoji">🔍🐾</div>
+          <h2 class="hub-card-title">佑佑小侦探 · 谁是小调皮？</h2>
+          <p class="hub-card-desc">暖系水彩绘本互动破案！用手指拖动放大镜在案发现场找线索，听小动物们幽默不在场证明，17 关趣味推理锻炼观察力！</p>
+          <div class="hub-tags">
+            <span>🔎 拖动放大镜找线索</span>
+            <span>🗣️ 全程温柔语音读题</span>
+            <span>🎨 17关水彩绘本谜案</span>
+          </div>
+          <span class="hub-cta hub-cta--detective">🔍 开启小侦探破案</span>
+        </button>
+
         <button id="btn-hub-dino" class="hub-card hub-card--dino" type="button">
           <div class="hub-badge hub-badge--dino">🦖 6–8岁王牌塔防</div>
           <div class="hub-emoji">🦖🔋</div>
@@ -1175,6 +1188,125 @@
           <button id="btn-dino-result-replay" class="btn btn-secondary" type="button">🔄 再打一次</button>
           <button id="btn-dino-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
           <button id="btn-dino-result-next" class="btn btn-hero dino-cta-btn modal-ok-btn" type="button">🚀 下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 佑佑小侦探：首页 ================= -->
+    <section id="screen-detective-home" class="screen" aria-label="佑佑小侦探首页">
+      <div class="detective-paper-bg" aria-hidden="true"></div>
+
+      <header class="home-header">
+        <div class="title-pill detective-title-pill">3–6岁暖系水彩绘本互动推理</div>
+        <h1 class="game-title detective-home-title">佑佑小侦探<span class="title-sub">谁是小调皮？</span></h1>
+        <p class="game-tagline">拖动魔法放大镜搜寻案发现场线索，比对四位萌趣嫌疑人的小破绽，听语音一起破案吧！</p>
+      </header>
+
+      <main class="home-main detective-home-main">
+        <div class="card detective-home-card">
+          <div class="detective-mascot-hero">
+            <img src="./assets/detective/mascot-youyou.jpg" alt="佑佑小侦探" class="detective-mascot-hero-img" />
+            <div id="detective-home-rank" class="detective-rank-pill">🔎 见习小侦探 · 已破 0/17 案 · ⭐ 0/51</div>
+          </div>
+
+          <div class="mode-buttons">
+            <button id="btn-detective-start" class="btn btn-hero detective-cta-btn" type="button">
+              <span class="btn-icon">🔍</span>
+              <span class="btn-text">
+                <strong>开始绘本探案（17 关趣味推理）</strong>
+                <small>三大绘本章节 · 17 关水彩推理 · 放大镜找线索</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="home-actions-row">
+            <button id="btn-detective-open-levels" class="btn btn-secondary" type="button">📖 17案绘本档案册</button>
+            <button id="btn-detective-back-hub" class="btn btn-ghost" type="button">🎮 返回游戏乐园</button>
+          </div>
+
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-detective-unlock">
+              <input type="checkbox" id="toggle-detective-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部 17 个探案绘本关卡</span>
+            </label>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 佑佑小侦探：探案绘本双页 ================= -->
+    <section id="screen-detective-game" class="screen" aria-label="佑佑小侦探破案现场">
+      <header class="game-topbar detective-topbar">
+        <div class="topbar-left">
+          <button id="btn-detective-home" class="btn btn-icon-pill" type="button" title="返回侦探主页" aria-label="返回侦探主页">🏠</button>
+          <button id="btn-detective-levels-in-game" class="btn btn-icon-pill" type="button" title="绘本档案册" aria-label="绘本档案册">📖</button>
+          <div class="level-badge detective-level-badge" id="detective-hud-level">第 1/17 案</div>
+        </div>
+        <div class="topbar-controls">
+          <button id="btn-detective-repeat" class="btn btn-pill btn-sm" type="button" title="再听一遍题目">🗣️ 读题</button>
+          <button id="btn-detective-hint" class="btn btn-pill btn-sm" type="button" title="小熊提示">💡 提示</button>
+          <button id="btn-detective-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔊</button>
+          <button id="btn-detective-skip" class="btn btn-icon-pill" type="button" title="跳到下一案" aria-label="跳到下一案">⏭️</button>
+        </div>
+      </header>
+
+      <div class="detective-book-spread">
+        <!-- 上半页：题干 + 案发现场 -->
+        <div class="detective-top-page">
+          <div class="detective-question-bar">
+            <button id="detective-mascot-btn" class="detective-mascot-btn" type="button" title="点击佑佑重听题目" aria-label="点击重听题目">
+              <img src="./assets/detective/mascot-youyou.jpg" alt="佑佑小侦探" />
+            </button>
+            <div class="detective-question-copy">
+              <h2 id="detective-question-text" class="detective-question-text"></h2>
+              <p id="detective-voice-caption" class="detective-voice-caption"></p>
+            </div>
+          </div>
+
+          <div id="detective-scene-box" class="detective-scene-box">
+            <img id="detective-scene-img" class="detective-scene-img" src="" alt="案发现场" draggable="false" />
+            <div id="detective-clue-pins" class="detective-clue-pins" aria-hidden="true"></div>
+            <div id="detective-loupe" class="detective-loupe hidden" aria-hidden="true"></div>
+            <div id="detective-loupe-tip" class="detective-loupe-tip">🔎 在画面上拖动放大镜找线索，或直接点下面嫌疑人破案</div>
+            <div id="detective-solved-stamp" class="detective-stamp hidden" aria-hidden="true">已破案 ✓</div>
+          </div>
+        </div>
+
+        <!-- 线索贴纸条 -->
+        <div id="detective-clue-strip" class="detective-clue-strip" aria-label="已发现线索"></div>
+
+        <!-- 下半页：4位嫌疑人 -->
+        <div id="detective-suspects-grid" class="detective-suspects-grid" aria-label="嫌疑人列表"></div>
+      </div>
+    </section>
+
+    <!-- ================= 佑佑小侦探：17案档案册弹窗 ================= -->
+    <div id="modal-detective-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detective-levels-title">
+      <div class="modal-card modal-card--guide detective-levels-modal">
+        <div class="modal-emoji">📖</div>
+        <h3 id="detective-levels-title" class="modal-title">佑佑侦探档案册（17 案）</h3>
+        <div id="detective-levels-chapters" class="detective-levels-chapters"></div>
+        <div class="modal-actions">
+          <button id="btn-detective-levels-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 佑佑小侦探：破案庆祝弹窗 ================= -->
+    <div id="modal-detective-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detective-result-title">
+      <div class="modal-card modal-card--victory detective-result-modal">
+        <div class="detective-result-avatar-wrap">
+          <img id="detective-result-culprit-img" class="detective-result-culprit-img" src="" alt="小调皮" />
+          <span class="detective-result-wax">破案 ✓</span>
+        </div>
+        <div class="victory-stars" id="detective-result-stars">⭐⭐⭐</div>
+        <h3 id="detective-result-title" class="modal-title">真相大白！</h3>
+        <p id="detective-result-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-detective-result-replay" class="btn btn-secondary" type="button">🔄 再看一遍</button>
+          <button id="btn-detective-result-levels" class="btn btn-secondary" type="button">📖 档案册</button>
+          <button id="btn-detective-result-next" class="btn btn-hero detective-cta-btn modal-ok-btn" type="button">🔍 侦探下一案</button>
         </div>
       </div>
     </div>
