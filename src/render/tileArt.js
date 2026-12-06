@@ -141,6 +141,36 @@ export const THEME_PALETTES = {
     wallSide: '#9f1239',
     wallHighlight: '#ffe4e6',
     wallOutline: '#881337'
+  },
+  carnival: {
+    floorA: '#fff9f0',
+    floorB: '#fef0dc',
+    floorSpeck: '#fda4af',
+    wallTopA: '#fb7185',
+    wallTopB: '#e11d48',
+    wallSide: '#9f1239',
+    wallHighlight: '#fef08a',
+    wallOutline: '#881337'
+  },
+  autumn: {
+    floorA: '#fff8eb',
+    floorB: '#feecd2',
+    floorSpeck: '#fdba74',
+    wallTopA: '#fb923c',
+    wallTopB: '#ea580c',
+    wallSide: '#9a3412',
+    wallHighlight: '#ffedd5',
+    wallOutline: '#7c2d12'
+  },
+  crystal: {
+    floorA: '#f5f3ff',
+    floorB: '#ede9fe',
+    floorSpeck: '#c4b5fd',
+    wallTopA: '#a855f7',
+    wallTopB: '#7e22ce',
+    wallSide: '#581c87',
+    wallHighlight: '#e9d5ff',
+    wallOutline: '#3b0764'
   }
 };
 
@@ -176,6 +206,25 @@ export function drawFloorDetail(ctx, x, y, ts, r, c, theme, palette) {
       ctx.fillStyle = n > 0.84 ? '#f472b6' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(x + ts * 0.7, y + ts * 0.72, ts * 0.045, 0, Math.PI, true);
+      ctx.fill();
+    } else if (theme === 'carnival') {
+      ctx.fillStyle = n > 0.85 ? '#fb7185' : n > 0.75 ? '#38bdf8' : '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(x + ts * 0.7, y + ts * 0.68, ts * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === 'autumn') {
+      ctx.fillStyle = n > 0.82 ? '#ea580c' : '#eab308';
+      ctx.beginPath();
+      ctx.ellipse(x + ts * 0.3, y + ts * 0.7, ts * 0.06, ts * 0.032, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === 'crystal') {
+      ctx.fillStyle = n > 0.84 ? '#a855f7' : '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(x + ts * 0.7, y + ts * 0.62);
+      ctx.lineTo(x + ts * 0.75, y + ts * 0.7);
+      ctx.lineTo(x + ts * 0.7, y + ts * 0.78);
+      ctx.lineTo(x + ts * 0.65, y + ts * 0.7);
+      ctx.closePath();
       ctx.fill();
     } else {
       ctx.beginPath();
@@ -453,6 +502,67 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
       ctx.arc(cx, cy, ts * 0.036, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'carnival') {
+    if (seed > 0.74) {
+      // 迷你马戏团条纹小帐篷
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.19);
+      ctx.lineTo(cx + ts * 0.2, cy + ts * 0.14);
+      ctx.lineTo(cx - ts * 0.2, cy + ts * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.19);
+      ctx.lineTo(cx + ts * 0.08, cy + ts * 0.14);
+      ctx.lineTo(cx - ts * 0.08, cy + ts * 0.14);
+      ctx.closePath();
+      ctx.fill();
+    } else if (seed < 0.24) {
+      // 彩色庆典小气球
+      ctx.fillStyle = seed < 0.12 ? '#38bdf8' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(cx, cy - ts * 0.04, ts * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, ts * 0.03);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + ts * 0.06);
+      ctx.lineTo(cx, cy + ts * 0.2);
+      ctx.stroke();
+    }
+  } else if (theme === 'autumn') {
+    if (seed > 0.7) {
+      // 暖色红枫叶剪影
+      ctx.fillStyle = seed > 0.85 ? '#dc2626' : '#fef08a';
+      drawStarShape(ctx, cx, cy, ts * 0.13, ts * 0.055);
+      ctx.fill();
+    } else if (seed < 0.22) {
+      // 小灯笼/橡果装饰
+      ctx.fillStyle = '#fde047';
+      roundRect(ctx, cx - ts * 0.09, cy - ts * 0.08, ts * 0.18, ts * 0.18, ts * 0.07);
+      ctx.fill();
+    }
+  } else if (theme === 'crystal') {
+    if (seed > 0.68) {
+      // 紫色奇幻晶簇
+      ctx.fillStyle = seed > 0.84 ? '#f5d0fe' : '#67e8f9';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.18);
+      ctx.lineTo(cx + ts * 0.12, cy);
+      ctx.lineTo(cx, cy + ts * 0.16);
+      ctx.lineTo(cx - ts * 0.12, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ts * 0.15);
+      ctx.lineTo(cx + ts * 0.04, cy - ts * 0.02);
+      ctx.lineTo(cx, cy + ts * 0.02);
+      ctx.closePath();
       ctx.fill();
     }
   }

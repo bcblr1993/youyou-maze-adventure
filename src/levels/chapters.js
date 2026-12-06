@@ -133,11 +133,59 @@ export const CHAPTERS = [
     banner: 'volcano',
     islandColor: '#ffe4e6',
     accentColor: '#e11d48',
-    desc: '漫天粉色樱花飞舞的终极迷宫宗师殿！36 关收官之战，父亲与宝宝携手拿下总冠军！',
+    desc: '漫天粉色樱花飞舞的迷宫宗师殿！手枪打土块、电钻破岩，继续向游乐场出发！',
     tutorial: {
       emoji: '🌸👑',
-      title: '樱花皇冠大宗师终极挑战！',
-      desc: '恭喜挑战最后四大超难迷宫！手枪打土块打怪兽、电钻碎岩、超级电钻破金刚岩，全家用智慧赢取总冠军吧！'
+      title: '樱花皇冠大宗师开启！',
+      desc: '樱花飘落的迷宫藏着巧妙机关！集齐 3 颗星升级满级手枪，再用超级电钻突破重重关卡吧！'
+    }
+  },
+  {
+    id: 10,
+    title: '第10章 · 梦幻游乐场奇遇',
+    shortTitle: '梦幻游乐场',
+    emoji: '🎪',
+    theme: 'carnival',
+    banner: 'garden',
+    islandColor: '#ffedd5',
+    accentColor: '#f43f5e',
+    desc: '欢迎来到气球飘飞的梦幻游乐场！中心广场、双岛传送和四象限密室等你来玩！',
+    tutorial: {
+      emoji: '🎪🎈',
+      title: '梦幻游乐场大门打开啦！',
+      desc: '游乐场迷宫会有从正中心或四周角落出发的新奇路线，先观察火山、手枪和电钻在哪边再规划脚步哦！'
+    }
+  },
+  {
+    id: 11,
+    title: '第11章 · 金秋枫叶秘密镇',
+    shortTitle: '金秋枫叶镇',
+    emoji: '🍁',
+    theme: 'autumn',
+    banner: 'canyon',
+    islandColor: '#fef3c7',
+    accentColor: '#ea580c',
+    desc: '红红火火的金秋枫叶小镇藏着螺旋堡垒与红蓝双开关，和爸爸分工闯出重围！',
+    tutorial: {
+      emoji: '🍁🏮',
+      title: '金秋枫叶秘密镇解锁！',
+      desc: '落叶缤纷的环形镇子藏着更多开关和传送门组合，收集满星星用满级手枪清理大怪兽吧！'
+    }
+  },
+  {
+    id: 12,
+    title: '第12章 · 奇幻水晶总冠军殿',
+    shortTitle: '奇幻水晶宫',
+    emoji: '💎',
+    theme: 'crystal',
+    banner: 'starlight',
+    islandColor: '#f3e8ff',
+    accentColor: '#9333ea',
+    desc: '紫水晶与星辉闪耀的 48 关终极殿堂！父亲与宝宝携手通关赢得至高皇冠！',
+    tutorial: {
+      emoji: '💎🏆',
+      title: '奇幻水晶总冠军殿堂！',
+      desc: '最后四座晶石大迷宫汇集了魔法药水、双开关、2秒传送门与超级电钻终极配合，冲向总冠军吧！'
     }
   }
 ];

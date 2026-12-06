@@ -426,6 +426,9 @@ export class AppController {
     document.getElementById('btn-restart-level').addEventListener('click', () => {
       this._triggerRestartLevel();
     });
+    document.getElementById('btn-skip-level')?.addEventListener('click', () => {
+      this._triggerSkipLevel();
+    });
 
     document.getElementById('btn-tutorial-voice').addEventListener('click', () => this.voice.repeatLast());
     document.getElementById('btn-tutorial-ok').addEventListener('click', () => {
@@ -471,6 +474,36 @@ export class AppController {
     } else if (this.currentLevelIndex + 1 < LEVELS.length) {
       this.startLevel(this.currentLevelIndex + 1);
     } else {
+      this.showScreen('levels');
+    }
+  }
+
+  _triggerSkipLevel() {
+    if (this._isLanGuest()) {
+      this.lan.relay({ kind: 'guest_input', action: 'skip_level' });
+      return;
+    }
+    document.getElementById('modal-victory').classList.add('hidden');
+    document.getElementById('modal-tutorial').classList.add('hidden');
+    this._clearWalkQueue();
+    if (this.isEndless) {
+      this.endlessRound += 1;
+      this.sfx.portal();
+      this.startEndlessRound();
+      this.voice.speak('没关系，换一张全新的无限迷宫继续冒险吧！', { priority: true });
+      return;
+    }
+    if (this.currentLevelIndex + 1 < LEVELS.length) {
+      const nextLevel = LEVELS[this.currentLevelIndex + 1];
+      if (nextLevel.id > this.saveData.unlockedLevel) {
+        this.saveData.unlockedLevel = nextLevel.id;
+        this.storage.save(this.saveData);
+      }
+      this.sfx.portal();
+      this.startLevel(this.currentLevelIndex + 1);
+      this.voice.speak(`没关系，先跳过这一关，直接挑战第 ${nextLevel.id} 关吧！`, { priority: true });
+    } else {
+      this.voice.speak('这已经是最后一关啦，去冒险岛选关或玩无限迷宫吧！', { priority: true });
       this.showScreen('levels');
     }
   }
@@ -833,7 +866,14 @@ export class AppController {
       return;
     }
 
+    const prevR = p.r;
+    const prevC = p.c;
     const ok = this._handlePlayerMoveInput(actor, dir);
+    if (ok && !this._isLanGuest() && p.r === prevR && p.c === prevC && this.walkWaitTicks < 8) {
+      this.walkQueue.unshift(next);
+      this.walkWaitTicks += 1;
+      return;
+    }
     if (!ok || this.walkQueue.length === 0) {
       this._clearWalkQueue();
     }
@@ -1045,6 +1085,10 @@ export class AppController {
       } else if (payload.action === 'restart_level') {
         document.getElementById('modal-victory').classList.add('hidden');
         this._triggerRestartLevel();
+        return;
+      } else if (payload.action === 'skip_level') {
+        document.getElementById('modal-victory').classList.add('hidden');
+        this._triggerSkipLevel();
         return;
       }
       this.lan.relay({ kind: 'state_sync', snap: this.engine.serializeState() });

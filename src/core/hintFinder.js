@@ -11,6 +11,13 @@ function _findPortalPartner(state, r, c) {
   return null;
 }
 
+function _isBlockingMonster(state, r, c, hasGun, effStars) {
+  const mon = state.monsters?.find((m) => m.hp > 0 && m.r === r && m.c === c);
+  if (!mon) return false;
+  if (hasGun && (mon.type === 'm' || effStars >= 3)) return false;
+  return true;
+}
+
 export function bfsPath(
   state,
   startR,
@@ -25,6 +32,8 @@ export function bfsPath(
   const hasGun = !!options.hasGun;
   const hasDrill = !!options.hasDrill;
   const hasSuperDrill = !!options.hasSuperDrill;
+  const effStars = options.effStars ?? 0;
+  const allowKillableMonsters = !!options.allowKillableMonsters;
 
   const visited = Array.from({ length: state.rows }, () => Array(state.cols).fill(false));
   const parent = Array.from({ length: state.rows }, () => Array(state.cols).fill(null));
@@ -73,7 +82,13 @@ export function bfsPath(
         if (ch === 'V' && water < 1 && !isTarget(nr, nc)) continue;
         if (ch === 'S' && !state.redSpikesOff) continue;
         if (ch === 's' && !state.blueSpikesOff) continue;
-        if (!allowMonsters && state.monsters.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
+        if (!allowMonsters) {
+          if (allowKillableMonsters) {
+            if (_isBlockingMonster(state, nr, nc, hasGun, effStars)) continue;
+          } else if (state.monsters.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) {
+            continue;
+          }
+        }
       }
 
       visited[nr][nc] = true;
@@ -92,6 +107,7 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
   const hasGun = !!options.hasGun;
   const hasDrill = !!options.hasDrill;
   const hasSuperDrill = !!options.hasSuperDrill;
+  const effStars = options.effStars ?? 0;
   const startW = Math.max(0, Math.min(4, playerWater || 0));
   const startKey = `${startR},${startC},${startW}`;
   const bestCost = new Map([[startKey, 0]]);
@@ -190,7 +206,10 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
       if (!isGoalTile) {
         if (ch === 'S' && !state.redSpikesOff) continue;
         if (ch === 's' && !state.blueSpikesOff) continue;
-        if (state.monsters?.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) continue;
+        if (_isBlockingMonster(state, nr, nc, hasGun, effStars)) continue;
+        if (state.monsters?.some((m) => m.hp > 0 && m.r === nr && m.c === nc)) {
+          stepCost += 3;
+        }
       }
 
       const nextCost = cur.cost + stepCost;
@@ -249,10 +268,22 @@ export function findWalkPath(state, startR, startC, targetR, targetC, playerWate
 
 export function findSmartHint(state) {
   const y = state.youyou;
+  const effStars =
+    state.mode === '2p'
+      ? Math.min(3, (state.youyou?.stars || 0) + (state.baba?.stars || 0))
+      : Math.min(3, y.stars || 0);
+  const hasSuperDrill =
+    (y.hasGun && y.hasDrill) ||
+    (state.mode === '2p' &&
+      (y.hasGun || state.baba?.hasGun) &&
+      (y.hasDrill || state.baba?.hasDrill) &&
+      (y.hasGun || y.hasDrill));
   const opts = {
     hasGun: y.hasGun,
     hasDrill: y.hasDrill,
-    hasSuperDrill: y.hasGun && y.hasDrill
+    hasSuperDrill,
+    effStars,
+    allowKillableMonsters: true
   };
   let path = null;
   let message = '';
@@ -346,6 +377,10 @@ export function findSmartHint(state) {
       opts
     );
     if (path) message = '跟着发光小脚印，一起冲向彩虹终点门吧！';
+  }
+  if (!path && y.water < y.maxWater) {
+    path = bfsPath(state, y.r, y.c, (r, c) => state.grid[r][c] === 'W', false, false, null, opts);
+    if (path) message = '跟着小脚印先去补充紫色魔法药水，才能浇灭前方的火山哦！';
   }
 
   return { path: path || [], message };

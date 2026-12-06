@@ -1179,10 +1179,15 @@ body {
     gap: 4px;
   }
 
+  .topbar-left,
+  .topbar-controls {
+    gap: 3px;
+  }
+
   .btn-icon-pill {
-    width: 32px;
-    height: 32px;
-    font-size: 15px;
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
   }
 
   .level-badge {

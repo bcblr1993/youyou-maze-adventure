@@ -229,6 +229,7 @@ export class TankController {
       this._syncSettingsUI();
     });
     document.getElementById('btn-tank-restart')?.addEventListener('click', () => this._triggerRestart());
+    document.getElementById('btn-tank-skip')?.addEventListener('click', () => this._triggerSkipStage());
     document.getElementById('btn-tank-leave-lan')?.addEventListener('click', () => {
       this._leaveLanIfActive();
       this.showScreen('tank-home');
@@ -464,6 +465,30 @@ export class TankController {
     }
   }
 
+  _triggerSkipStage() {
+    if (this.lanActive && !this.lan.isHost) {
+      this.lan.relay({ kind: 'tank_action', action: 'skip' });
+      return;
+    }
+    document.getElementById('modal-tank-result').classList.add('hidden');
+    if (this.isEndless) {
+      this.endlessRound += 1;
+      this.startEndless();
+      return;
+    }
+    if (this.stageIdx + 1 < TANK_STAGES.length) {
+      const nextStage = TANK_STAGES[this.stageIdx + 1];
+      if (nextStage.id > this.saveData.unlockedStage) {
+        this.saveData.unlockedStage = nextStage.id;
+        this._save();
+      }
+      this.startStage(this.stageIdx + 1);
+      this.voice.speak(`已跳过当前阵地，直接进入第 ${nextStage.id} 关！`, { priority: true });
+    } else {
+      this.showScreen('tank-home');
+    }
+  }
+
   _triggerFireInput() {
     const s = this.engine.state;
     if (!s || s.won || s.lost) return;
@@ -680,6 +705,7 @@ export class TankController {
       document.getElementById('modal-tank-result').classList.add('hidden');
       if (payload.action === 'restart') this._triggerRestart();
       else if (payload.action === 'next') this._triggerNext();
+      else if (payload.action === 'skip') this._triggerSkipStage();
     }
   }
 

@@ -57,6 +57,8 @@ export class GameEngine {
             type: ch,
             r,
             c,
+            homeR: r,
+            homeC: c,
             vx: c,
             vy: r,
             hp,
@@ -95,6 +97,7 @@ export class GameEngine {
       cols,
       grid,
       goal,
+      startY: { ...startY },
       youyou: makePlayer('youyou', startY, youyouCostume),
       baba: makePlayer('baba', startD, babaCostume),
       dadRescued: mode === '2p',
@@ -185,6 +188,7 @@ export class GameEngine {
       cols: s.cols,
       grid: s.grid.map((row) => row.join('')),
       goal: s.goal,
+      startY: s.startY ? { ...s.startY } : null,
       youyou: clonePlayer(s.youyou),
       baba: clonePlayer(s.baba),
       dadRescued: s.dadRescued,
@@ -212,6 +216,8 @@ export class GameEngine {
         type: m.type,
         r: m.r,
         c: m.c,
+        homeR: m.homeR ?? m.r,
+        homeC: m.homeC ?? m.c,
         hp: m.hp,
         maxHp: m.maxHp,
         seed: m.seed
@@ -250,6 +256,7 @@ export class GameEngine {
       cols: snap.cols,
       grid: snap.grid.map((row) => row.split('')),
       goal: snap.goal,
+      startY: snap.startY ? { ...snap.startY } : { r: snap.youyou.r, c: snap.youyou.c },
       youyou: mergePlayer(snap.youyou, prev?.youyou),
       baba: mergePlayer(snap.baba, prev?.baba),
       dadRescued: snap.dadRescued,
@@ -272,6 +279,8 @@ export class GameEngine {
         const pm = prevMonsters.get(m.id);
         return {
           ...m,
+          homeR: m.homeR ?? pm?.homeR ?? m.r,
+          homeC: m.homeC ?? pm?.homeC ?? m.c,
           vx: pm ? pm.vx : m.c,
           vy: pm ? pm.vy : m.r,
           moveCooldown: 1
@@ -323,7 +332,8 @@ export class GameEngine {
     const plan = findWalkPath(s, p.r, p.c, targetR, targetC, p.water, {
       hasGun: p.hasGun,
       hasDrill: p.hasDrill,
-      hasSuperDrill: this.hasSuperDrill(playerId)
+      hasSuperDrill: this.hasSuperDrill(playerId),
+      effStars: this.getEffectiveGunStars(playerId)
     });
     if (plan.path.length > 0) return plan;
 
@@ -1037,6 +1047,8 @@ export class GameEngine {
 
     for (const mon of s.monsters) {
       if (mon.hp <= 0) continue;
+      const homeR = mon.homeR ?? mon.r;
+      const homeC = mon.homeC ?? mon.c;
       mon.moveCooldown -= dt;
       if (mon.moveCooldown <= 0) {
         mon.moveCooldown = 0.95 + Math.random() * 0.45;
@@ -1044,8 +1056,15 @@ export class GameEngine {
           .map((d) => ({ r: mon.r + d.dr, c: mon.c + d.dc }))
           .filter(({ r, c }) => {
             if (r < 0 || r >= s.rows || c < 0 || c >= s.cols) return false;
+            if (Math.abs(r - homeR) + Math.abs(c - homeC) > 1) return false;
             const ch = s.grid[r][c];
             if (ch !== '.' && ch !== '~') return false;
+            if (s.goal && s.goal.r === r && s.goal.c === c) return false;
+            if (s.startY && s.startY.r === r && s.startY.c === c) return false;
+            if (s.stars.some((st) => !st.collected && st.r === r && st.c === c)) return false;
+            if (s.keyItem && !s.keyItem.collected && s.keyItem.r === r && s.keyItem.c === c) return false;
+            if (s.gunPickups.some((g) => g.available && g.r === r && g.c === c)) return false;
+            if ((s.drillPickups || []).some((d) => d.available && d.r === r && d.c === c)) return false;
             if (s.youyou.r === r && s.youyou.c === c) return false;
             if (s.baba.r === r && s.baba.c === c) return false;
             if (s.monsters.some((o) => o !== mon && o.hp > 0 && o.r === r && o.c === c)) return false;

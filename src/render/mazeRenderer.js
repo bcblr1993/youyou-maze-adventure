@@ -490,7 +490,10 @@ export class MazeRenderer {
       desert: 'rgba(245, 158, 11, 0.38)',
       space: 'rgba(129, 140, 248, 0.45)',
       pirate: 'rgba(56, 189, 248, 0.4)',
-      sakura: 'rgba(251, 113, 133, 0.42)'
+      sakura: 'rgba(251, 113, 133, 0.42)',
+      carnival: 'rgba(251, 191, 36, 0.42)',
+      autumn: 'rgba(234, 88, 12, 0.36)',
+      crystal: 'rgba(192, 132, 252, 0.45)'
     };
     ctx.fillStyle = colors[theme] || colors.volcano;
     for (let i = 0; i < 8; i++) {

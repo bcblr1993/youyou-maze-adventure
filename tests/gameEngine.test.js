@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameEngine } from '../src/core/gameEngine.js';
+import { findWalkPath, findSmartHint } from '../src/core/hintFinder.js';
 import { LEVELS } from '../src/levels/levels.js';
 
 test('individual stars expand personal water bucket capacity up to 4 without sharing in 2P', () => {
@@ -571,4 +572,76 @@ test('2P split stars (2 + 1 = 3) unlock max blaster to defeat Big Monster M whil
   assert.equal(shot.damage, 4);
   for (let i = 0; i < 12; i++) engine.update(0.05);
   assert.equal(bigMon.hp <= 0, true);
+});
+
+test('monster patrol stays within 1 tile of homeR/homeC and never steps onto pickups or critical tiles', () => {
+  const engine = new GameEngine();
+  const custom = {
+    id: 87,
+    chapter: 5,
+    name: 'Bounded Monster Patrol',
+    introVoice: '',
+    grid: [
+      '###########',
+      '#Y.m.P.*EG#',
+      '#..L...W..#',
+      '#D........#',
+      '###########'
+    ]
+  };
+  const s = engine.loadLevel(custom, { mode: '1p' });
+  const mon = s.monsters[0];
+  assert.equal(mon.homeR, 1);
+  assert.equal(mon.homeC, 3);
+
+  const forbidden = new Set(['1,1', '1,5', '1,7', '1,8', '1,9', '2,3']); // startY, P, *, E, G, L
+  for (let i = 0; i < 2000; i++) {
+    engine.update(0.1);
+    const dist = Math.abs(mon.r - mon.homeR) + Math.abs(mon.c - mon.homeC);
+    assert.ok(dist <= 1, `Monster strayed too far: dist=${dist} at (${mon.r},${mon.c})`);
+    assert.equal(
+      forbidden.has(`${mon.r},${mon.c}`),
+      false,
+      `Monster stepped onto forbidden tile (${mon.r},${mon.c})`
+    );
+  }
+});
+
+test('findWalkPath and findSmartHint route through killable monsters but avoid unkillable Big Monster', () => {
+  const engine = new GameEngine();
+  const level = {
+    id: 86,
+    chapter: 2,
+    name: 'Killable Monster Routing',
+    introVoice: '',
+    grid: [
+      '#########',
+      '#YP.mE###',
+      '#W.**MDG#',
+      '#########'
+    ]
+  };
+  const s = engine.loadLevel(level, { mode: '1p' });
+
+  // Without gun: cannot walk through m(1,4) to reach E(1,5)
+  const noGunWalk = findWalkPath(s, 1, 1, 1, 5, s.youyou.water, { hasGun: false, effStars: 0 });
+  assert.equal(noGunWalk.exact, false);
+
+  // Pick up gun P(1,2): can route through m(1,4) to reach E(1,5), and findSmartHint finds a path
+  engine.tryMovePlayer('youyou', 'right');
+  assert.equal(s.youyou.hasGun, true);
+  const gunWalk = findWalkPath(s, s.youyou.r, s.youyou.c, 1, 5, s.youyou.water, {
+    hasGun: true,
+    effStars: 0
+  });
+  assert.equal(gunWalk.exact, true);
+  assert.ok(gunWalk.path.some((pt) => pt.r === 1 && pt.c === 4));
+  const hint = findSmartHint(s);
+  assert.ok(hint.path.length > 0);
+
+  // Big Monster M(2,5) blocks path to G(2,7) when effStars < 3, becomes passable at effStars >= 3
+  const bossBlocked = findWalkPath(s, 2, 1, 2, 7, s.youyou.water, { hasGun: true, effStars: 2 });
+  assert.equal(bossBlocked.exact, false);
+  const bossOpen = findWalkPath(s, 2, 1, 2, 7, s.youyou.water, { hasGun: true, effStars: 3 });
+  assert.equal(bossOpen.exact, true);
 });

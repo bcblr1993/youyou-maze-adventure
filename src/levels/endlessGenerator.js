@@ -152,7 +152,10 @@ export function generateEndlessLevel(roundIndex = 1) {
       'desert',
       'space',
       'pirate',
-      'sakura'
+      'sakura',
+      'carnival',
+      'autumn',
+      'crystal'
     ];
     if (roundIndex >= 2) {
       const diamondCell = pickFree(Math.max(4, Math.floor(goalCell.d * 0.5)), 999);
@@ -170,7 +173,7 @@ export function generateEndlessLevel(roundIndex = 1) {
 
     const level = {
       id: `endless-${roundIndex}`,
-      chapter: ((roundIndex - 1) % 9) + 1,
+      chapter: ((roundIndex - 1) % 12) + 1,
       theme: themePool[(roundIndex - 1) % themePool.length],
       name: `无限迷宫 #${roundIndex}`,
       introVoice: `随机冒险第${roundIndex}关！拿紫色魔法药水、电钻和手枪，找金钥匙过关哦！`,
