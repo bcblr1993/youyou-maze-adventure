@@ -1709,6 +1709,10 @@ body {
   z-index: 9999;
 }
 
+#modal-rest-settings {
+  z-index: 10050;
+}
+
 .rest-lock-stars {
   position: absolute;
   top: 28px;
