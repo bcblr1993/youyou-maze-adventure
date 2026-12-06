@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARKING_LEVELS, PARKING_THEMES, generateEndlessParkingLevel } from '../src/parking/parkingLevels.js';
-import { validateParkingBoard, solveParking } from '../src/parking/parkingSolver.js';
+import { validateParkingBoard, solveParking, getBlockingCarId, isHeroExitClear } from '../src/parking/parkingSolver.js';
 import { ParkingEngine } from '../src/parking/parkingEngine.js';
+import {
+  HERO_SKINS,
+  getHeroSkin,
+  getNextLockedSkin,
+  getTotalParkingStars,
+  isSkinUnlocked
+} from '../src/parking/parkingSkins.js';
 
 test('all 40 Parking levels have valid non-overlapping boards, exact optimal par, and progressive difficulty', () => {
   assert.equal(PARKING_LEVELS.length, 40);
@@ -81,4 +88,62 @@ test('endless Parking generator produces 5 valid solvable levels', () => {
     const solved = solveParking(lvl.cars);
     assert.equal(solved.solvable, true, `Endless parking ${r} unsolvable`);
   }
+});
+
+test('HERO_SKINS progression, solver helpers, directional nudge, helicopter airlift, and undo work cleanly', () => {
+  assert.equal(HERO_SKINS.length, 6);
+  assert.equal(getHeroSkin('classic').id, 'classic');
+  assert.equal(getTotalParkingStars({ 1: 3, 2: 3 }), 6);
+  assert.equal(isSkinUnlocked('lightning', 6, false), true);
+  assert.equal(isSkinUnlocked('sheriff', 6, false), false);
+  assert.equal(isSkinUnlocked('dragon', 0, true), true);
+  assert.equal(getNextLockedSkin(6)?.id, 'sheriff');
+  assert.equal(getNextLockedSkin(90), null);
+
+  // Level 1: hero at (r=2, c=3), blocked at right by c2 (r=1..2, c=5)
+  const lvl1 = PARKING_LEVELS[0];
+  assert.equal(isHeroExitClear(lvl1.cars), false);
+  const heroIdx = lvl1.cars.findIndex((c) => c.id === 'hero');
+  assert.equal(getBlockingCarId(lvl1.cars, heroIdx, 1), 'c2');
+
+  const events = [];
+  const eng = new ParkingEngine((t, p) => events.push({ t, p }));
+  eng.loadLevel(lvl1, { heroSkin: 'lightning' });
+  assert.equal(eng.state.heroSkin, 'lightning');
+  assert.equal(eng.state.airliftsLeft, 1);
+  assert.equal(eng.getLiveStarRating(), 3);
+
+  // Tapping hero forward while blocked triggers bump + blocker reaction
+  assert.equal(eng.nudgeCar('hero', 1), false);
+  assert.equal(eng.state.bumpedCarId, 'c2');
+
+  // Helicopter airlift removes c2 (not hero), clears exit, and caps stars to <= 2
+  assert.equal(eng.triggerAirlift('hero'), false);
+  assert.equal(eng.toggleAirliftMode(), true);
+  assert.equal(eng.triggerAirlift('c2'), true);
+  assert.equal(eng.state.airliftMode, false);
+
+  // Step animation to completion
+  for (let i = 0; i < 25; i++) eng.update(0.05);
+  assert.equal(eng.state.airliftAnim, null);
+  assert.equal(eng.state.airliftsLeft, 0);
+  assert.equal(eng.state.usedAirlift, true);
+  assert.equal(eng.state.exitClear, true);
+  assert.equal(eng.state.cars.some((c) => c.id === 'c2'), false);
+  assert.equal(eng.getLiveStarRating(), 2);
+
+  // Undo restores airlifted car, airliftsLeft, and moves
+  assert.equal(eng.undo(), true);
+  assert.equal(eng.state.airliftsLeft, 1);
+  assert.equal(eng.state.usedAirlift, false);
+  assert.equal(eng.state.exitClear, false);
+  assert.equal(eng.state.cars.some((c) => c.id === 'c2'), true);
+  assert.equal(eng.state.moves, 0);
+
+  // Clear c2 manually via directional nudge up (-1) then tap hero to auto-escape
+  assert.equal(eng.nudgeCar('c2', -1), true);
+  assert.equal(eng.state.exitClear, true);
+  assert.equal(eng.nudgeCar('hero', 1), true);
+  assert.equal(eng.state.won, true);
+  assert.equal(eng.getLiveStarRating(), 3);
 });

@@ -106,6 +106,41 @@ export function getCarBounds(cars, carIndex) {
   return { minPos, maxPos };
 }
 
+export function getBlockingCarId(cars, carIndex, dirSign = 1) {
+  if (!Array.isArray(cars) || carIndex < 0 || carIndex >= cars.length) return null;
+  const car = cars[carIndex];
+  const grid = Array.from({ length: PARKING_GRID_SIZE }, () => Array(PARKING_GRID_SIZE).fill(null));
+  for (let i = 0; i < cars.length; i++) {
+    if (i === carIndex) continue;
+    const o = cars[i];
+    for (let k = 0; k < o.len; k++) {
+      const rr = o.dir === 'v' ? o.r + k : o.r;
+      const cc = o.dir === 'h' ? o.c + k : o.c;
+      if (rr >= 0 && rr < PARKING_GRID_SIZE && cc >= 0 && cc < PARKING_GRID_SIZE) {
+        grid[rr][cc] = o.id;
+      }
+    }
+  }
+
+  if (car.dir === 'h') {
+    const checkCol = dirSign < 0 ? car.c - 1 : car.c + car.len;
+    if (checkCol < 0 || checkCol >= PARKING_GRID_SIZE) return null;
+    return grid[car.r]?.[checkCol] || null;
+  }
+
+  const checkRow = dirSign < 0 ? car.r - 1 : car.r + car.len;
+  if (checkRow < 0 || checkRow >= PARKING_GRID_SIZE) return null;
+  return grid[checkRow]?.[car.c] || null;
+}
+
+export function isHeroExitClear(cars) {
+  if (!Array.isArray(cars)) return false;
+  const heroIdx = cars.findIndex((c) => c.id === 'hero');
+  if (heroIdx < 0) return false;
+  const bounds = getCarBounds(cars, heroIdx);
+  return bounds.maxPos === 4;
+}
+
 export function solveParking(cars, maxStates = 60000) {
   const heroIdx = cars.findIndex((c) => c.id === 'hero');
   if (heroIdx < 0) return { solvable: false, minMoves: -1, firstMove: null, solution: [] };

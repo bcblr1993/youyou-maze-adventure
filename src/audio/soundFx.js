@@ -370,14 +370,68 @@ export class SoundFX {
     });
   }
 
-  carSlide() {
-    this._playSoftNoise({ duration: 0.11, gain: 0.14, centerFreq: 640, q: 1.2 });
-    this._playTone({ freq: 210, endFreq: 320, type: 'sine', duration: 0.09, gain: 0.14, harmonic: 0 });
+  carSelect() {
+    this._playTone({ freq: 420, endFreq: 560, type: 'sine', duration: 0.065, gain: 0.14, harmonic: 0.12 });
   }
 
-  carHorn() {
-    this._playTone({ freq: 480, endFreq: 495, type: 'triangle', duration: 0.085, gain: 0.2, harmonic: 0.15 });
-    this._playTone({ freq: 587.33, endFreq: 605, type: 'triangle', duration: 0.11, gain: 0.22, delay: 0.1, harmonic: 0.15 });
+  carSlide(cells = 1, streak = 0) {
+    const stepBoost = Math.min(4, Math.max(0, (cells || 1) - 1)) * 22 + Math.min(5, Math.max(0, streak || 0)) * 18;
+    this._playSoftNoise({ duration: 0.11, gain: 0.14, centerFreq: 640 + stepBoost * 1.4, q: 1.2 });
+    this._playTone({ freq: 210 + stepBoost, endFreq: 320 + stepBoost * 1.25, type: 'sine', duration: 0.095, gain: 0.15, harmonic: 0.08 });
+  }
+
+  carBump() {
+    this._playSoftNoise({ duration: 0.08, gain: 0.13, centerFreq: 320, q: 1.0 });
+    this._playTone({ freq: 150, endFreq: 85, type: 'sine', duration: 0.11, gain: 0.2, harmonic: 0 });
+  }
+
+  carHorn(type = 'hero') {
+    if (type === 'police') {
+      this._playTone({ freq: 540, endFreq: 760, type: 'sine', duration: 0.11, gain: 0.18, harmonic: 0.12 });
+      this._playTone({ freq: 760, endFreq: 540, type: 'sine', duration: 0.12, gain: 0.18, delay: 0.11, harmonic: 0.12 });
+    } else if (type === 'firetruck') {
+      this._playTone({ freq: 210, endFreq: 205, type: 'triangle', duration: 0.22, gain: 0.22, harmonic: 0.14 });
+      this._playTone({ freq: 265, endFreq: 258, type: 'triangle', duration: 0.22, gain: 0.18, delay: 0.02, harmonic: 0.12 });
+    } else if (type === 'ambulance') {
+      this._playTone({ freq: 659.25, type: 'sine', duration: 0.13, gain: 0.2, harmonic: 0.15 });
+      this._playTone({ freq: 523.25, type: 'sine', duration: 0.16, gain: 0.2, delay: 0.13, harmonic: 0.15 });
+    } else if (type === 'icecream') {
+      [783.99, 987.77, 1174.66].forEach((f, i) => {
+        this._playTone({ freq: f, type: 'sine', duration: 0.16, gain: 0.18, delay: i * 0.075, harmonic: 0.24 });
+      });
+    } else if (type === 'excavator' || type === 'truck') {
+      this._playTone({ freq: 185, endFreq: 175, type: 'triangle', duration: 0.14, gain: 0.22, harmonic: 0.1 });
+      this._playTone({ freq: 220, endFreq: 210, type: 'triangle', duration: 0.16, gain: 0.2, delay: 0.11, harmonic: 0.1 });
+    } else if (type === 'schoolbus' || type === 'rainbowbus') {
+      this._playTone({ freq: 392, endFreq: 410, type: 'triangle', duration: 0.1, gain: 0.2, harmonic: 0.14 });
+      this._playTone({ freq: 493.88, endFreq: 515, type: 'triangle', duration: 0.12, gain: 0.2, delay: 0.11, harmonic: 0.14 });
+    } else {
+      this._playTone({ freq: 480, endFreq: 495, type: 'triangle', duration: 0.085, gain: 0.2, harmonic: 0.15 });
+      this._playTone({ freq: 587.33, endFreq: 605, type: 'triangle', duration: 0.11, gain: 0.22, delay: 0.1, harmonic: 0.15 });
+    }
+  }
+
+  comboChime(streak = 2) {
+    const scale = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.5];
+    const idx = Math.min(scale.length - 1, Math.max(0, streak - 1));
+    const base = scale[idx];
+    this._playTone({ freq: base, type: 'sine', duration: 0.18, gain: 0.2, harmonic: 0.24 });
+    this._playTone({ freq: base * 1.25, type: 'sine', duration: 0.22, gain: 0.2, delay: 0.06, harmonic: 0.24 });
+  }
+
+  exitClearChime() {
+    [523.25, 659.25, 1046.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.2, gain: 0.2, delay: i * 0.065, harmonic: 0.22 });
+    });
+  }
+
+  helicopterLift() {
+    for (let i = 0; i < 4; i++) {
+      this._playSoftNoise({ duration: 0.08, gain: 0.12, centerFreq: 520 + i * 90, q: 1.4, delay: i * 0.085 });
+    }
+    [440, 587.33, 783.99, 1046.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.18, gain: 0.18, delay: 0.1 + i * 0.07, harmonic: 0.2 });
+    });
   }
 
   carExit() {

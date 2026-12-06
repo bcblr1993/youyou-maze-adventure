@@ -4,6 +4,7 @@ import { TankController } from './tank/tankController.js';
 import { ParkingController } from './parking/parkingController.js';
 import { WaterSortController } from './watersort/waterSortController.js';
 import { ThunderController } from './thunder/thunderController.js';
+import { DinoController } from './dino/dinoController.js';
 import { RestGuard } from './core/restGuard.js';
 
 const REST_TIPS = [
@@ -19,6 +20,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let parkingApp = null;
   let waterSortApp = null;
   let thunderApp = null;
+  let dinoApp = null;
 
   const deactivateAll = () => {
     mazeApp?.deactivate();
@@ -26,6 +28,7 @@ window.addEventListener('DOMContentLoaded', () => {
     parkingApp?.deactivate();
     waterSortApp?.deactivate();
     thunderApp?.deactivate();
+    dinoApp?.deactivate();
   };
 
   const showHub = () => {
@@ -39,12 +42,14 @@ window.addEventListener('DOMContentLoaded', () => {
   parkingApp = new ParkingController({ onBackToHub: showHub });
   waterSortApp = new WaterSortController({ onBackToHub: showHub });
   thunderApp = new ThunderController({ onBackToHub: showHub });
+  dinoApp = new DinoController({ onBackToHub: showHub });
 
   window.__mazeApp = mazeApp;
   window.__tankApp = tankApp;
   window.__parkingApp = parkingApp;
   window.__waterSortApp = waterSortApp;
   window.__thunderApp = thunderApp;
+  window.__dinoApp = dinoApp;
 
   let currentChallenge = null;
 
@@ -61,6 +66,9 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (thunderApp?.active) {
         thunderApp.pauseForRest();
+      }
+      if (dinoApp?.active) {
+        dinoApp.pauseForRest();
       }
     } catch { /* ignore */ }
   };
@@ -243,16 +251,24 @@ window.addEventListener('DOMContentLoaded', () => {
     thunderApp.activate();
   };
 
+  const enterDino = () => {
+    deactivateAll();
+    dinoApp.activate();
+  };
+
   document.getElementById('btn-hub-maze')?.addEventListener('click', enterMaze);
   document.getElementById('btn-hub-tank')?.addEventListener('click', enterTank);
   document.getElementById('btn-hub-parking')?.addEventListener('click', enterParking);
   document.getElementById('btn-hub-watersort')?.addEventListener('click', enterWaterSort);
   document.getElementById('btn-hub-thunder')?.addEventListener('click', enterThunder);
+  document.getElementById('btn-hub-dino')?.addEventListener('click', enterDino);
 
   const params = new URLSearchParams(window.location.search);
   const game = params.get('game');
   const room = params.get('room');
-  if (game === 'thunder') {
+  if (game === 'dino') {
+    enterDino();
+  } else if (game === 'thunder') {
     enterThunder();
   } else if (game === 'parking') {
     enterParking();

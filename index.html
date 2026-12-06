@@ -23,7 +23,7 @@
 
       <header class="home-header">
         <div class="hub-top-bar">
-          <div class="title-pill">iPad / 手机全屏纯触屏 · 五大经典齐聚乐园</div>
+          <div class="title-pill">iPad / 手机全屏纯触屏 · 六大精品齐聚乐园</div>
           <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
             <span class="rest-pill-dot"></span>
             <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
@@ -31,10 +31,23 @@
           </button>
         </div>
         <h1 class="game-title">佑佑和爸爸<span class="title-sub">经典全明星游戏乐园</span></h1>
-        <p class="game-tagline">重磅新上线大人最爱硬核经典《雷霆战机 · 无尽暴走》，还有停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
+        <p class="game-tagline">重磅新上线 3D 机甲塔防《恐龙机甲守卫战》，还有《雷霆战机 · 无尽暴走》、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
       </header>
 
       <main class="hub-grid">
+        <button id="btn-hub-dino" class="hub-card hub-card--dino" type="button">
+          <div class="hub-badge hub-badge--dino">🦖 6–8岁王牌塔防</div>
+          <div class="hub-emoji">🦖🔋</div>
+          <h2 class="hub-card-title">恐龙机甲守卫战</h2>
+          <p class="hub-card-desc">3D 机甲恐龙大军登场！充能晶龙造电池、霸王龙持续激光、冰霜剑龙冰封定身、翼龙抛投炸弹、熔岩甲龙喷浆灼烧 30 关+无尽！</p>
+          <div class="hub-tags">
+            <span>🦖 6大机甲恐龙</span>
+            <span>☄️ 陨石火雨大招</span>
+            <span>👹 暴君Boss 30关</span>
+          </div>
+          <span class="hub-cta hub-cta--dino">🦖 出动恐龙小队</span>
+        </button>
+
         <button id="btn-hub-thunder" class="hub-card hub-card--thunder" type="button">
           <div class="hub-badge hub-badge--thunder">🔥 无尽暴走 · 100%复刻</div>
           <div class="hub-emoji">🚀⚡</div>
@@ -598,11 +611,25 @@
       </div>
       <header class="home-header">
         <div class="title-pill">iPad / 手机纯触屏滑车 · 3–8岁空间思维训练</div>
-        <h1 class="game-title">停车场大挪车<span class="title-sub">顺手一滑 · 帮红色小汽车开出出口</span></h1>
-        <p class="game-tagline">不用任何按键！手指按住警车🚓、消防车🚒、校车🚌或小挖机🚧顺着方向滑动让路，40关由易到难挑战！</p>
+        <h1 class="game-title">停车场大挪车<span class="title-sub">顺手一滑 · 帮佑佑和爸爸开出出口</span></h1>
+        <p class="game-tagline">不用任何按键！顺着车身一滑让路，集星星还能在车库解锁 6 款炫酷座驾和救援直升机！</p>
       </header>
-      <main class="tank-home-main">
-        <div class="card mode-card tank-home-card">
+      <main class="parking-home-main">
+        <div class="card parking-showcase-card">
+          <div class="parking-showcase-top">
+            <span class="parking-stat-pill" id="parking-home-stars">⭐ 0 颗星</span>
+            <span class="parking-stat-pill" id="parking-home-cleared">🏁 0 / 40 关</span>
+          </div>
+          <canvas id="parking-home-preview" width="240" height="128" class="parking-preview-canvas"></canvas>
+          <div class="parking-skin-title-row">
+            <strong id="parking-home-skin-name">🚗 经典小红超跑</strong>
+            <small id="parking-home-skin-desc">经典双白条纹 + 金色幸运星</small>
+          </div>
+          <div class="parking-garage-heading">🏁 我的主角车库（集星星解锁）</div>
+          <div id="parking-garage-grid" class="parking-garage-grid"></div>
+        </div>
+
+        <div class="card mode-card parking-mode-card">
           <h2 class="section-heading">选择挪车挑战</h2>
           <div class="mode-buttons">
             <button id="btn-parking-start" class="btn btn-hero btn-hero--youyou" type="button">
@@ -628,7 +655,7 @@
             <label class="toggle-label" for="toggle-parking-unlock">
               <input type="checkbox" id="toggle-parking-unlock" />
               <span class="toggle-slider"></span>
-              <span class="toggle-text">家长模式：解锁全部 40 关挪车挑战</span>
+              <span class="toggle-text">家长模式：解锁全部 40 关与全部座驾皮肤</span>
             </label>
           </div>
         </div>
@@ -636,7 +663,7 @@
     </section>
 
     <!-- ================= 停车场大挪车：主界面 ================= -->
-    <section id="screen-parking-game" class="screen" aria-label="佑佑停车场大挪车战场">
+    <section id="screen-parking-game" class="screen" data-parking-theme="sunny" aria-label="佑佑停车场大挪车战场">
       <header class="game-topbar game-topbar--studio">
         <div class="topbar-left">
           <button id="btn-parking-home" class="btn btn-icon-pill" type="button" title="返回首页" aria-label="返回首页">🏠</button>
@@ -646,6 +673,12 @@
         <div class="hud-inline-group">
           <div id="parking-hud-moves" class="hud-chip hud-chip--youyou">🚗 步数 0</div>
           <div id="parking-hud-par" class="hud-chip hud-chip--baba">🎯 目标 2步</div>
+          <div class="parking-star-meter" title="当前星级评价进度">
+            <span id="parking-hud-stars" class="parking-hud-stars">⭐⭐⭐</span>
+            <div class="parking-meter-track">
+              <div id="parking-hud-meter-fill" class="parking-meter-fill" style="width: 100%"></div>
+            </div>
+          </div>
           <div id="parking-hud-theme" class="hud-chip">🌞 3-4岁入门</div>
         </div>
         <div class="topbar-controls">
@@ -657,6 +690,10 @@
           <span class="voice-avatar">🚗</span>
           <span id="parking-voice-text" class="voice-text">把红色小汽车顺着车位滑出右侧出口吧！</span>
         </div>
+        <div id="parking-airlift-banner" class="parking-airlift-banner hidden" role="status">
+          <span>🚁 请点击一辆挡路的小车，直升机马上帮您吊走！</span>
+          <button id="btn-parking-airlift-cancel" class="btn btn-chip" type="button">取消</button>
+        </div>
         <canvas id="parking-canvas" class="mini-canvas"></canvas>
       </div>
       <footer class="game-bottom-dock" aria-label="挪车快捷操作栏">
@@ -665,6 +702,10 @@
         </button>
         <button id="btn-parking-hint" class="dock-btn dock-btn--warm" type="button" title="智能箭头提示">
           <span class="dock-icon">💡</span><span class="dock-label">提示</span>
+        </button>
+        <button id="btn-parking-airlift" class="dock-btn dock-btn--accent" type="button" title="召唤直升机吊走1辆挡路车">
+          <span class="dock-badge" id="parking-airlift-badge">1</span>
+          <span class="dock-icon">🚁</span><span class="dock-label">直升机</span>
         </button>
         <button id="btn-parking-restart" class="dock-btn" type="button" title="重玩本关">
           <span class="dock-icon">🔄</span><span class="dock-label">重玩</span>
@@ -677,10 +718,11 @@
 
     <!-- ================= 停车场选关弹窗 ================= -->
     <div id="modal-parking-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="parking-levels-title">
-      <div class="modal-card modal-card--guide">
-        <div class="modal-emoji">🚗</div>
-        <h3 id="parking-levels-title" class="modal-title">选择挪车关卡（40关）</h3>
-        <div id="parking-levels-grid" class="tank-levels-grid"></div>
+      <div class="modal-card modal-card--guide modal-card--parking-levels">
+        <div class="modal-emoji">🗺️</div>
+        <h3 id="parking-levels-title" class="modal-title">停车场冒险地图（4大主题 · 40关）</h3>
+        <div id="parking-levels-summary" class="parking-levels-summary">⭐ 总星数 0 / 120 · 已通关 0 / 40</div>
+        <div id="parking-levels-grid" class="parking-chapters-wrap"></div>
         <div class="modal-actions">
           <button id="btn-parking-levels-close" class="btn btn-pill" type="button">关闭</button>
         </div>
@@ -690,9 +732,12 @@
     <!-- ================= 停车场过关弹窗 ================= -->
     <div id="modal-parking-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="parking-result-title">
       <div class="modal-card modal-card--victory">
-        <div class="victory-stars" id="parking-result-stars">⭐⭐⭐</div>
+        <div class="victory-stars parking-result-stars" id="parking-result-stars">⭐⭐⭐</div>
+        <div id="parking-result-badge" class="parking-result-badge">🏆 完美路线！</div>
         <h3 id="parking-result-title" class="modal-title">小汽车顺利出发啦！</h3>
         <p id="parking-result-desc" class="modal-desc"></p>
+        <div id="parking-result-stats" class="parking-result-stats"></div>
+        <div id="parking-result-skin-box" class="parking-result-skin-box hidden"></div>
         <div class="modal-actions">
           <button id="btn-parking-result-replay" class="btn btn-secondary" type="button">🔄 再玩一局</button>
           <button id="btn-parking-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
@@ -1022,6 +1067,114 @@
         <div class="modal-actions">
           <button id="btn-thunder-result-home" class="btn btn-secondary" type="button">🛠️ 回机库升级</button>
           <button id="btn-thunder-result-replay" class="btn btn-hero thunder-cta-btn modal-ok-btn" type="button">🔥 再次出击</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 恐龙机甲守卫战：首页 ================= -->
+    <section id="screen-dino-home" class="screen screen--dino" aria-label="恐龙机甲守卫战首页">
+      <header class="home-header">
+        <div class="title-pill dino-pill">6–8岁策略塔防大作 · iPad / 手机纯触屏点选</div>
+        <h1 class="dino-title">恐龙机甲守卫战<span>30关 + 无尽守卫</span></h1>
+        <p class="dino-tagline">收集超能电池驱动机甲：霸王龙射激光线、剑龙冰冻怪物、甲龙喷岩浆烧血、翼龙高空扔炸弹！</p>
+      </header>
+      <main class="tank-home-main">
+        <div class="card mode-card dino-home-card">
+          <div class="dino-roster-strip">
+            <img src="./assets/dino/dino-solar.png" alt="充能晶龙" />
+            <img src="./assets/dino/dino-rex.png" alt="霸王龙激光" />
+            <img src="./assets/dino/dino-tricera.png" alt="三角龙铁盾" />
+            <img src="./assets/dino/dino-stego.png" alt="冰霜剑龙" />
+            <img src="./assets/dino/dino-ptero.png" alt="翼龙导弹" />
+            <img src="./assets/dino/dino-ankylo.png" alt="熔岩甲龙" />
+          </div>
+          <div class="mode-buttons">
+            <button id="btn-dino-start" class="btn btn-hero dino-cta-btn" type="button">
+              <span class="btn-icon">🦖</span>
+              <span class="btn-text">
+                <strong>开始恐龙机甲闯关（30 关由易到难）</strong>
+                <small>1–10关 恐龙谷 · 11–20关 火山防线 · 21–25关 冰原 · 26–30关 星际基地</small>
+              </span>
+            </button>
+            <button id="btn-dino-endless" class="btn btn-hero btn-hero--duo" type="button">
+              <span class="btn-icon">♾️</span>
+              <span class="btn-text">
+                <strong>无尽守卫模式（全恐龙满火力）</strong>
+                <small>六大机甲恐龙全解锁，挑战一波比一波强的机械军团</small>
+              </span>
+            </button>
+          </div>
+          <div class="home-actions-row">
+            <button id="btn-dino-open-levels" class="btn btn-secondary" type="button">🗺️ 30关选关地图</button>
+            <button id="btn-dino-back-hub" class="btn btn-ghost" type="button">🎮 返回游戏乐园</button>
+          </div>
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-dino-unlock">
+              <input type="checkbox" id="toggle-dino-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部 30 关与 6 只机甲恐龙</span>
+            </label>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 恐龙机甲守卫战：5路战场 ================= -->
+    <section id="screen-dino-game" class="screen" aria-label="恐龙机甲守卫战场">
+      <header class="game-topbar dino-topbar">
+        <div class="topbar-left">
+          <button id="btn-dino-home" class="btn btn-icon-pill" type="button" title="返回首页" aria-label="返回首页">🏠</button>
+          <button id="btn-dino-levels-in-game" class="btn btn-icon-pill" type="button" title="选关" aria-label="选关">🗺️</button>
+          <div class="level-badge" id="dino-hud-level">第 1 关</div>
+        </div>
+        <div class="hud-inline-group">
+          <div id="dino-hud-energy" class="hud-chip dino-energy-chip">🔋 250</div>
+          <div id="dino-hud-wave" class="hud-chip">🌊 波次 0/3</div>
+        </div>
+        <div class="topbar-controls">
+          <button id="btn-dino-speed" class="btn btn-pill btn-sm" type="button" title="倍速切换">▶️ 1x</button>
+          <button id="btn-dino-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔊</button>
+          <button id="btn-dino-skip" class="btn btn-icon-pill" type="button" title="跳过本关" aria-label="跳过本关">⏭️</button>
+        </div>
+      </header>
+
+      <div class="dino-stage">
+        <canvas id="dino-canvas" class="dino-canvas"></canvas>
+      </div>
+
+      <footer class="dino-deck-bar" aria-label="机甲恐龙召唤栏">
+        <div id="dino-card-deck" class="dino-card-deck"></div>
+        <div class="dino-tools-col">
+          <button id="btn-dino-shovel" class="dino-tool-btn" type="button" title="回收恐龙返还50%能量">🪓<span>回收</span></button>
+          <button id="btn-dino-ult" class="dino-ult-btn" type="button" disabled title="能量满格召唤陨石火雨">
+            <span id="dino-ult-label">☄️ 25%</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ================= 恐龙选关弹窗 ================= -->
+    <div id="modal-dino-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dino-levels-title">
+      <div class="modal-card modal-card--guide">
+        <div class="modal-emoji">🦖</div>
+        <h3 id="dino-levels-title" class="modal-title">选择恐龙防线关卡（30关）</h3>
+        <div id="dino-levels-grid" class="tank-levels-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-dino-levels-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 恐龙胜负弹窗 ================= -->
+    <div id="modal-dino-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dino-result-title">
+      <div class="modal-card modal-card--victory">
+        <div class="victory-stars" id="dino-result-stars">⭐⭐⭐</div>
+        <h3 id="dino-result-title" class="modal-title">防线守卫大获全胜！</h3>
+        <p id="dino-result-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-dino-result-replay" class="btn btn-secondary" type="button">🔄 再打一次</button>
+          <button id="btn-dino-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
+          <button id="btn-dino-result-next" class="btn btn-hero dino-cta-btn modal-ok-btn" type="button">🚀 下一关</button>
         </div>
       </div>
     </div>
