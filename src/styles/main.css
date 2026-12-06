@@ -1221,12 +1221,17 @@ body {
 
 /* ==================== 游戏乐园大厅与坦克大战样式 ==================== */
 #screen-hub,
-#screen-tank-home {
+#screen-tank-home,
+#screen-parking-home,
+#screen-watersort-home {
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   position: relative;
   overflow-x: hidden;
-  gap: 16px;
+  overflow-y: auto;
+  gap: 14px;
+  padding-top: max(18px, env(safe-area-inset-top, 18px));
+  padding-bottom: max(22px, env(safe-area-inset-bottom, 22px));
 }
 
 .hub-grid {
@@ -1275,6 +1280,16 @@ body {
   border-color: #c4b5fd;
 }
 
+.hub-card--parking {
+  background: linear-gradient(160deg, rgba(254, 242, 242, 0.97), rgba(254, 249, 195, 0.96));
+  border-color: #fca5a5;
+}
+
+.hub-card--watersort {
+  background: linear-gradient(160deg, rgba(236, 254, 255, 0.97), rgba(253, 242, 248, 0.96));
+  border-color: #67e8f9;
+}
+
 .hub-badge {
   position: absolute;
   top: 14px;
@@ -1289,6 +1304,14 @@ body {
 
 .hub-badge--maze {
   background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+}
+
+.hub-badge--parking {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+.hub-badge--watersort {
+  background: linear-gradient(135deg, #06b6d4, #0284c7);
 }
 
 .hub-emoji {
@@ -1339,6 +1362,16 @@ body {
 .hub-cta--maze {
   background: linear-gradient(135deg, #a78bfa, #7c3aed);
   box-shadow: 0 4px 0 #5b21b6;
+}
+
+.hub-cta--parking {
+  background: linear-gradient(135deg, #f87171, #dc2626);
+  box-shadow: 0 4px 0 #991b1b;
+}
+
+.hub-cta--watersort {
+  background: linear-gradient(135deg, #22d3ee, #0284c7);
+  box-shadow: 0 4px 0 #0369a1;
 }
 
 .tank-home-main {
@@ -1454,4 +1487,32 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 12px 0 18px;
+}
+
+/* ==================== 停车场大挪车 & 彩虹倒水瓶画布舞台 ==================== */
+#screen-parking-game,
+#screen-watersort-game {
+  width: 100%;
+  height: 100vh;
+  min-height: 100dvh;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(6px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
+  gap: 6px;
+  overflow: hidden;
+}
+
+.mini-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-canvas {
+  display: block;
+  touch-action: none;
+  border-radius: 22px;
+  box-shadow: 0 12px 32px rgba(44, 42, 58, 0.14);
 }

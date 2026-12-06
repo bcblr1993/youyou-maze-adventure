@@ -369,4 +369,40 @@ export class SoundFX {
       this._playChip({ freq: f, type: 'square', duration: 0.18, gain: 0.16, delay: i * 0.13 });
     });
   }
+
+  carSlide() {
+    this._playSoftNoise({ duration: 0.11, gain: 0.14, centerFreq: 640, q: 1.2 });
+    this._playTone({ freq: 210, endFreq: 320, type: 'sine', duration: 0.09, gain: 0.14, harmonic: 0 });
+  }
+
+  carHorn() {
+    this._playTone({ freq: 480, endFreq: 495, type: 'triangle', duration: 0.085, gain: 0.2, harmonic: 0.15 });
+    this._playTone({ freq: 587.33, endFreq: 605, type: 'triangle', duration: 0.11, gain: 0.22, delay: 0.1, harmonic: 0.15 });
+  }
+
+  carExit() {
+    this._playSoftNoise({ duration: 0.22, gain: 0.18, centerFreq: 780, q: 1.0 });
+    [329.63, 440.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.26, gain: 0.24, delay: i * 0.07, harmonic: 0.25 });
+    });
+  }
+
+  bottlePick() {
+    this._playTone({ freq: 880, type: 'sine', duration: 0.1, gain: 0.18, harmonic: 0.2 });
+    this._playTone({ freq: 1318.5, type: 'sine', duration: 0.14, gain: 0.16, delay: 0.04, harmonic: 0.15 });
+  }
+
+  waterPour() {
+    this._playSoftNoise({ duration: 0.34, gain: 0.14, centerFreq: 920, q: 1.5 });
+    [392, 466.16, 554.37, 659.25].forEach((f, i) => {
+      this._playTone({ freq: f, endFreq: f * 1.18, type: 'sine', duration: 0.1, gain: 0.18, delay: i * 0.075, harmonic: 0.12 });
+    });
+  }
+
+  corkPop() {
+    this._playTone({ freq: 185, endFreq: 560, type: 'sine', duration: 0.09, gain: 0.28, harmonic: 0.1 });
+    [659.25, 880, 1046.5, 1318.5].forEach((f, i) => {
+      this._playTone({ freq: f, type: 'sine', duration: 0.24, gain: 0.2, delay: 0.05 + i * 0.05, harmonic: 0.24 });
+    });
+  }
 }
