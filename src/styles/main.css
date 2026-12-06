@@ -1290,6 +1290,33 @@ body {
   border-color: #67e8f9;
 }
 
+.hub-card--thunder {
+  grid-column: 1 / -1;
+  background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #0f172a 60%, #020617 100%);
+  border-color: #38bdf8;
+  color: #f8fafc;
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.42), 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.hub-card--thunder .hub-card-desc {
+  color: #cbd5e1;
+}
+
+.hub-card--thunder .hub-tags span {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #e0f2fe;
+}
+
+.hub-badge--thunder {
+  background: linear-gradient(135deg, #f43f5e, #f59e0b);
+}
+
+.hub-cta--thunder {
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  box-shadow: 0 4px 0 #3730a3;
+}
+
 .hub-badge {
   position: absolute;
   top: 14px;
@@ -1908,4 +1935,487 @@ body {
   .rest-countdown-time {
     font-size: 38px;
   }
+}
+
+/* ==================== 雷霆战机：无尽暴走专属界面 ==================== */
+.screen--thunder {
+  background: radial-gradient(circle at 50% 15%, #1e1b4b 0%, #090d1a 70%, #020617 100%);
+  color: #f8fafc;
+}
+
+.thunder-home-header {
+  text-align: center;
+  z-index: 1;
+  margin-bottom: 12px;
+}
+
+.thunder-pill {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.thunder-title {
+  margin: 6px 0 8px;
+  font-size: clamp(28px, 6vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(56, 189, 248, 0.55);
+}
+
+.thunder-title span {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.58em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #f43f5e);
+  color: #ffffff;
+  vertical-align: middle;
+}
+
+.thunder-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.thunder-stat-chip {
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #f8fafc;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.thunder-stat-chip--cp {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.thunder-home-main {
+  width: 100%;
+  max-width: 580px;
+  z-index: 1;
+}
+
+.thunder-hangar-preview-card {
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  border-radius: 28px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+}
+
+.thunder-preview-canvas {
+  border-radius: 18px;
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  background: #090d1a;
+  max-width: 100%;
+}
+
+.thunder-loadout-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.thunder-slot-box {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 14px;
+  padding: 8px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thunder-slot-box small {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.thunder-slot-box strong {
+  font-size: 13px;
+  color: #e0f2fe;
+}
+
+.thunder-boosters-section {
+  width: 100%;
+  text-align: center;
+}
+
+.thunder-boosters-title {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.thunder-boosters-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.thunder-booster-btn {
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.thunder-booster-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.thunder-booster--active {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+.thunder-home-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.thunder-cta-btn {
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  color: #ffffff !important;
+  box-shadow: 0 5px 0 #312e81, 0 12px 28px rgba(56, 189, 248, 0.35);
+  justify-content: center;
+}
+
+.thunder-ghost-btn {
+  background: rgba(30, 41, 59, 0.85) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+
+/* 战场界面 */
+#screen-thunder-game {
+  width: 100%;
+  height: 100vh;
+  min-height: 100dvh;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  gap: 6px;
+  overflow: hidden;
+  background: #020617;
+  color: #f8fafc;
+}
+
+.thunder-hud {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 6px 10px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.thunder-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.thunder-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.thunder-hud-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.thunder-stage-tag {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.thunder-hud-center {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.thunder-score-num {
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.thunder-gold-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.thunder-bars-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.thunder-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thunder-bar-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.thunder-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.9);
+  overflow: hidden;
+}
+
+.thunder-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.15s ease;
+}
+
+.thunder-od-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  transition: width 0.12s ease;
+}
+
+.thunder-od-fill--active {
+  background: linear-gradient(90deg, #fde047, #f43f5e);
+}
+
+.thunder-boss-bar {
+  padding-top: 2px;
+}
+
+.thunder-boss-name {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fda4af;
+  margin-bottom: 2px;
+}
+
+.thunder-boss-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.7);
+  overflow: hidden;
+}
+
+.thunder-boss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ef4444, #f59e0b);
+}
+
+.thunder-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thunder-canvas {
+  display: block;
+  touch-action: none;
+  border-radius: 18px;
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+}
+
+.thunder-bomb-btn {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 2px solid #7dd3fc;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(79, 70, 229, 0.92));
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.45);
+}
+
+.thunder-bomb-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* 机库弹窗 & 战报 */
+.modal-card--thunder-hangar {
+  max-width: 520px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+}
+
+.thunder-hangar-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.thunder-hangar-meta {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.thunder-hangar-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.thunder-hangar-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+  margin-bottom: 12px;
+}
+
+.thunder-equip-card {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  border-radius: 16px;
+  padding: 12px;
+  text-align: left;
+}
+
+.thunder-equip-card--equipped {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.22);
+}
+
+.thunder-equip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.thunder-equip-name {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.thunder-equip-name span {
+  font-size: 12px;
+  color: #fde047;
+  margin-left: 4px;
+}
+
+.thunder-equip-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.thunder-equipped-tag {
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.thunder-equip-desc {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.thunder-equip-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.thunder-result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.thunder-result-item {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.thunder-result-item span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.thunder-result-item strong {
+  font-size: 14px;
+  color: #fde047;
 }

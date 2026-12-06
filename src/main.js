@@ -3,6 +3,7 @@ import { AppController } from './ui/appController.js';
 import { TankController } from './tank/tankController.js';
 import { ParkingController } from './parking/parkingController.js';
 import { WaterSortController } from './watersort/waterSortController.js';
+import { ThunderController } from './thunder/thunderController.js';
 import { RestGuard } from './core/restGuard.js';
 
 const REST_TIPS = [
@@ -17,12 +18,14 @@ window.addEventListener('DOMContentLoaded', () => {
   let tankApp = null;
   let parkingApp = null;
   let waterSortApp = null;
+  let thunderApp = null;
 
   const deactivateAll = () => {
     mazeApp?.deactivate();
     tankApp?.deactivate();
     parkingApp?.deactivate();
     waterSortApp?.deactivate();
+    thunderApp?.deactivate();
   };
 
   const showHub = () => {
@@ -35,11 +38,13 @@ window.addEventListener('DOMContentLoaded', () => {
   tankApp = new TankController({ onBackToHub: showHub });
   parkingApp = new ParkingController({ onBackToHub: showHub });
   waterSortApp = new WaterSortController({ onBackToHub: showHub });
+  thunderApp = new ThunderController({ onBackToHub: showHub });
 
   window.__mazeApp = mazeApp;
   window.__tankApp = tankApp;
   window.__parkingApp = parkingApp;
   window.__waterSortApp = waterSortApp;
+  window.__thunderApp = thunderApp;
 
   let currentChallenge = null;
 
@@ -53,6 +58,9 @@ window.addEventListener('DOMContentLoaded', () => {
       if (parkingApp?.active) {
         parkingApp.dragState = null;
         if (parkingApp.renderer) parkingApp.renderer.dragCarId = null;
+      }
+      if (thunderApp?.active) {
+        thunderApp.pauseForRest();
       }
     } catch { /* ignore */ }
   };
@@ -230,15 +238,23 @@ window.addEventListener('DOMContentLoaded', () => {
     waterSortApp.activate();
   };
 
+  const enterThunder = () => {
+    deactivateAll();
+    thunderApp.activate();
+  };
+
   document.getElementById('btn-hub-maze')?.addEventListener('click', enterMaze);
   document.getElementById('btn-hub-tank')?.addEventListener('click', enterTank);
   document.getElementById('btn-hub-parking')?.addEventListener('click', enterParking);
   document.getElementById('btn-hub-watersort')?.addEventListener('click', enterWaterSort);
+  document.getElementById('btn-hub-thunder')?.addEventListener('click', enterThunder);
 
   const params = new URLSearchParams(window.location.search);
   const game = params.get('game');
   const room = params.get('room');
-  if (game === 'parking') {
+  if (game === 'thunder') {
+    enterThunder();
+  } else if (game === 'parking') {
     enterParking();
   } else if (game === 'watersort') {
     enterWaterSort();

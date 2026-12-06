@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [5.0.0] - 2026-12-06
+
+### Added
+- **全新硬核成人经典《雷霆战机 · 无尽暴走》（`/?game=thunder`）重磅上线乐园**：
+  - **100% 经典无尽模式机制复刻**：全屏手指 1:1 相对拖移跟飞（零虚拟摇杆遮挡）、核心红白发光判定点 + **极限擦弹（Graze）爆分蓄能**、击毁红色运输机与敌机掉落 **P 武器升级水晶**（Lv.1 → Lv.4 连升后吃满触发全屏金紫光 **⚡ 暴走 OVERDRIVE**）、护盾/加血/爆弹道具与磁吸金币宝石（[thunderEngine.js](src/thunder/thunderEngine.js)）；
+  - **四大经典装备槽深度搭配与养成机库**：内置主战机（`神魔异形` 贯穿、`幻影零式` 聚焦、`智慧曙光` 散射、`烈焰凤凰` 炎流）、主装甲（`魔龙之鳞` 回血、`黄金圣甲` 受伤反击暴走、`聚能之光` 擦分暴涨）、副武器（`超导穿甲弹`、`爆破榴弹`、`追踪闪电球`）与侧僚机（`超能守卫` 抵消敌弹、`超导激光炮`、`极速加特林`），支持金币解锁与 1–60 级持续强化，自动本地存档（[thunderConfig.js](src/thunder/thunderConfig.js)、[thunderController.js](src/thunder/thunderController.js)）；
+  - **高燃无尽宙域循环与多阶段大 Boss**：每 4 波小队后触发红色 `WARNING` 警报，迎来 5 大经典巨型 Boss 轮番降临（三阶段螺旋/交叉/激光锁定弹幕），击败后爆出满屏金币与宝箱直接突入下一高阶宙域；出击前可选 `烈火冲刺`、`开局护盾`、`高爆+2` 战备补给，同样全面受全局 `RestGuard` 20分钟护眼定时守护（[thunderRenderer.js](src/thunder/thunderRenderer.js)、[thunderAudio.js](src/thunder/thunderAudio.js)）。
+
 ## [4.2.0] - 2026-12-06
 
 ### Added & Redesigned

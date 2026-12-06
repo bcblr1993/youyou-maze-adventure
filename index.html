@@ -23,18 +23,31 @@
 
       <header class="home-header">
         <div class="hub-top-bar">
-          <div class="title-pill">3–8岁亲子益智游戏乐园 · iPad / 手机全屏纯触屏</div>
+          <div class="title-pill">iPad / 手机全屏纯触屏 · 五大经典齐聚乐园</div>
           <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
             <span class="rest-pill-dot"></span>
             <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
             <span class="rest-pill-gear">⚙️</span>
           </button>
         </div>
-        <h1 class="game-title">佑佑和爸爸<span class="title-sub">亲子冒险大合集</span></h1>
-        <p class="game-tagline">3D 立体停车场大挪车、炫彩炼金倒水瓶，搭配经典《调皮迷宫》与《90坦克大战》！</p>
+        <h1 class="game-title">佑佑和爸爸<span class="title-sub">经典全明星游戏乐园</span></h1>
+        <p class="game-tagline">重磅新上线大人最爱硬核经典《雷霆战机 · 无尽暴走》，还有停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
       </header>
 
       <main class="hub-grid">
+        <button id="btn-hub-thunder" class="hub-card hub-card--thunder" type="button">
+          <div class="hub-badge hub-badge--thunder">🔥 无尽暴走 · 100%复刻</div>
+          <div class="hub-emoji">🚀⚡</div>
+          <h2 class="hub-card-title">雷霆战机 · 无尽暴走</h2>
+          <p class="hub-card-desc">100% 经典硬核复刻！全屏手指跟飞、吃 P 水晶连升四级火力、触发全屏黄金「暴走」、擦弹蓄能、战机机库四大装备养成、无限 Boss 挑战！</p>
+          <div class="hub-tags">
+            <span>⚡ 满级暴走清屏</span>
+            <span>🛡️ 守卫消弹 / 魔龙回血</span>
+            <span>♾️ 无限宙域 + Boss宝箱</span>
+          </div>
+          <span class="hub-cta hub-cta--thunder">🚀 驾驶雷霆出击</span>
+        </button>
+
         <button id="btn-hub-parking" class="hub-card hub-card--parking" type="button">
           <div class="hub-badge hub-badge--parking">iPad 纯滑动</div>
           <div class="hub-emoji">🚗🚓</div>
@@ -874,6 +887,141 @@
             <button id="btn-rest-settings-close" class="btn btn-pill" type="button">关闭</button>
             <button id="btn-rest-settings-save" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">💾 保存设置</button>
           </div>
+        </div>
+      </div>
+    </div>
+    <!-- ================= 雷霆战机：机库备战首页 ================= -->
+    <section id="screen-thunder-home" class="screen screen--thunder" aria-label="雷霆战机无尽暴走首页">
+      <header class="thunder-home-header">
+        <div class="title-pill thunder-pill">2014 经典竖版弹幕神作 · 无尽暴走 100% 复刻</div>
+        <h1 class="thunder-title">雷霆战机<span>无尽暴走版</span></h1>
+        <div class="thunder-stats-row">
+          <span id="thunder-home-gold" class="thunder-stat-chip">🪙 600</span>
+          <span id="thunder-home-power" class="thunder-stat-chip thunder-stat-chip--cp">⚡ 战力 2400</span>
+          <span id="thunder-home-best" class="thunder-stat-chip">🏆 最高 0</span>
+          <span id="thunder-home-stage" class="thunder-stat-chip">🌌 最远第 1 宙域</span>
+        </div>
+      </header>
+
+      <main class="thunder-home-main">
+        <div class="thunder-hangar-preview-card">
+          <canvas id="thunder-home-preview" width="240" height="160" class="thunder-preview-canvas"></canvas>
+          <div class="thunder-loadout-grid">
+            <div class="thunder-slot-box"><small>主战机</small><strong id="thunder-slot-fighter">神魔异形 Lv.1</strong></div>
+            <div class="thunder-slot-box"><small>主装甲</small><strong id="thunder-slot-armor">魔龙之鳞 Lv.1</strong></div>
+            <div class="thunder-slot-box"><small>副武器</small><strong id="thunder-slot-sub">超导穿甲弹 Lv.1</strong></div>
+            <div class="thunder-slot-box"><small>侧僚机</small><strong id="thunder-slot-wingman">超能守卫 Lv.1</strong></div>
+          </div>
+          <div class="thunder-boosters-section">
+            <div class="thunder-boosters-title">出击前战备补给（点选消耗金币生效）</div>
+            <div class="thunder-boosters-row">
+              <button type="button" class="thunder-booster-btn" data-thunder-booster="fireStart">🔥 烈火冲刺 🪙300</button>
+              <button type="button" class="thunder-booster-btn" data-thunder-booster="startShield">🛡️ 开局护盾 🪙200</button>
+              <button type="button" class="thunder-booster-btn" data-thunder-booster="extraBombs">💥 高爆+2 🪙250</button>
+            </div>
+          </div>
+          <div class="thunder-home-actions">
+            <button id="btn-thunder-start" class="btn btn-hero thunder-cta-btn" type="button">🚀 立即出击 · 无尽模式</button>
+            <div class="home-actions-row">
+              <button id="btn-thunder-open-hangar" class="btn btn-warm" type="button">🛠️ 战机机库 / 解锁升级</button>
+              <button id="btn-thunder-back-hub" class="btn btn-ghost thunder-ghost-btn" type="button">🎮 返回游戏乐园</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 雷霆战机：无尽实战战场 ================= -->
+    <section id="screen-thunder-game" class="screen" aria-label="雷霆战机战场">
+      <header class="thunder-hud">
+        <div class="thunder-hud-top">
+          <div class="thunder-hud-left">
+            <button id="btn-thunder-pause" class="btn btn-icon-pill thunder-hud-btn" type="button" title="暂停" aria-label="暂停">⏸️</button>
+            <span id="thunder-hud-stage" class="thunder-stage-tag">第 1 宙域</span>
+          </div>
+          <div class="thunder-hud-center">
+            <div id="thunder-hud-score" class="thunder-score-num">0</div>
+            <div id="thunder-hud-gold" class="thunder-gold-tag">🪙 0</div>
+          </div>
+          <button id="btn-thunder-mute" class="btn btn-icon-pill thunder-hud-btn" type="button" title="声音开关" aria-label="声音">🔊</button>
+        </div>
+
+        <div class="thunder-bars-row">
+          <div class="thunder-bar-wrap">
+            <span class="thunder-bar-tag">❤️ 装甲</span>
+            <div class="thunder-bar-track"><div id="thunder-hp-fill" class="thunder-hp-fill" style="width:100%"></div></div>
+          </div>
+          <div class="thunder-bar-wrap">
+            <span id="thunder-od-label" class="thunder-bar-tag">Lv.1 · 充能 0%</span>
+            <div class="thunder-bar-track"><div id="thunder-od-fill" class="thunder-od-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div id="thunder-boss-bar" class="thunder-boss-bar hidden">
+          <div id="thunder-boss-name" class="thunder-boss-name">天马座 · 破坏战舰 (1/3)</div>
+          <div class="thunder-boss-track"><div id="thunder-boss-fill" class="thunder-boss-fill" style="width:100%"></div></div>
+        </div>
+      </header>
+
+      <div class="thunder-stage">
+        <canvas id="thunder-canvas" class="thunder-canvas"></canvas>
+        <button id="btn-thunder-bomb" class="thunder-bomb-btn" type="button" title="高能爆弹全屏清场">
+          <span class="thunder-bomb-icon">💥</span>
+          <span class="thunder-bomb-text">爆弹 ×<b id="thunder-bomb-count">2</b></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= 雷霆战机：机库装备升级弹窗 ================= -->
+    <div id="modal-thunder-hangar" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="thunder-hangar-title">
+      <div class="modal-card modal-card--thunder-hangar">
+        <div class="thunder-hangar-header">
+          <h3 id="thunder-hangar-title" class="modal-title">🛠️ 雷霆机库 · 四大装备进化</h3>
+          <div class="thunder-hangar-meta">
+            <span id="thunder-hangar-gold" class="thunder-stat-chip">🪙 金币 600</span>
+            <span id="thunder-hangar-cp" class="thunder-stat-chip thunder-stat-chip--cp">⚡ 总战力 2400</span>
+          </div>
+        </div>
+        <div class="thunder-hangar-tabs">
+          <button type="button" class="mode-tab mode-tab--active" data-hangar-tab="fighter">✈️ 主战机</button>
+          <button type="button" class="mode-tab" data-hangar-tab="armor">🛡️ 主装甲</button>
+          <button type="button" class="mode-tab" data-hangar-tab="sub">🚀 副武器</button>
+          <button type="button" class="mode-tab" data-hangar-tab="wingman">🛰️ 侧僚机</button>
+        </div>
+        <div id="thunder-hangar-list" class="thunder-hangar-list"></div>
+        <div class="modal-actions">
+          <button id="btn-thunder-hangar-close" class="btn btn-hero thunder-cta-btn modal-ok-btn" type="button">完成整备</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 雷霆战机：暂停弹窗 ================= -->
+    <div id="modal-thunder-pause" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="thunder-pause-title">
+      <div class="modal-card modal-card--rest">
+        <div class="modal-emoji">⏸️</div>
+        <h3 id="thunder-pause-title" class="modal-title">战斗暂停中</h3>
+        <p class="rest-lock-desc">点击继续战斗回到战场，或结算本局已拾取的金币返回机库。</p>
+        <div class="modal-actions">
+          <button id="btn-thunder-pause-quit" class="btn btn-secondary" type="button">🏠 结算回机库</button>
+          <button id="btn-thunder-resume" class="btn btn-hero thunder-cta-btn modal-ok-btn" type="button">▶️ 继续激战</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 雷霆战机：无尽战报结算弹窗 ================= -->
+    <div id="modal-thunder-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="thunder-result-title">
+      <div class="modal-card modal-card--rest">
+        <div class="modal-emoji">🚀</div>
+        <h3 id="thunder-result-title" class="modal-title">无尽出击战报！</h3>
+        <div class="thunder-result-grid">
+          <div class="thunder-result-item"><span>本次总得分</span><strong id="thunder-res-score">0</strong></div>
+          <div class="thunder-result-item"><span>抵达宙域</span><strong id="thunder-res-stage">第 1 宙域</strong></div>
+          <div class="thunder-result-item"><span>极限擦弹</span><strong id="thunder-res-graze">0 次</strong></div>
+          <div class="thunder-result-item"><span>战利品收益</span><strong id="thunder-res-gold">+0 金币</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-thunder-result-home" class="btn btn-secondary" type="button">🛠️ 回机库升级</button>
+          <button id="btn-thunder-result-replay" class="btn btn-hero thunder-cta-btn modal-ok-btn" type="button">🔥 再次出击</button>
         </div>
       </div>
     </div>
