@@ -62,7 +62,349 @@ export class DinoRenderer {
     this.hoverCell = null;
     this.dragPreview = null;
     this.motes = createAmbientMotes(28);
+    this._arenaCache = null;
+    this._arenaCacheKey = '';
+    this._atlas = null;
+    this._muzzleFlareCache = new Map();
+    this._iceBlockCache = new Map();
     ensureLoaded();
+  }
+
+  _makeOffscreen(w, h) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return { canvas: c, ctx: c.getContext('2d') };
+  }
+
+  _makeRadialSprite(radius, stops, scaleY = 1) {
+    const pad = 2;
+    const w = Math.ceil(radius * 2 + pad * 2);
+    const h = Math.ceil(radius * 2 * scaleY + pad * 2);
+    const off = this._makeOffscreen(w, h);
+    if (!off || !off.ctx) return null;
+    const { canvas, ctx } = off;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (scaleY !== 1) ctx.scale(1, scaleY);
+    const g = ctx.createRadialGradient(0, 0, Math.max(1, radius * 0.08), 0, 0, radius);
+    for (const [offset, color] of stops) g.addColorStop(offset, color);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return canvas;
+  }
+
+  _ensureAtlas() {
+    if (this._atlas || typeof document === 'undefined') return this._atlas;
+
+    const buildShaft = (theme) => {
+      const off = this._makeOffscreen(620, DINO_H);
+      if (!off || !off.ctx) return null;
+      const { canvas, ctx } = off;
+      const g = ctx.createLinearGradient(40, 0, 400, 340);
+      g.addColorStop(0, theme === 'valley' ? 'rgba(254, 240, 138, 0.14)' : 'rgba(103, 232, 249, 0.14)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(280, 0);
+      ctx.lineTo(600, DINO_H);
+      ctx.lineTo(220, DINO_H);
+      ctx.closePath();
+      ctx.fill();
+      return canvas;
+    };
+
+    const buildBomb = () => {
+      const off = this._makeOffscreen(44, 48);
+      if (!off || !off.ctx) return null;
+      const { canvas, ctx } = off;
+      ctx.save();
+      ctx.translate(20, 26);
+      const bg = ctx.createRadialGradient(-4, -5, 2, 0, 0, 15);
+      bg.addColorStop(0, '#64748b');
+      bg.addColorStop(0.55, '#1e293b');
+      bg.addColorStop(1, '#020617');
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.quadraticCurveTo(6, -20, 11, -17);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(11, -17, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return canvas;
+    };
+
+    const buildMagmaOrb = () => {
+      const off = this._makeOffscreen(40, 30);
+      if (!off || !off.ctx) return null;
+      const { canvas, ctx } = off;
+      ctx.save();
+      ctx.translate(20, 15);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 17);
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.45, '#f97316');
+      g.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(3, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return canvas;
+    };
+
+    const buildWarpBeam = () => {
+      const off = this._makeOffscreen(20, 194);
+      if (!off || !off.ctx) return null;
+      const { canvas, ctx } = off;
+      const beam = ctx.createLinearGradient(0, 0, 0, 194);
+      beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      beam.addColorStop(1, 'rgba(125, 211, 252, 0.35)');
+      ctx.fillStyle = beam;
+      ctx.fillRect(0, 0, 20, 194);
+      return canvas;
+    };
+
+    const buildBattery = (isGolden) => {
+      const coreGlow = isGolden ? '#fde047' : '#4ade80';
+      const coreDeep = isGolden ? '#f59e0b' : '#10b981';
+      const off = this._makeOffscreen(26, 40);
+      if (!off || !off.ctx) return null;
+      const { canvas, ctx } = off;
+      ctx.save();
+      ctx.translate(13, 21);
+
+      ctx.fillStyle = '#e2e8f0';
+      roundRect(ctx, -5, -17, 10, 4, 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -10, -14, 20, 28, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      const barGrad = ctx.createLinearGradient(0, -10, 0, 10);
+      barGrad.addColorStop(0, coreGlow);
+      barGrad.addColorStop(1, coreDeep);
+      ctx.fillStyle = barGrad;
+      roundRect(ctx, -7, -10, 14, 20, 3);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.fillRect(-7, -4, 14, 2);
+      ctx.fillRect(-7, 2, 14, 2);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      roundRect(ctx, -5, -9, 3, 17, 1.5);
+      ctx.fill();
+      ctx.restore();
+      return canvas;
+    };
+
+    const buildMote = (rgb) =>
+      this._makeRadialSprite(8, [
+        [0, `rgba(${rgb}, 1)`],
+        [0.55, `rgba(${rgb}, 0.55)`],
+        [1, `rgba(${rgb}, 0)`]
+      ]);
+
+    this._atlas = {
+      shafts: {
+        valley: buildShaft('valley'),
+        glacier: buildShaft('glacier')
+      },
+      sweeperJet: this._makeRadialSprite(
+        24,
+        [
+          [0, '#ffffff'],
+          [0.45, '#38bdf8'],
+          [1, 'rgba(56,189,248,0)']
+        ],
+        11 / 24
+      ),
+      magmaMuzzle: this._makeRadialSprite(24, [
+        [0, '#ffffff'],
+        [0.45, '#fb923c'],
+        [1, 'rgba(249, 115, 22, 0)']
+      ]),
+      laserMuzzle: this._makeRadialSprite(18, [
+        [0, '#ffffff'],
+        [0.5, '#38bdf8'],
+        [1, 'rgba(56,189,248,0)']
+      ]),
+      laserImpact: this._makeRadialSprite(28, [
+        [0, '#ffffff'],
+        [0.45, '#7dd3fc'],
+        [1, 'rgba(56,189,248,0)']
+      ]),
+      bombBody: buildBomb(),
+      magmaOrb: buildMagmaOrb(),
+      meteorFireball: this._makeRadialSprite(40, [
+        [0, '#ffffff'],
+        [0.38, '#fde047'],
+        [0.75, '#f97316'],
+        [1, 'rgba(239,68,68,0)']
+      ]),
+      warpBeam: buildWarpBeam(),
+      orbAura: {
+        gold: this._makeRadialSprite(26, [
+          [0, '#ffffff'],
+          [0.45, '#fde047'],
+          [1, 'rgba(250, 204, 21, 0)']
+        ]),
+        green: this._makeRadialSprite(26, [
+          [0, '#ffffff'],
+          [0.45, '#4ade80'],
+          [1, 'rgba(52, 211, 153, 0)']
+        ])
+      },
+      battery: {
+        gold: buildBattery(true),
+        green: buildBattery(false)
+      },
+      motes: {
+        valley: buildMote('254, 240, 138'),
+        volcano: buildMote('251, 146, 60'),
+        glacier: buildMote('224, 242, 254'),
+        cyber: buildMote('129, 140, 248')
+      }
+    };
+
+    return this._atlas;
+  }
+
+  _getMuzzleFlareSprite(color) {
+    if (this._muzzleFlareCache.has(color)) return this._muzzleFlareCache.get(color);
+    const off = this._makeOffscreen(48, 48);
+    if (!off || !off.ctx) return null;
+    const { canvas, ctx } = off;
+    ctx.save();
+    ctx.translate(24, 24);
+    const mf = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
+    mf.addColorStop(0, '#ffffff');
+    mf.addColorStop(0.45, color);
+    mf.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = mf;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    this._muzzleFlareCache.set(color, canvas);
+    return canvas;
+  }
+
+  _getIceBlockSprite(sz) {
+    if (this._iceBlockCache.has(sz)) return this._iceBlockCache.get(sz);
+    const bw = sz * 0.78;
+    const bh = sz * 0.84;
+    const w = Math.ceil(bw + 10);
+    const h = Math.ceil(bh + 10);
+    const off = this._makeOffscreen(w, h);
+    if (!off || !off.ctx) return null;
+    const { canvas, ctx } = off;
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    const iceGrad = ctx.createLinearGradient(-bw * 0.5, -bh * 0.5, bw * 0.5, bh * 0.5);
+    iceGrad.addColorStop(0, 'rgba(186, 230, 253, 0.62)');
+    iceGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.42)');
+    iceGrad.addColorStop(1, 'rgba(14, 165, 233, 0.58)');
+    ctx.fillStyle = iceGrad;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.6;
+    roundRect(ctx, -bw * 0.5, -bh * 0.52, bw, bh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+    ctx.beginPath();
+    ctx.moveTo(-bw * 0.36, -bh * 0.44);
+    ctx.lineTo(-bw * 0.12, -bh * 0.44);
+    ctx.lineTo(-bw * 0.38, bh * 0.12);
+    ctx.lineTo(-bw * 0.42, -bh * 0.06);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    this._iceBlockCache.set(sz, canvas);
+    return canvas;
+  }
+
+  _ensureArenaCache(state) {
+    const theme = state.theme || 'valley';
+    const bg = getImg(`bg-${theme}`);
+    const w = this.canvas?.width || DINO_W;
+    const h = this.canvas?.height || DINO_H;
+    const dpr = this.dpr || 1;
+    const key = `${theme}:${w}x${h}:${dpr}:${bg ? 1 : 0}`;
+    if (this._arenaCache && this._arenaCacheKey === key) return this._arenaCache;
+
+    const off = this._makeOffscreen(w, h);
+    if (!off || !off.ctx) return null;
+    const { canvas, ctx } = off;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    if (bg) {
+      ctx.drawImage(bg, 0, 0, DINO_W, DINO_H);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, DINO_H);
+      g.addColorStop(0, '#0f172a');
+      g.addColorStop(1, '#14532d');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, DINO_W, DINO_H);
+    }
+
+    // Whisper-soft alternating turf tiles (zero spreadsheet borders) baked once per theme/size
+    const { x, y, cellW, cellH } = DINO_GRID;
+    ctx.fillStyle = theme === 'glacier'
+      ? 'rgba(255, 255, 255, 0.045)'
+      : 'rgba(255, 255, 255, 0.035)';
+    for (let r = 0; r < DINO_LANES; r++) {
+      for (let c = 0; c < DINO_COLS; c++) {
+        if ((r + c) % 2 === 0) {
+          ctx.fillRect(x + c * cellW, y + r * cellH, cellW, cellH);
+        }
+      }
+    }
+
+    ctx.restore();
+    this._arenaCache = canvas;
+    this._arenaCacheKey = key;
+    return canvas;
   }
 
   resize() {
@@ -85,6 +427,7 @@ export class DinoRenderer {
     this.canvas.style.height = `${Math.floor(cssH)}px`;
     this.canvas.width = Math.round(DINO_W * this.dpr);
     this.canvas.height = Math.round(DINO_H * this.dpr);
+    this._arenaCacheKey = '';
   }
 
   clientToWorld(clientX, clientY) {
@@ -137,34 +480,30 @@ export class DinoRenderer {
   }
 
   _drawArenaBackdrop(ctx, state) {
-    const thKey = `bg-${state.theme || 'valley'}`;
-    const bg = getImg(thKey);
-    if (bg) {
-      ctx.drawImage(bg, 0, 0, DINO_W, DINO_H);
+    const cache = this._ensureArenaCache(state);
+    if (cache) {
+      ctx.drawImage(cache, 0, 0, DINO_W, DINO_H);
     } else {
-      const g = ctx.createLinearGradient(0, 0, 0, DINO_H);
-      g.addColorStop(0, '#0f172a');
-      g.addColorStop(1, '#14532d');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, DINO_W, DINO_H);
+      const thKey = `bg-${state.theme || 'valley'}`;
+      const bg = getImg(thKey);
+      if (bg) {
+        ctx.drawImage(bg, 0, 0, DINO_W, DINO_H);
+      } else {
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, 0, DINO_W, DINO_H);
+      }
     }
 
     if (state.theme === 'valley' || state.theme === 'glacier') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const shift = Math.sin(state.time * 0.45) * 35;
-      const g = ctx.createLinearGradient(120 + shift, 0, 480 + shift, 340);
-      g.addColorStop(0, state.theme === 'valley' ? 'rgba(254, 240, 138, 0.14)' : 'rgba(103, 232, 249, 0.14)');
-      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(80 + shift, 0);
-      ctx.lineTo(360 + shift, 0);
-      ctx.lineTo(680 + shift, DINO_H);
-      ctx.lineTo(300 + shift, DINO_H);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      const atlas = this._ensureAtlas();
+      const shaft = atlas?.shafts?.[state.theme];
+      if (shaft) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const shift = Math.sin(state.time * 0.45) * 35;
+        ctx.drawImage(shaft, 80 + shift, 0);
+        ctx.restore();
+      }
     }
   }
 
@@ -173,18 +512,6 @@ export class DinoRenderer {
     const dp = this.dragPreview;
     const activeCell = dp?.targetCell || this.hoverCell;
     const previewUnitId = dp ? dp.unitId : (!state.shovelMode ? state.selectedUnitId : null);
-
-    // Whisper-soft alternating turf tiles (zero spreadsheet borders)
-    for (let r = 0; r < DINO_LANES; r++) {
-      for (let c = 0; c < DINO_COLS; c++) {
-        if ((r + c) % 2 === 0) {
-          ctx.fillStyle = state.theme === 'glacier'
-            ? 'rgba(255, 255, 255, 0.045)'
-            : 'rgba(255, 255, 255, 0.035)';
-          ctx.fillRect(x + c * cellW, y + r * cellH, cellW, cellH);
-        }
-      }
-    }
 
     if (activeCell) {
       const { lane, col } = activeCell;
@@ -247,6 +574,18 @@ export class DinoRenderer {
           ctx.drawImage(img, cx + 6, cy + 2, cellW - 12, cellH - 4);
         }
       }
+
+      // Subtle targeting reticle during drag so finger-offset landing cell stays obvious
+      if (dp) {
+        const rx = cx + cellW * 0.5;
+        const ry = cy + cellH * 0.5;
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = valid ? '#bbf7d0' : '#fecaca';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -284,16 +623,17 @@ export class DinoRenderer {
       ctx.fill();
 
       if (sw.active) {
+        const atlas = this._ensureAtlas();
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const jet = ctx.createRadialGradient(-26, 2, 2, -32, 2, 26);
-        jet.addColorStop(0, '#ffffff');
-        jet.addColorStop(0.45, '#38bdf8');
-        jet.addColorStop(1, 'rgba(56,189,248,0)');
-        ctx.fillStyle = jet;
-        ctx.beginPath();
-        ctx.ellipse(-30, 2, 24, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (atlas?.sweeperJet) {
+          ctx.drawImage(atlas.sweeperJet, -58, -12, 56, 28);
+        } else {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
+          ctx.beginPath();
+          ctx.ellipse(-30, 2, 24, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.strokeStyle = 'rgba(125, 211, 252, 0.92)';
         ctx.lineWidth = 3.8;
@@ -343,14 +683,26 @@ export class DinoRenderer {
         const pop = u.spawnPop > 0 ? Math.sin((u.spawnPop / 0.36) * Math.PI) * 0.25 : 0;
         const rx = -u.recoil * 12;
         const sz = u.id === 'ankylo' ? 80 : 84;
+        const ux = u.visualX ?? u.x;
+        const uy = u.visualY ?? u.y;
+        const dropLift = Math.max(0, -(u.dropY || 0) - flyHover);
+        const shadowScale = Math.max(0.62, 1 - dropLift * 0.006);
 
         ctx.save();
         if (beingDragged) ctx.globalAlpha = 0.28;
-        ctx.translate(u.x + rx + flyBankX, u.y + (u.dropY || 0) + flyHover);
+        ctx.translate(ux + rx + flyBankX, uy + (u.dropY || 0) + flyHover);
 
         ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(0, 27 - (u.dropY || 0) - flyHover, u.id === 'ptero' ? 23 : 28, 8.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          0,
+          27 - (u.dropY || 0) - flyHover,
+          (u.id === 'ptero' ? 23 : 28) * shadowScale,
+          8.5 * shadowScale,
+          0,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
 
         // Ptero thruster downwash rings
@@ -389,16 +741,17 @@ export class DinoRenderer {
         }
 
         if (u.magmaActive) {
+          const atlas = this._ensureAtlas();
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const mg = ctx.createRadialGradient(26, -4, 3, 30, -4, 24);
-          mg.addColorStop(0, '#ffffff');
-          mg.addColorStop(0.45, '#fb923c');
-          mg.addColorStop(1, 'rgba(249, 115, 22, 0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath();
-          ctx.arc(30, -4, 24, 0, Math.PI * 2);
-          ctx.fill();
+          if (atlas?.magmaMuzzle) {
+            ctx.drawImage(atlas.magmaMuzzle, 4, -30);
+          } else {
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.65)';
+            ctx.beginPath();
+            ctx.arc(30, -4, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
 
@@ -439,21 +792,17 @@ export class DinoRenderer {
 
         // Muzzle flare ring on laser/frost shot
         if (u.attackAnim > 0.65 && (u.def.role === 'shooter' || u.def.role === 'frost')) {
+          const flare = this._getMuzzleFlareSprite(u.def.color);
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const mf = ctx.createRadialGradient(34, -8, 1, 34, -8, 22);
-          mf.addColorStop(0, '#ffffff');
-          mf.addColorStop(0.45, u.def.color);
-          mf.addColorStop(1, 'rgba(56,189,248,0)');
-          ctx.fillStyle = mf;
-          ctx.beginPath();
-          ctx.arc(34, -8, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(34, -8, 6, 13, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          if (flare) {
+            ctx.drawImage(flare, 10, -32);
+          } else {
+            ctx.fillStyle = u.def.color;
+            ctx.beginPath();
+            ctx.arc(34, -8, 16, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
 
@@ -543,30 +892,21 @@ export class DinoRenderer {
 
       // Solid 3D Ice Block encasing frozen enemies OR ice crystals when chilled
       if (en.freezeTimer > 0) {
+        const iceSprite = this._getIceBlockSprite(sz);
         ctx.save();
         ctx.rotate(-tilt);
-        const bw = sz * 0.78;
-        const bh = sz * 0.84;
-        const iceGrad = ctx.createLinearGradient(-bw * 0.5, -bh * 0.5, bw * 0.5, bh * 0.5);
-        iceGrad.addColorStop(0, 'rgba(186, 230, 253, 0.62)');
-        iceGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.42)');
-        iceGrad.addColorStop(1, 'rgba(14, 165, 233, 0.58)');
-        ctx.fillStyle = iceGrad;
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = 2.6;
-        roundRect(ctx, -bw * 0.5, -bh * 0.52, bw, bh, 10);
-        ctx.fill();
-        ctx.stroke();
-
-        // Crisp diagonal glass shine & top bevel facet
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
-        ctx.beginPath();
-        ctx.moveTo(-bw * 0.36, -bh * 0.44);
-        ctx.lineTo(-bw * 0.12, -bh * 0.44);
-        ctx.lineTo(-bw * 0.38, bh * 0.12);
-        ctx.lineTo(-bw * 0.42, -bh * 0.06);
-        ctx.closePath();
-        ctx.fill();
+        if (iceSprite) {
+          ctx.drawImage(iceSprite, -iceSprite.width * 0.5, -iceSprite.height * 0.5);
+        } else {
+          const bw = sz * 0.78;
+          const bh = sz * 0.84;
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2.6;
+          roundRect(ctx, -bw * 0.5, -bh * 0.52, bw, bh, 10);
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
       } else if (en.slowTimer > 0) {
         ctx.save();
@@ -643,14 +983,15 @@ export class DinoRenderer {
 
   _drawBeams(ctx, state) {
     // 霸王龙：持续高能激光射线！
+    const atlas = this._ensureAtlas();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let lane = 0; lane < DINO_LANES; lane++) {
       for (let col = 0; col < DINO_COLS; col++) {
         const u = state.grid[lane][col];
         if (!u || !u.beamActive) continue;
-        const sx = u.x + 28;
-        const sy = u.y - 8;
+        const sx = (u.visualX ?? u.x) + 28;
+        const sy = (u.visualY ?? u.y) - 8;
         const ex = Math.max(sx + 20, u.beamEndX);
         const pulse = Math.sin(state.time * 42) * 1.6;
 
@@ -679,24 +1020,15 @@ export class DinoRenderer {
         ctx.lineTo(ex, sy);
         ctx.stroke();
 
-        // Muzzle flare & sizzling target impact starburst
-        const mg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 18);
-        mg.addColorStop(0, '#ffffff');
-        mg.addColorStop(0.5, '#38bdf8');
-        mg.addColorStop(1, 'rgba(56,189,248,0)');
-        ctx.fillStyle = mg;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 18, 0, Math.PI * 2);
-        ctx.fill();
-
-        const ig = ctx.createRadialGradient(ex, sy, 3, ex, sy, 26 + pulse * 2);
-        ig.addColorStop(0, '#ffffff');
-        ig.addColorStop(0.45, '#7dd3fc');
-        ig.addColorStop(1, 'rgba(56,189,248,0)');
-        ctx.fillStyle = ig;
-        ctx.beginPath();
-        ctx.arc(ex, sy, 26 + pulse * 2, 0, Math.PI * 2);
-        ctx.fill();
+        // Pre-baked muzzle flare & sizzling target impact starburst
+        if (atlas?.laserMuzzle) {
+          ctx.drawImage(atlas.laserMuzzle, sx - 20, sy - 20);
+        }
+        if (atlas?.laserImpact) {
+          const impactScale = (26 + pulse * 2) / 28;
+          const size = 60 * impactScale;
+          ctx.drawImage(atlas.laserImpact, ex - size * 0.5, sy - size * 0.5, size, size);
+        }
       }
     }
     ctx.restore();
@@ -716,6 +1048,7 @@ export class DinoRenderer {
   }
 
   _drawProjectiles(ctx, state) {
+    const atlas = this._ensureAtlas();
     // 1. Parabolic thrown bombs (standard alpha so spherical iron bomb stays solid & legible!)
     for (const pr of state.projectiles) {
       if (pr.kind !== 'bomb') continue;
@@ -734,37 +1067,17 @@ export class DinoRenderer {
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(pr.rot || 0);
-
-      // Glossy 3D spherical bomb
-      const bg = ctx.createRadialGradient(-4, -5, 2, 0, 0, 15);
-      bg.addColorStop(0, '#64748b');
-      bg.addColorStop(0.55, '#1e293b');
-      bg.addColorStop(1, '#020617');
-      ctx.fillStyle = bg;
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Glowing hazard warning dot & sparking fuse
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -13);
-      ctx.quadraticCurveTo(6, -20, 11, -17);
-      ctx.stroke();
-
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(11, -17, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      if (atlas?.bombBody) {
+        ctx.drawImage(atlas.bombBody, -20, -26);
+      } else {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -791,18 +1104,14 @@ export class DinoRenderer {
       ctx.rotate(Math.atan2(pr.vy, pr.vx));
 
       if (pr.kind === 'magma') {
-        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 17);
-        g.addColorStop(0, '#fef08a');
-        g.addColorStop(0.45, '#f97316');
-        g.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 17, 12, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(3, 0, 4.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (atlas?.magmaOrb) {
+          ctx.drawImage(atlas.magmaOrb, -20, -15);
+        } else {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 15, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         // Cryo ice spear
         ctx.fillStyle = '#22d3ee';
@@ -822,6 +1131,7 @@ export class DinoRenderer {
   }
 
   _drawMeteors(ctx, state) {
+    const atlas = this._ensureAtlas();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const m of state.meteors) {
@@ -831,26 +1141,23 @@ export class DinoRenderer {
       ctx.ellipse(m.x, m.y, 46, 19, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      const grad = ctx.createRadialGradient(m.curX, m.curY, 5, m.curX, m.curY, 40);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.38, '#fde047');
-      grad.addColorStop(0.75, '#f97316');
-      grad.addColorStop(1, 'rgba(239,68,68,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(m.curX, m.curY, 40, 0, Math.PI * 2);
-      ctx.fill();
+      if (atlas?.meteorFireball) {
+        ctx.drawImage(atlas.meteorFireball, m.curX - 42, m.curY - 42);
+      } else {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(m.curX, m.curY, 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
   _drawOrbs(ctx, state) {
     // 3D Sci-Fi Glowing Energy Batteries!
+    const atlas = this._ensureAtlas();
     for (const orb of state.orbs) {
-      const isGolden = orb.value >= 50;
-      const coreGlow = isGolden ? '#fde047' : '#4ade80';
-      const coreDeep = isGolden ? '#f59e0b' : '#10b981';
-      const auraCol = isGolden ? 'rgba(250, 204, 21, 0)' : 'rgba(52, 211, 153, 0)';
+      const variant = orb.value >= 50 ? 'gold' : 'green';
 
       ctx.save();
       ctx.translate(orb.x, orb.y);
@@ -858,61 +1165,30 @@ export class DinoRenderer {
       ctx.scale(pulse, pulse);
 
       // Orbital supply warp beam while beaming down
-      if (orb.kind === 'drop' && !orb.collecting && orb.y < orb.targetY - 8) {
+      if (orb.kind === 'drop' && !orb.collecting && orb.y < orb.targetY - 8 && atlas?.warpBeam) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const beam = ctx.createLinearGradient(0, -180, 0, 14);
-        beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
-        beam.addColorStop(1, 'rgba(125, 211, 252, 0.35)');
-        ctx.fillStyle = beam;
-        ctx.fillRect(-10, -180, 20, 194);
+        ctx.drawImage(atlas.warpBeam, -10, -180);
         ctx.restore();
       }
 
       // Soft pulsing plasma aura
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 26);
-      aura.addColorStop(0, '#ffffff');
-      aura.addColorStop(0.45, coreGlow);
-      aura.addColorStop(1, auraCol);
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (atlas?.orbAura?.[variant]) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(atlas.orbAura[variant], -28, -28);
+        ctx.restore();
+      }
 
       ctx.rotate((orb.rot || 0) * 0.55);
 
-      // Metallic top terminal & battery chassis
-      ctx.fillStyle = '#e2e8f0';
-      roundRect(ctx, -5, -17, 10, 4, 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2;
-      roundRect(ctx, -10, -14, 20, 28, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Glowing energy chamber inside battery
-      const barGrad = ctx.createLinearGradient(0, -10, 0, 10);
-      barGrad.addColorStop(0, coreGlow);
-      barGrad.addColorStop(1, coreDeep);
-      ctx.fillStyle = barGrad;
-      roundRect(ctx, -7, -10, 14, 20, 3);
-      ctx.fill();
-
-      // 3 crisp illuminated power segments
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.fillRect(-7, -4, 14, 2);
-      ctx.fillRect(-7, 2, 14, 2);
-
-      // Glass specular shine streak
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      roundRect(ctx, -5, -9, 3, 17, 1.5);
-      ctx.fill();
+      if (atlas?.battery?.[variant]) {
+        ctx.drawImage(atlas.battery[variant], -13, -21);
+      } else {
+        ctx.fillStyle = variant === 'gold' ? '#fde047' : '#4ade80';
+        roundRect(ctx, -10, -14, 20, 28, 5);
+        ctx.fill();
+      }
 
       ctx.restore();
     }
@@ -967,11 +1243,16 @@ export class DinoRenderer {
   }
 
   _drawAtmosphere(ctx, state) {
+    const atlas = this._ensureAtlas();
+    const theme = state.theme || 'valley';
+    const isVolcano = theme === 'volcano';
+    const isGlacier = theme === 'glacier';
+    const isCyber = theme === 'cyber';
+    const moteSprite = atlas?.motes?.[theme] || atlas?.motes?.valley;
+    const alphaMult = isVolcano ? 1.35 : isGlacier ? 1.4 : isCyber ? 1.25 : 1;
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const isVolcano = state.theme === 'volcano';
-    const isGlacier = state.theme === 'glacier';
-    const isCyber = state.theme === 'cyber';
 
     for (const m of this.motes) {
       const mx = isVolcano || isCyber
@@ -984,16 +1265,17 @@ export class DinoRenderer {
           : (m.y + Math.sin(state.time * 1.2 + m.phase) * 16 + DINO_H) % DINO_H;
 
       const alpha = 0.16 + 0.14 * Math.sin(state.time * 2.4 + m.phase);
-      ctx.fillStyle = isVolcano
-        ? `rgba(251, 146, 60, ${alpha * 1.35})`
-        : isGlacier
-          ? `rgba(224, 242, 254, ${alpha * 1.4})`
-          : isCyber
-            ? `rgba(129, 140, 248, ${alpha * 1.25})`
-            : `rgba(254, 240, 138, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (moteSprite) {
+        ctx.globalAlpha = Math.min(1, alpha * alphaMult);
+        const s = m.r * 3.6;
+        ctx.drawImage(moteSprite, mx - s * 0.5, my - s * 0.5, s, s);
+      } else {
+        ctx.globalAlpha = Math.min(1, alpha * alphaMult);
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

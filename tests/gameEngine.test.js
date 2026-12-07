@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { GameEngine } from '../src/core/gameEngine.js';
 import { findWalkPath, findSmartHint } from '../src/core/hintFinder.js';
 import { LEVELS } from '../src/levels/levels.js';
+import { MazeRenderer } from '../src/render/mazeRenderer.js';
+import { buildSwitchConduits } from '../src/render/tileArt.js';
 
 test('individual stars expand personal water bucket capacity up to 4 without sharing in 2P', () => {
   const engine = new GameEngine();
@@ -644,4 +646,163 @@ test('findWalkPath and findSmartHint route through killable monsters but avoid u
   assert.equal(bossBlocked.exact, false);
   const bossOpen = findWalkPath(s, 2, 1, 2, 7, s.youyou.water, { hasGun: true, effStars: 3 });
   assert.equal(bossOpen.exact, true);
+});
+
+test('visual interpolation is framerate-independent across 60Hz and 120Hz and triggers landing squash', () => {
+  const level = {
+    id: 85,
+    chapter: 1,
+    name: 'Smoothing Test',
+    introVoice: '',
+    grid: [
+      '######',
+      '#Y..G#',
+      '######'
+    ]
+  };
+  const e60 = new GameEngine();
+  const s60 = e60.loadLevel(level, { mode: '1p' });
+  e60.tryMovePlayer('youyou', 'right');
+
+  const e120 = new GameEngine();
+  const s120 = e120.loadLevel(level, { mode: '1p' });
+  e120.tryMovePlayer('youyou', 'right');
+
+  assert.equal(s60.youyou.hopTimer, 0.16);
+  for (let i = 0; i < 6; i++) e60.updateVisualsOnly(1 / 60);
+  for (let i = 0; i < 12; i++) e120.updateVisualsOnly(1 / 120);
+
+  assert.ok(
+    Math.abs(s60.youyou.vx - s120.youyou.vx) < 1e-6,
+    `60Hz vx (${s60.youyou.vx}) and 120Hz vx (${s120.youyou.vx}) should match`
+  );
+
+  // Advance past 0.16s hop duration to trigger landTimer squash
+  for (let i = 0; i < 5; i++) e60.updateVisualsOnly(1 / 60);
+  assert.equal(s60.youyou.hopTimer, 0);
+  assert.ok(s60.youyou.landTimer > 0, 'landTimer should activate upon hop completion');
+});
+
+test('terrainVersion increments on destructible tiles, switches, and key state changes', () => {
+  const engine = new GameEngine();
+  const level = {
+    id: 84,
+    chapter: 4,
+    name: 'Terrain Version Test',
+    introVoice: '',
+    grid: [
+      '##########',
+      '#YWVPLCKX#',
+      '#B.S.E..G#',
+      '##########'
+    ]
+  };
+  const s = engine.loadLevel(level, { mode: '1p' });
+  assert.equal(s.terrainVersion, 0);
+
+  engine.tryMovePlayer('youyou', 'right'); // W
+  engine.tryMovePlayer('youyou', 'right'); // extinguishes V -> terrainVersion 1
+  assert.equal(s.terrainVersion, 1);
+
+  engine.tryMovePlayer('youyou', 'right'); // P
+  engine.tryMovePlayer('youyou', 'right'); // L (Super Drill fused)
+  engine.tryMovePlayer('youyou', 'right'); // breaks C -> terrainVersion 2
+  engine.tryMovePlayer('youyou', 'right'); // breaks K -> terrainVersion 3
+  engine.tryMovePlayer('youyou', 'right'); // breaks X -> terrainVersion 4
+  assert.equal(s.terrainVersion, 4);
+
+  const snap = engine.serializeState();
+  assert.equal(snap.terrainVersion, 4);
+  const mirror = new GameEngine();
+  const restored = mirror.applySnapshot(snap);
+  assert.equal(restored.terrainVersion, 4);
+});
+
+test('MazeRenderer computes viewport culling bounds, terrain cache keys, and switch conduits', () => {
+  const noop = () => {};
+  const mockCtx = {
+    save: noop,
+    restore: noop,
+    scale: noop,
+    translate: noop,
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    arc: noop,
+    arcTo: noop,
+    closePath: noop,
+    ellipse: noop,
+    quadraticCurveTo: noop,
+    fill: noop,
+    stroke: noop,
+    setLineDash: noop,
+    fillText: noop,
+    measureText: () => ({ width: 40 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop })
+  };
+  const mockCanvas = {
+    width: 300,
+    height: 300,
+    style: {},
+    getContext: () => mockCtx
+  };
+  const renderer = new MazeRenderer(mockCanvas);
+  renderer.tileSize = 50;
+  renderer.padding = 10;
+
+  const engine = new GameEngine();
+  const level = {
+    id: 83,
+    chapter: 2,
+    theme: 'garden',
+    name: 'Cull & Cache Test',
+    introVoice: '',
+    grid: [
+      '############',
+      '#Y.B....S..#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#.........G#',
+      '############'
+    ]
+  };
+  const s = engine.loadLevel(level, { mode: '1p' });
+
+  const fullBounds = renderer.getVisibleTileBounds(s, 300, 300, 1);
+  assert.deepEqual(fullBounds, { minR: 0, maxR: 8, minC: 0, maxC: 11 });
+
+  renderer.setZoomFollow(true);
+  renderer.camX = 250;
+  renderer.camY = 180;
+  const culledBounds = renderer.getVisibleTileBounds(s, 180, 140, 1);
+  assert.ok(culledBounds.minC > 0 && culledBounds.maxC < 11);
+  assert.ok(culledBounds.minR > 0 && culledBounds.maxR < 8);
+
+  const keyA = renderer._getTerrainCacheKey(s, 50, 10, 2);
+  s.redSpikesOff = true;
+  s.terrainVersion += 1;
+  const keyB = renderer._getTerrainCacheKey(s, 50, 10, 2);
+  assert.notEqual(keyA, keyB);
+
+  const conduits = buildSwitchConduits(s);
+  assert.equal(conduits.red.length, 1);
+  assert.deepEqual(
+    { r1: conduits.red[0].r1, c1: conduits.red[0].c1, r2: conduits.red[0].r2, c2: conduits.red[0].c2 },
+    { r1: 1, c1: 3, r2: 1, c2: 8 }
+  );
+
+  // Camera smoothing converges identically across 60Hz and 120Hz in zoomFollow mode
+  renderer.snapCamera();
+  renderer._lastRenderTime = 1000;
+  renderer.render(s, 1016, null, [], 'youyou');
+  const snappedX = renderer.camX;
+  renderer.camX = snappedX + 100;
+  renderer._lastRenderTime = 1000;
+  renderer.render(s, 1050, null, [], 'youyou');
+  assert.ok(renderer.camX < snappedX + 100 && renderer.camX > snappedX);
 });

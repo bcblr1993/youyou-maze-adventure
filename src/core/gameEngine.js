@@ -85,7 +85,8 @@ export class GameEngine {
       hasDrill: false,
       costume,
       bounceScale: 1,
-      hopTimer: 0
+      hopTimer: 0,
+      landTimer: 0
     });
 
     this.state = {
@@ -96,6 +97,7 @@ export class GameEngine {
       rows,
       cols,
       grid,
+      terrainVersion: 0,
       goal,
       startY: { ...startY },
       youyou: makePlayer('youyou', startY, youyouCostume),
@@ -177,7 +179,8 @@ export class GameEngine {
       hasDrill: p.hasDrill,
       costume: p.costume,
       bounceScale: p.bounceScale,
-      hopTimer: p.hopTimer
+      hopTimer: p.hopTimer,
+      landTimer: p.landTimer || 0
     });
 
     return {
@@ -187,6 +190,7 @@ export class GameEngine {
       rows: s.rows,
       cols: s.cols,
       grid: s.grid.map((row) => row.join('')),
+      terrainVersion: s.terrainVersion || 0,
       goal: s.goal,
       startY: s.startY ? { ...s.startY } : null,
       youyou: clonePlayer(s.youyou),
@@ -240,6 +244,7 @@ export class GameEngine {
 
     const mergePlayer = (nextP, prevP) => ({
       hasDrill: false,
+      landTimer: 0,
       ...nextP,
       vx: prevP ? prevP.vx : nextP.c,
       vy: prevP ? prevP.vy : nextP.r
@@ -255,6 +260,7 @@ export class GameEngine {
       rows: snap.rows,
       cols: snap.cols,
       grid: snap.grid.map((row) => row.split('')),
+      terrainVersion: snap.terrainVersion || 0,
       goal: snap.goal,
       startY: snap.startY ? { ...snap.startY } : { r: snap.youyou.r, c: snap.youyou.c },
       youyou: mergePlayer(snap.youyou, prev?.youyou),
@@ -414,6 +420,7 @@ export class GameEngine {
     if (tile === 'K') {
       if (p.hasDrill || this.hasSuperDrill(playerId)) {
         s.grid[nr][nc] = '.';
+        s.terrainVersion = (s.terrainVersion || 0) + 1;
         this.emit('sfx', { name: 'drillBreak' });
         this.spawnParticles(nr, nc, '#fbbf24', 14, 'star');
         this.spawnParticles(nr, nc, '#cbd5e1', 10);
@@ -438,6 +445,7 @@ export class GameEngine {
     if (tile === 'X') {
       if (this.hasSuperDrill(playerId)) {
         s.grid[nr][nc] = '.';
+        s.terrainVersion = (s.terrainVersion || 0) + 1;
         this.emit('sfx', { name: 'superDrillBreak' });
         this.spawnParticles(nr, nc, '#a855f7', 16, 'star');
         this.spawnParticles(nr, nc, '#fde047', 14, 'star');
@@ -484,6 +492,7 @@ export class GameEngine {
         p.water -= 1;
         s.grid[nr][nc] = '.';
         s.extinguishedVolcanoes.add(`${nr},${nc}`);
+        s.terrainVersion = (s.terrainVersion || 0) + 1;
         this.emit('sfx', { name: 'extinguish' });
         this.spawnParticles(nr, nc, '#e2e8f0', 14);
         this.spawnParticles(nr, nc, '#a855f7', 10);
@@ -617,6 +626,7 @@ export class GameEngine {
     if (s.keyItem && !s.keyItem.collected && p.r === s.keyItem.r && p.c === s.keyItem.c) {
       s.keyItem.collected = true;
       s.hasKey = true;
+      s.terrainVersion = (s.terrainVersion || 0) + 1;
       this.emit('sfx', { name: 'rescue' });
       this.spawnParticles(p.r, p.c, '#fde047', 20, 'star');
       this.spawnParticles(s.goal.r, s.goal.c, '#fbbf24', 18, 'star');
@@ -629,6 +639,7 @@ export class GameEngine {
 
     if (tile === 'B' && !s.redSpikesOff) {
       s.redSpikesOff = true;
+      s.terrainVersion = (s.terrainVersion || 0) + 1;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#ef4444', 16);
       this.addFloatingAlert(p.r, p.c, '🟢 机关关掉啦！', '#16a34a');
@@ -639,6 +650,7 @@ export class GameEngine {
     }
     if (tile === 'b' && !s.blueSpikesOff) {
       s.blueSpikesOff = true;
+      s.terrainVersion = (s.terrainVersion || 0) + 1;
       this.emit('sfx', { name: 'switchClick' });
       this.spawnParticles(p.r, p.c, '#3b82f6', 16);
       this.addFloatingAlert(p.r, p.c, '🟢 机关关掉啦！', '#16a34a');
@@ -732,6 +744,7 @@ export class GameEngine {
     const s = this.state;
     if (!s || s.grid[r]?.[c] !== 'C') return false;
     s.grid[r][c] = '.';
+    s.terrainVersion = (s.terrainVersion || 0) + 1;
     const whoName = playerId === 'baba' ? '爸爸' : '佑佑';
     this.emit('sfx', { name: 'dirtBreak' });
     this.spawnParticles(r, c, '#b45309', 10);
@@ -971,17 +984,31 @@ export class GameEngine {
   updateVisualsOnly(dt) {
     const s = this.state;
     if (!s) return;
+    const posAlpha = 1 - Math.exp(-20 * dt);
+    const bounceAlpha = 1 - Math.exp(-11 * dt);
+    const monAlpha = 1 - Math.exp(-11 * dt);
     for (const p of [s.youyou, s.baba]) {
-      const lerp = Math.min(1, dt * 18);
-      p.vx += (p.c - p.vx) * lerp;
-      p.vy += (p.r - p.vy) * lerp;
-      p.bounceScale += (1 - p.bounceScale) * Math.min(1, dt * 10);
-      if (p.hopTimer > 0) p.hopTimer = Math.max(0, p.hopTimer - dt);
+      p.vx += (p.c - p.vx) * posAlpha;
+      p.vy += (p.r - p.vy) * posAlpha;
+      if (Math.abs(p.c - p.vx) < 0.0005) p.vx = p.c;
+      if (Math.abs(p.r - p.vy) < 0.0005) p.vy = p.r;
+      p.bounceScale += (1 - p.bounceScale) * bounceAlpha;
+      if (Math.abs(1 - p.bounceScale) < 0.0005) p.bounceScale = 1;
+      if (p.hopTimer > 0) {
+        p.hopTimer = Math.max(0, p.hopTimer - dt);
+        if (p.hopTimer === 0) {
+          p.landTimer = 0.11;
+        }
+      } else if (p.landTimer > 0) {
+        p.landTimer = Math.max(0, p.landTimer - dt);
+      }
     }
     for (const mon of s.monsters) {
       if (mon.hp <= 0) continue;
-      mon.vx += (mon.c - mon.vx) * Math.min(1, dt * 10);
-      mon.vy += (mon.r - mon.vy) * Math.min(1, dt * 10);
+      mon.vx += (mon.c - mon.vx) * monAlpha;
+      mon.vy += (mon.r - mon.vy) * monAlpha;
+      if (Math.abs(mon.c - mon.vx) < 0.0005) mon.vx = mon.c;
+      if (Math.abs(mon.r - mon.vy) < 0.0005) mon.vy = mon.r;
     }
     for (let i = s.particles.length - 1; i >= 0; i--) {
       const pt = s.particles[i];

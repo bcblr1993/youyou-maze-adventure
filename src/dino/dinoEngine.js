@@ -197,12 +197,21 @@ export class DinoEngine {
       col,
       x: pos.x,
       y: pos.y,
+      visualX: pos.x,
+      visualY: pos.y,
+      glideFromX: pos.x,
+      glideFromY: pos.y,
+      glideT: 0.18,
+      glideDur: 0.18,
       hp: def.hp,
       maxHp: def.hp,
       actionTimer: def.role === 'eco' ? 2.2 : 0.25,
       recoil: 0,
       spawnPop: 0.36,
-      dropY: -28,
+      dropStart: -34,
+      dropT: 0,
+      dropDur: 0.34,
+      dropY: -34,
       hitFlash: 0,
       shieldFlash: 0,
       attackAnim: 0,
@@ -240,8 +249,8 @@ export class DinoEngine {
     }
     if (s.grid[toLane][toCol]) return false;
 
-    const oldX = unit.x;
-    const oldY = unit.y;
+    const oldX = unit.visualX ?? unit.x;
+    const oldY = unit.visualY ?? unit.y;
     const pos = this.cellCenter(toLane, toCol);
 
     s.grid[fromLane][fromCol] = null;
@@ -249,8 +258,17 @@ export class DinoEngine {
     unit.col = toCol;
     unit.x = pos.x;
     unit.y = pos.y;
+    unit.visualX = oldX;
+    unit.visualY = oldY;
+    unit.glideFromX = oldX;
+    unit.glideFromY = oldY;
+    unit.glideT = 0;
+    unit.glideDur = 0.18;
     unit.spawnPop = 0.28;
-    unit.dropY = -14;
+    unit.dropStart = -18;
+    unit.dropT = 0;
+    unit.dropDur = 0.26;
+    unit.dropY = -18;
     unit.beamActive = false;
     unit.magmaActive = false;
     unit.moveCd = 1.5;
@@ -445,8 +463,20 @@ export class DinoEngine {
       burnTick: 0,
       hitFlash: 0,
       hitSquish: 0,
-      walkPhase: Math.random() * 6
+      walkPhase: Math.random() * 6,
+      _smokeFxAcc: (s.enemies.length * 0.23) % 1
     });
+  }
+
+  _consumeEmission(entity, key, ratePerSec, dt) {
+    if (entity[key] === undefined) entity[key] = 0;
+    entity[key] += ratePerSec * dt;
+    let count = 0;
+    while (entity[key] >= 1) {
+      entity[key] -= 1;
+      count += 1;
+    }
+    return count;
   }
 
   _updateUnits(dt) {
@@ -457,7 +487,32 @@ export class DinoEngine {
         if (!u) continue;
         if (u.recoil > 0) u.recoil = Math.max(0, u.recoil - dt * 4.5);
         if (u.spawnPop > 0) u.spawnPop = Math.max(0, u.spawnPop - dt * 1.4);
-        if (u.dropY < 0) u.dropY = Math.min(0, u.dropY + dt * 140);
+        if (u.glideDur > 0 && u.glideT < u.glideDur) {
+          u.glideT = Math.min(u.glideDur, u.glideT + dt);
+          const gp = u.glideT / u.glideDur;
+          const ease = 1 - Math.pow(1 - gp, 3);
+          u.visualX = u.glideFromX + (u.x - u.glideFromX) * ease;
+          u.visualY = u.glideFromY + (u.y - u.glideFromY) * ease;
+        } else {
+          u.visualX = u.x;
+          u.visualY = u.y;
+        }
+        if (u.dropDur > 0 && u.dropT < u.dropDur) {
+          u.dropT = Math.min(u.dropDur, u.dropT + dt);
+          const dp = u.dropT / u.dropDur;
+          const dropStart = u.dropStart ?? -34;
+          if (dp < 0.62) {
+            const t1 = dp / 0.62;
+            u.dropY = dropStart * (1 - t1 * t1);
+          } else if (dp < 1) {
+            const t2 = (dp - 0.62) / 0.38;
+            u.dropY = -Math.sin(t2 * Math.PI) * Math.abs(dropStart) * 0.24;
+          } else {
+            u.dropY = 0;
+          }
+        } else if (u.dropY < 0) {
+          u.dropY = Math.min(0, u.dropY + dt * 140);
+        }
         if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
         if (u.shieldFlash > 0) u.shieldFlash = Math.max(0, u.shieldFlash - dt);
         if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt * 4.2);
@@ -505,8 +560,9 @@ export class DinoEngine {
               u.beamTick = u.def.fireRate || 0.4;
               this.onEvent('sfx', { name: 'dinoShoot' });
             }
-            if (Math.random() < 0.7) {
-              this._spawnParticles(endTarget.x, u.y - 8, '#38bdf8', 1, 95);
+            const beamSparks = this._consumeEmission(u, '_beamFxAcc', 42, dt);
+            if (beamSparks > 0) {
+              this._spawnParticles(endTarget.x, u.y - 8, '#38bdf8', beamSparks, 95);
             }
             const fIdx = s.enemies.indexOf(front);
             if (fIdx >= 0) {
@@ -639,8 +695,9 @@ export class DinoEngine {
         pr.x = pr.startX + (pr.targetX - pr.startX) * t;
         pr.y = pr.startY + (pr.targetY - pr.startY) * t - Math.sin(t * Math.PI) * pr.arcH;
         pr.rot += dt * 9;
-        if (Math.random() < 0.75) {
-          this._spawnParticles(pr.x, pr.y - 12, '#fde047', 1, 55);
+        const bombSparks = this._consumeEmission(pr, '_trailFxAcc', 45, dt);
+        if (bombSparks > 0) {
+          this._spawnParticles(pr.x, pr.y - 12, '#fde047', bombSparks, 55);
         }
         if (pr.t >= 1) {
           this._addCrater(pr.targetX, pr.targetY + 12, 44);
@@ -835,8 +892,11 @@ export class DinoEngine {
       } else {
         const spd = en.speed * (en.slowTimer > 0 ? 0.55 : 1.0);
         en.x -= spd * dt;
-        if (en.id !== 'drone' && Math.random() < 0.08) {
-          this._spawnSmoke(en.x + 12, en.y + 24, 1, 'rgba(255, 255, 255, 0.16)', 5);
+        if (en.id !== 'drone') {
+          const puffs = this._consumeEmission(en, '_smokeFxAcc', 4.8, dt);
+          if (puffs > 0) {
+            this._spawnSmoke(en.x + 12, en.y + 24, puffs, 'rgba(255, 255, 255, 0.16)', 5);
+          }
         }
       }
 
@@ -862,8 +922,11 @@ export class DinoEngine {
     for (const sw of s.sweepers) {
       if (!sw.active) continue;
       sw.x += 650 * dt;
-      this._spawnParticles(sw.x - 18, sw.y, '#38bdf8', 3, 85);
-      this._spawnSmoke(sw.x - 24, sw.y + 6, 1, 'rgba(226, 232, 240, 0.35)', 7);
+      const swTicks = this._consumeEmission(sw, '_fxAcc', 60, dt);
+      if (swTicks > 0) {
+        this._spawnParticles(sw.x - 18, sw.y, '#38bdf8', Math.min(9, swTicks * 3), 85);
+        this._spawnSmoke(sw.x - 24, sw.y + 6, Math.min(3, swTicks), 'rgba(226, 232, 240, 0.35)', 7);
+      }
       for (let i = s.enemies.length - 1; i >= 0; i--) {
         const en = s.enemies[i];
         if (en.lane === sw.lane && Math.abs(en.x - sw.x) <= 46) {
@@ -886,8 +949,9 @@ export class DinoEngine {
         const frac = clamp(1 - m.timer / 0.4, 0, 1);
         m.curX = m.x + (1 - frac) * 120;
         m.curY = -60 + frac * (m.y + 60);
-        if (Math.random() < 0.7) {
-          this._spawnSmoke(m.curX, m.curY, 1, 'rgba(251, 146, 60, 0.42)', 10);
+        const meteorSmoke = this._consumeEmission(m, '_smokeFxAcc', 42, dt);
+        if (meteorSmoke > 0) {
+          this._spawnSmoke(m.curX, m.curY, meteorSmoke, 'rgba(251, 146, 60, 0.42)', 10);
         }
         if (m.timer <= 0) {
           m.detonated = true;
@@ -939,8 +1003,9 @@ export class DinoEngine {
         orb.y = omt * omt * sy + 2 * omt * t * ctrlY + t * t * targetBadgeY;
         orb.rot = (orb.rot || 0) + dt * 5;
 
-        if (Math.random() < 0.72) {
-          this._spawnParticles(orb.x, orb.y, '#4ade80', 1, 35);
+        const orbSparks = this._consumeEmission(orb, '_trailFxAcc', 43.2, dt);
+        if (orbSparks > 0) {
+          this._spawnParticles(orb.x, orb.y, '#4ade80', orbSparks, 35);
         }
 
         if (t >= 1) {

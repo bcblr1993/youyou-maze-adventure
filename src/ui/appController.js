@@ -65,6 +65,7 @@ export class AppController {
     this.pointerState = null;
 
     this.lastTime = 0;
+    this._rafId = null;
 
     this._bindUI();
     this._applyResponsiveZoomDefault();
@@ -76,20 +77,26 @@ export class AppController {
     if (this.active) {
       this.activate();
     }
-    this._startLoop();
   }
 
   activate() {
     this.active = true;
+    this.lastTime = 0;
     this.showScreen('home');
     const openedFromUrl = this._checkUrlRoomParam();
     if (!openedFromUrl) {
       this.lan.tryRestoreSession();
     }
+    this._startLoop();
   }
 
   deactivate() {
     this.active = false;
+    if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this._rafId);
+    }
+    this._rafId = null;
+    this.lastTime = 0;
     this._clearWalkQueue();
     this._leaveLanIfActive();
   }
@@ -1505,14 +1512,16 @@ export class AppController {
   }
 
   _startLoop() {
+    if (this._rafId !== null || !this.active) return;
     const tick = (now) => {
-      const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
-      this.lastTime = now;
-
+      this._rafId = null;
       if (!this.active) {
-        requestAnimationFrame(tick);
+        this.lastTime = 0;
         return;
       }
+
+      const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
+      this.lastTime = now;
 
       if (this.currentScreen === 'home') {
         drawCharacterPreview(
@@ -1558,8 +1567,10 @@ export class AppController {
         this.renderer.render(this.engine.state, now, this.walkTarget, this.walkQueue, this._getActiveActor());
       }
 
-      requestAnimationFrame(tick);
+      if (this.active) {
+        this._rafId = requestAnimationFrame(tick);
+      }
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
   }
 }

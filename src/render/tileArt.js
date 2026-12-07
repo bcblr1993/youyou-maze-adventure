@@ -1,6 +1,65 @@
 import { roundRect, drawStarShape, cellNoise } from './canvasUtils.js';
 import { getSprite } from './spriteLoader.js';
 
+const _tileSpriteCache = new Map();
+const _textWidthCache = new Map();
+let _cachedSpriteDpr = 0;
+
+function _getRenderDpr() {
+  return typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+}
+
+function _getCachedSprite(key, cssW, cssH, drawFn) {
+  if (typeof document === 'undefined') return null;
+  const dpr = _getRenderDpr();
+  if (_cachedSpriteDpr !== dpr || _tileSpriteCache.size > 96) {
+    _tileSpriteCache.clear();
+    _cachedSpriteDpr = dpr;
+  }
+  const fullKey = `${key}@${dpr}`;
+  const hit = _tileSpriteCache.get(fullKey);
+  if (hit) return hit;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(cssW * dpr));
+  canvas.height = Math.max(1, Math.round(cssH * dpr));
+  const sctx = canvas.getContext('2d');
+  if (!sctx) return null;
+  sctx.scale(dpr, dpr);
+  drawFn(sctx, cssW, cssH);
+  const entry = { canvas, cssW, cssH };
+  _tileSpriteCache.set(fullKey, entry);
+  return entry;
+}
+
+function _measureCachedTextWidth(ctx, font, text) {
+  const key = `${font}|${text}`;
+  let w = _textWidthCache.get(key);
+  if (w === undefined) {
+    ctx.font = font;
+    w = ctx.measureText(text).width;
+    if (_textWidthCache.size > 128) _textWidthCache.clear();
+    _textWidthCache.set(key, w);
+  }
+  return w;
+}
+
+function _getRadialGlowSprite(key, r, innerRgba, midRgba, outerRgba) {
+  const size = Math.ceil(r * 2 + 4);
+  return _getCachedSprite(key, size, size, (sctx, w, h) => {
+    const cx = w / 2;
+    const cy = h / 2;
+    const grad = sctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+    grad.addColorStop(0, innerRgba);
+    if (midRgba) grad.addColorStop(0.62, midRgba);
+    grad.addColorStop(1, outerRgba);
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(cx, cy, r, 0, Math.PI * 2);
+    sctx.fill();
+  });
+}
+
 export const THEME_PALETTES = {
   volcano: {
     floorA: '#fff7e8',
@@ -237,7 +296,8 @@ export function drawFloorDetail(ctx, x, y, ts, r, c, theme, palette) {
 /**
  * 绘本风 3D 自拼接地形墙 + 主题微型地标（火山群、花丛、晶石、星光）
  */
-export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, time = 0) {
+export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, time = 0, options = {}) {
+  const { staticOnly = false } = options;
   const isWall = (rr, cc) => {
     if (rr < 0 || rr >= state.rows || cc < 0 || cc >= state.cols) return true;
     return state.grid[rr][cc] === '#';
@@ -306,11 +366,9 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
       ctx.ellipse(cx, cy - ts * 0.14, ts * 0.11, ts * 0.045, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const puff = (time * 0.0012 + seed * 3) % 1;
-      ctx.fillStyle = `rgba(255, 250, 240, ${0.65 * (1 - puff)})`;
-      ctx.beginPath();
-      ctx.arc(cx + Math.sin(puff * 5) * 3, cy - ts * (0.22 + puff * 0.2), ts * (0.06 + puff * 0.05), 0, Math.PI * 2);
-      ctx.fill();
+      if (!staticOnly) {
+        drawVolcanoWallPuff(ctx, x, y, ts, seed, time);
+      }
     } else if (seed < 0.24) {
       // 温暖火山小石块与苔藓
       ctx.fillStyle = '#8b422b';
@@ -568,6 +626,16 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
   }
 }
 
+export function drawVolcanoWallPuff(ctx, x, y, ts, seed, time) {
+  const cx = x + ts * 0.5;
+  const cy = y + ts * 0.44;
+  const puff = (time * 0.0012 + seed * 3) % 1;
+  ctx.fillStyle = `rgba(255, 250, 240, ${0.65 * (1 - puff)})`;
+  ctx.beginPath();
+  ctx.arc(cx + Math.sin(puff * 5) * 3, cy - ts * (0.22 + puff * 0.2), ts * (0.06 + puff * 0.05), 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /**
  * 晶莹剔透的「紫色魔法药水」水晶瓶（发光紫魔药、气泡闪烁与金色瓶塞）
  */
@@ -577,77 +645,111 @@ export function drawWaterPool(ctx, x, y, ts, time) {
   const bob = Math.sin(time * 0.0045) * (ts * 0.025);
   const pulse = (Math.sin(time * 0.006) + 1) * 0.5;
 
-  // 1. 地面柔和紫水晶魔力光环
-  const aura = ctx.createRadialGradient(cx, cy + ts * 0.04, ts * 0.06, cx, cy + ts * 0.04, ts * 0.44);
-  aura.addColorStop(0, `rgba(168, 85, 247, ${0.3 + pulse * 0.16})`);
-  aura.addColorStop(0.7, 'rgba(192, 132, 252, 0.16)');
-  aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(cx, cy + ts * 0.04, ts * 0.44, 0, Math.PI * 2);
-  ctx.fill();
+  // 1. 地面柔和紫水晶魔力光环（缓存）
+  const auraSprite = _getRadialGlowSprite(
+    `aura-water-${ts}`,
+    ts * 0.44,
+    'rgba(168, 85, 247, 0.42)',
+    'rgba(192, 132, 252, 0.16)',
+    'rgba(168, 85, 247, 0)'
+  );
+  if (auraSprite) {
+    ctx.save();
+    ctx.globalAlpha = 0.78 + pulse * 0.22;
+    ctx.drawImage(
+      auraSprite.canvas,
+      cx - auraSprite.cssW / 2,
+      cy + ts * 0.04 - auraSprite.cssH / 2,
+      auraSprite.cssW,
+      auraSprite.cssH
+    );
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  // 2. 底部软阴影
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
-  ctx.beginPath();
-  ctx.ellipse(0, ts * 0.28, ts * 0.22, ts * 0.06, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // 2. 缓存的玻璃瓶外壳 + 瓶塞 + 金环
+  const bottleShell = _getCachedSprite(`water-shell-${ts}`, ts, ts, (sctx) => {
+    sctx.save();
+    sctx.translate(ts / 2, ts / 2);
 
-  // 3. 瓶颈 + 木头小瓶塞 + 金色瓶颈环
-  ctx.fillStyle = '#d97706';
-  ctx.strokeStyle = '#78350f';
-  ctx.lineWidth = Math.max(1.2, ts * 0.024);
-  roundRect(ctx, -ts * 0.075, -ts * 0.34, ts * 0.15, ts * 0.12, ts * 0.04);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    sctx.beginPath();
+    sctx.ellipse(0, ts * 0.28, ts * 0.22, ts * 0.06, 0, 0, Math.PI * 2);
+    sctx.fill();
 
-  ctx.fillStyle = '#f3e8ff';
-  ctx.strokeStyle = '#6b21a8';
-  roundRect(ctx, -ts * 0.09, -ts * 0.23, ts * 0.18, ts * 0.11, ts * 0.03);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#d97706';
+    sctx.strokeStyle = '#78350f';
+    sctx.lineWidth = Math.max(1.2, ts * 0.024);
+    roundRect(sctx, -ts * 0.075, -ts * 0.34, ts * 0.15, ts * 0.12, ts * 0.04);
+    sctx.fill();
+    sctx.stroke();
 
-  ctx.fillStyle = '#fbbf24';
-  ctx.strokeStyle = '#b45309';
-  roundRect(ctx, -ts * 0.11, -ts * 0.24, ts * 0.22, ts * 0.055, ts * 0.025);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#f3e8ff';
+    sctx.strokeStyle = '#6b21a8';
+    roundRect(sctx, -ts * 0.09, -ts * 0.23, ts * 0.18, ts * 0.11, ts * 0.03);
+    sctx.fill();
+    sctx.stroke();
 
-  // 4. 紫水晶圆肚玻璃瓶
+    sctx.fillStyle = '#fbbf24';
+    sctx.strokeStyle = '#b45309';
+    roundRect(sctx, -ts * 0.11, -ts * 0.24, ts * 0.22, ts * 0.055, ts * 0.025);
+    sctx.fill();
+    sctx.stroke();
+
+    const bottleY = ts * 0.05;
+    const bottleR = ts * 0.26;
+    const glassGrad = sctx.createRadialGradient(-ts * 0.08, bottleY - ts * 0.08, ts * 0.04, 0, bottleY, bottleR);
+    glassGrad.addColorStop(0, '#faf5ff');
+    glassGrad.addColorStop(0.45, '#e9d5ff');
+    glassGrad.addColorStop(1, '#d8b4fe');
+    sctx.fillStyle = glassGrad;
+    sctx.strokeStyle = '#6b21a8';
+    sctx.lineWidth = Math.max(1.6, ts * 0.03);
+    sctx.beginPath();
+    sctx.arc(0, bottleY, bottleR, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+    sctx.restore();
+  });
+
   const bottleY = ts * 0.05;
   const bottleR = ts * 0.26;
-  const glassGrad = ctx.createRadialGradient(-ts * 0.08, bottleY - ts * 0.08, ts * 0.04, 0, bottleY, bottleR);
-  glassGrad.addColorStop(0, '#faf5ff');
-  glassGrad.addColorStop(0.45, '#e9d5ff');
-  glassGrad.addColorStop(1, '#d8b4fe');
-  ctx.fillStyle = glassGrad;
-  ctx.strokeStyle = '#6b21a8';
-  ctx.lineWidth = Math.max(1.6, ts * 0.03);
-  ctx.beginPath();
-  ctx.arc(0, bottleY, bottleR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (bottleShell) {
+    ctx.drawImage(bottleShell.canvas, -ts / 2, -ts / 2, ts, ts);
+  } else {
+    ctx.fillStyle = '#e9d5ff';
+    ctx.strokeStyle = '#6b21a8';
+    ctx.lineWidth = Math.max(1.6, ts * 0.03);
+    ctx.beginPath();
+    ctx.arc(0, bottleY, bottleR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
-  // 5. 瓶内晃动发光的紫色魔法药水
+  // 3. 瓶内晃动发光的紫色魔法药水
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, bottleY, bottleR - ts * 0.022, 0, Math.PI * 2);
   ctx.clip();
 
-  const liqGrad = ctx.createLinearGradient(0, bottleY - ts * 0.04, 0, bottleY + bottleR);
-  liqGrad.addColorStop(0, '#c084fc');
-  liqGrad.addColorStop(0.55, '#9333ea');
-  liqGrad.addColorStop(1, '#581c87');
-  ctx.fillStyle = liqGrad;
+  ctx.fillStyle = '#9333ea';
   const waveOffset = Math.sin(time * 0.005) * ts * 0.02;
   ctx.beginPath();
   ctx.moveTo(-bottleR, bottleY - ts * 0.02 + waveOffset);
   ctx.quadraticCurveTo(0, bottleY + ts * 0.04 - waveOffset, bottleR, bottleY - ts * 0.02 + waveOffset);
   ctx.lineTo(bottleR, bottleY + bottleR);
   ctx.lineTo(-bottleR, bottleY + bottleR);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(216, 180, 254, 0.45)';
+  ctx.beginPath();
+  ctx.moveTo(-bottleR, bottleY - ts * 0.02 + waveOffset);
+  ctx.quadraticCurveTo(0, bottleY + ts * 0.04 - waveOffset, bottleR, bottleY - ts * 0.02 + waveOffset);
+  ctx.lineTo(bottleR, bottleY + bottleR * 0.35);
+  ctx.lineTo(-bottleR, bottleY + bottleR * 0.35);
   ctx.closePath();
   ctx.fill();
 
@@ -663,7 +765,7 @@ export function drawWaterPool(ctx, x, y, ts, time) {
   }
   ctx.restore();
 
-  // 6. 玻璃瓶高光弯月
+  // 4. 玻璃瓶高光弯月 + 闪亮小星点
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.lineWidth = Math.max(1.8, ts * 0.042);
   ctx.lineCap = 'round';
@@ -671,7 +773,6 @@ export function drawWaterPool(ctx, x, y, ts, time) {
   ctx.arc(0, bottleY, bottleR * 0.72, Math.PI * 1.12, Math.PI * 1.46);
   ctx.stroke();
 
-  // 7. 瓶身旁两颗闪亮小星点
   ctx.fillStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
   drawStarShape(ctx, -ts * 0.31, -ts * 0.14, ts * 0.065, ts * 0.028);
   ctx.fill();
@@ -680,19 +781,40 @@ export function drawWaterPool(ctx, x, y, ts, time) {
 
   ctx.restore();
 
-  // 8. 底部精致“魔法药水”紫色铭牌
-  const labelFontSize = Math.max(8, Math.round(ts * 0.145));
-  ctx.font = `800 ${labelFontSize}px sans-serif`;
-  const textW = ctx.measureText('魔法药水').width;
-  const pillW = Math.min(ts * 0.94, Math.max(ts * 0.72, textW + 8));
-  const pillH = Math.max(12, labelFontSize + 5);
-  ctx.fillStyle = 'rgba(107, 33, 168, 0.92)';
-  roundRect(ctx, cx - pillW / 2, cy + ts * 0.24, pillW, pillH, pillH / 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('魔法药水', cx, cy + ts * 0.24 + pillH / 2 + 0.5);
+  // 5. 底部精致“魔法药水”紫色铭牌（预烘焙缓存，避免每帧 measureText）
+  const labelSprite = _getCachedSprite(`water-label-${ts}`, ts, Math.ceil(ts * 0.4), (sctx) => {
+    const labelFontSize = Math.max(8, Math.round(ts * 0.145));
+    const font = `800 ${labelFontSize}px sans-serif`;
+    const textW = _measureCachedTextWidth(sctx, font, '魔法药水');
+    const pillW = Math.min(ts * 0.94, Math.max(ts * 0.72, textW + 8));
+    const pillH = Math.max(12, labelFontSize + 5);
+    const lcx = ts / 2;
+    sctx.fillStyle = 'rgba(107, 33, 168, 0.92)';
+    roundRect(sctx, lcx - pillW / 2, 2, pillW, pillH, pillH / 2);
+    sctx.fill();
+    sctx.fillStyle = '#ffffff';
+    sctx.font = font;
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('魔法药水', lcx, 2 + pillH / 2 + 0.5);
+  });
+  if (labelSprite) {
+    ctx.drawImage(labelSprite.canvas, x, cy + ts * 0.24 - 2, labelSprite.cssW, labelSprite.cssH);
+  } else {
+    const labelFontSize = Math.max(8, Math.round(ts * 0.145));
+    const font = `800 ${labelFontSize}px sans-serif`;
+    const textW = _measureCachedTextWidth(ctx, font, '魔法药水');
+    const pillW = Math.min(ts * 0.94, Math.max(ts * 0.72, textW + 8));
+    const pillH = Math.max(12, labelFontSize + 5);
+    ctx.fillStyle = 'rgba(107, 33, 168, 0.92)';
+    roundRect(ctx, cx - pillW / 2, cy + ts * 0.24, pillW, pillH, pillH / 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('魔法药水', cx, cy + ts * 0.24 + pillH / 2 + 0.5);
+  }
 }
 
 /**
@@ -703,14 +825,28 @@ export function drawVolcano(ctx, x, y, ts, time) {
   const cy = y + ts / 2;
   const pulse = Math.sin(time * 0.007) * 1.6;
 
-  // 火山脚下温暖橙光
-  const glow = ctx.createRadialGradient(cx, cy + ts * 0.08, ts * 0.08, cx, cy + ts * 0.08, ts * 0.48);
-  glow.addColorStop(0, 'rgba(251, 146, 60, 0.36)');
-  glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy + ts * 0.08, ts * 0.48, 0, Math.PI * 2);
-  ctx.fill();
+  // 火山脚下温暖橙光（缓存）
+  const glowSprite = _getRadialGlowSprite(
+    `aura-volcano-${ts}`,
+    ts * 0.48,
+    'rgba(251, 146, 60, 0.36)',
+    null,
+    'rgba(251, 146, 60, 0)'
+  );
+  if (glowSprite) {
+    ctx.drawImage(
+      glowSprite.canvas,
+      cx - glowSprite.cssW / 2,
+      cy + ts * 0.08 - glowSprite.cssH / 2,
+      glowSprite.cssW,
+      glowSprite.cssH
+    );
+  } else {
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.22)';
+    ctx.beginPath();
+    ctx.arc(cx, cy + ts * 0.08, ts * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const sprite = getSprite('volcano');
   if (sprite) {
@@ -833,20 +969,55 @@ export function drawCooledVolcano(ctx, x, y, ts) {
 export function drawPuddle(ctx, x, y, ts, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const rx = ts * (0.37 + Math.sin(time * 0.003) * 0.02);
+  const baseRx = ts * 0.37;
   const ry = ts * 0.23;
+  const rx = ts * (0.37 + Math.sin(time * 0.003) * 0.02);
 
-  const grad = ctx.createRadialGradient(cx - ts * 0.08, cy, ts * 0.05, cx, cy + ts * 0.05, rx);
-  grad.addColorStop(0, 'rgba(186, 230, 253, 0.85)');
-  grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.62)');
-  grad.addColorStop(1, 'rgba(14, 165, 233, 0.72)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + ts * 0.06, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(2, 132, 199, 0.65)';
-  ctx.lineWidth = Math.max(1.4, ts * 0.028);
-  ctx.stroke();
+  const puddleSprite = _getCachedSprite(`puddle-${ts}`, ts, ts, (sctx) => {
+    const scx = ts / 2;
+    const scy = ts / 2;
+    const grad = sctx.createRadialGradient(scx - ts * 0.08, scy, ts * 0.05, scx, scy + ts * 0.05, baseRx);
+    grad.addColorStop(0, 'rgba(186, 230, 253, 0.85)');
+    grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.62)');
+    grad.addColorStop(1, 'rgba(14, 165, 233, 0.72)');
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.ellipse(scx, scy + ts * 0.06, baseRx, ry, 0, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.strokeStyle = 'rgba(2, 132, 199, 0.65)';
+    sctx.lineWidth = Math.max(1.4, ts * 0.028);
+    sctx.stroke();
+
+    // 漂浮绿色小荷叶
+    sctx.fillStyle = '#4ade80';
+    sctx.strokeStyle = '#15803d';
+    sctx.lineWidth = Math.max(1, ts * 0.02);
+    sctx.beginPath();
+    sctx.moveTo(scx + ts * 0.14, scy + ts * 0.04);
+    sctx.arc(scx + ts * 0.14, scy + ts * 0.04, ts * 0.1, 0.35, Math.PI * 1.92);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+
+    // 水面高光
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    sctx.beginPath();
+    sctx.ellipse(scx - ts * 0.13, scy + ts * 0.01, ts * 0.075, ts * 0.028, -0.25, 0, Math.PI * 2);
+    sctx.fill();
+  });
+
+  if (puddleSprite) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx / baseRx, 1);
+    ctx.drawImage(puddleSprite.canvas, -ts / 2, -ts / 2, ts, ts);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.68)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ts * 0.06, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // 动画扩散水波纹
   const rip = (time * 0.0009 + cx * 0.01) % 1;
@@ -855,60 +1026,79 @@ export function drawPuddle(ctx, x, y, ts, time) {
   ctx.beginPath();
   ctx.ellipse(cx - ts * 0.05, cy + ts * 0.06, rx * (0.28 + rip * 0.45), ry * (0.28 + rip * 0.45), 0, 0, Math.PI * 2);
   ctx.stroke();
-
-  // 漂浮绿色小荷叶
-  ctx.fillStyle = '#4ade80';
-  ctx.strokeStyle = '#15803d';
-  ctx.lineWidth = Math.max(1, ts * 0.02);
-  ctx.beginPath();
-  ctx.moveTo(cx + ts * 0.14, cy + ts * 0.04);
-  ctx.arc(cx + ts * 0.14, cy + ts * 0.04, ts * 0.1, 0.35, Math.PI * 1.92);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // 水面高光
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.beginPath();
-  ctx.ellipse(cx - ts * 0.13, cy + ts * 0.01, ts * 0.075, ts * 0.028, -0.25, 0, Math.PI * 2);
-  ctx.fill();
 }
 
-export function drawSwitchConduitLines(ctx, state, ts, pad, time) {
-  const findAll = (ch) => {
-    const out = [];
-    for (let r = 0; r < state.rows; r++) {
-      for (let c = 0; c < state.cols; c++) {
-        if (state.grid[r][c] === ch) out.push({ r, c });
+export function buildSwitchConduits(state) {
+  const redSwitches = [];
+  const redSpikes = [];
+  const blueSwitches = [];
+  const blueSpikes = [];
+  for (let r = 0; r < state.rows; r++) {
+    const row = state.grid[r];
+    for (let c = 0; c < state.cols; c++) {
+      const ch = row[c];
+      if (ch === 'B') redSwitches.push({ r, c });
+      else if (ch === 'S') redSpikes.push({ r, c });
+      else if (ch === 'b') blueSwitches.push({ r, c });
+      else if (ch === 's') blueSpikes.push({ r, c });
+    }
+  }
+  const pair = (switches, spikes) => {
+    const lines = [];
+    for (const sw of switches) {
+      for (const sp of spikes) {
+        lines.push({
+          r1: sw.r,
+          c1: sw.c,
+          r2: sp.r,
+          c2: sp.c,
+          minR: Math.min(sw.r, sp.r),
+          maxR: Math.max(sw.r, sp.r),
+          minC: Math.min(sw.c, sp.c),
+          maxC: Math.max(sw.c, sp.c)
+        });
       }
     }
-    return out;
+    return lines;
   };
+  return {
+    red: pair(redSwitches, redSpikes),
+    blue: pair(blueSwitches, blueSpikes)
+  };
+}
 
+export function drawSwitchConduitLines(ctx, state, ts, pad, time, cachedConduits = null, visibleBounds = null) {
+  const conduits = cachedConduits || buildSwitchConduits(state);
   const pairs = [
-    { sw: 'B', sp: 'S', off: state.redSpikesOff, color: 'rgba(239, 68, 68, 0.35)' },
-    { sw: 'b', sp: 's', off: state.blueSpikesOff, color: 'rgba(59, 130, 246, 0.35)' }
+    { lines: conduits.red, off: state.redSpikesOff, color: 'rgba(239, 68, 68, 0.35)' },
+    { lines: conduits.blue, off: state.blueSpikesOff, color: 'rgba(59, 130, 246, 0.35)' }
   ];
 
   for (const p of pairs) {
-    if (p.off) continue;
-    const switches = findAll(p.sw);
-    const spikes = findAll(p.sp);
-    if (!switches.length || !spikes.length) continue;
+    if (p.off || !p.lines || p.lines.length === 0) continue;
 
     ctx.save();
     ctx.strokeStyle = p.color;
     ctx.lineWidth = 3;
     ctx.setLineDash([6, 6]);
     ctx.lineDashOffset = -(time * 0.02);
-    for (const sw of switches) {
-      for (const sp of spikes) {
-        ctx.beginPath();
-        ctx.moveTo(pad + (sw.c + 0.5) * ts, pad + (sw.r + 0.5) * ts);
-        ctx.lineTo(pad + (sp.c + 0.5) * ts, pad + (sp.r + 0.5) * ts);
-        ctx.stroke();
+    ctx.beginPath();
+    let drawn = false;
+    for (const ln of p.lines) {
+      if (
+        visibleBounds &&
+        (ln.maxR < visibleBounds.minR ||
+          ln.minR > visibleBounds.maxR ||
+          ln.maxC < visibleBounds.minC ||
+          ln.minC > visibleBounds.maxC)
+      ) {
+        continue;
       }
+      ctx.moveTo(pad + (ln.c1 + 0.5) * ts, pad + (ln.r1 + 0.5) * ts);
+      ctx.lineTo(pad + (ln.c2 + 0.5) * ts, pad + (ln.r2 + 0.5) * ts);
+      drawn = true;
     }
+    if (drawn) ctx.stroke();
     ctx.restore();
   }
 }
@@ -1031,10 +1221,6 @@ export function drawSpikes(ctx, x, y, ts, isRed, disabled, time) {
 export function drawSwitch(ctx, x, y, ts, isRed, pressed, time) {
   const cx = x + ts / 2;
   const cy = y + ts / 2;
-  const baseColor = isRed ? '#fca5a5' : '#93c5fd';
-  const btnTop = isRed ? '#f87171' : '#60a5fa';
-  const btnBot = isRed ? '#dc2626' : '#2563eb';
-  const rimCol = isRed ? '#991b1b' : '#1e40af';
   const glow = pressed ? 0 : (Math.sin(time * 0.006) + 1) * 0.5;
 
   if (!pressed) {
@@ -1045,42 +1231,58 @@ export function drawSwitch(ctx, x, y, ts, isRed, pressed, time) {
     ctx.stroke();
   }
 
-  // 外金属底座
-  ctx.fillStyle = baseColor;
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = Math.max(1.4, ts * 0.028);
-  ctx.beginPath();
-  ctx.arc(cx, cy + ts * 0.06, ts * 0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  const switchSprite = _getCachedSprite(`switch-${isRed ? 'r' : 'b'}-${pressed ? 1 : 0}-${ts}`, ts, ts, (sctx) => {
+    const scx = ts / 2;
+    const scy = ts / 2;
+    const baseColor = isRed ? '#fca5a5' : '#93c5fd';
+    const btnTop = isRed ? '#f87171' : '#60a5fa';
+    const btnBot = isRed ? '#dc2626' : '#2563eb';
+    const rimCol = isRed ? '#991b1b' : '#1e40af';
 
-  const btnY = cy + (pressed ? ts * 0.06 : -ts * 0.02);
-  if (pressed) {
-    ctx.fillStyle = '#4ade80';
-    ctx.strokeStyle = '#15803d';
+    sctx.fillStyle = baseColor;
+    sctx.strokeStyle = '#475569';
+    sctx.lineWidth = Math.max(1.4, ts * 0.028);
+    sctx.beginPath();
+    sctx.arc(scx, scy + ts * 0.06, ts * 0.35, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    const btnY = scy + (pressed ? ts * 0.06 : -ts * 0.02);
+    if (pressed) {
+      sctx.fillStyle = '#4ade80';
+      sctx.strokeStyle = '#15803d';
+    } else {
+      const grad = sctx.createRadialGradient(scx - ts * 0.08, btnY - ts * 0.08, ts * 0.04, scx, btnY, ts * 0.27);
+      grad.addColorStop(0, btnTop);
+      grad.addColorStop(1, btnBot);
+      sctx.fillStyle = grad;
+      sctx.strokeStyle = rimCol;
+    }
+    sctx.beginPath();
+    sctx.arc(scx, btnY, ts * 0.26, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    sctx.beginPath();
+    sctx.ellipse(scx - ts * 0.06, btnY - ts * 0.12, ts * 0.11, ts * 0.045, -0.35, 0, Math.PI * 2);
+    sctx.fill();
+
+    sctx.fillStyle = '#ffffff';
+    sctx.font = `800 ${Math.round(ts * 0.19)}px sans-serif`;
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText(pressed ? '✓' : '开关', scx, btnY + 0.5);
+  });
+
+  if (switchSprite) {
+    ctx.drawImage(switchSprite.canvas, x, y, ts, ts);
   } else {
-    const grad = ctx.createRadialGradient(cx - ts * 0.08, btnY - ts * 0.08, ts * 0.04, cx, btnY, ts * 0.27);
-    grad.addColorStop(0, btnTop);
-    grad.addColorStop(1, btnBot);
-    ctx.fillStyle = grad;
-    ctx.strokeStyle = rimCol;
+    ctx.fillStyle = pressed ? '#4ade80' : isRed ? '#ef4444' : '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, ts * 0.28, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.beginPath();
-  ctx.arc(cx, btnY, ts * 0.26, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 球形按钮顶部糖果反光
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-  ctx.beginPath();
-  ctx.ellipse(cx - ts * 0.06, btnY - ts * 0.12, ts * 0.11, ts * 0.045, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `800 ${Math.round(ts * 0.19)}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(pressed ? '✓' : '开关', cx, btnY + 0.5);
 }
 
 /**
@@ -1091,63 +1293,69 @@ export function drawDirtWall(ctx, x, y, ts, time = 0) {
   const cy = y + ts / 2;
   const pulse = (Math.sin(time * 0.005 + cx) + 1) * 0.5;
 
-  // 地面软阴影
-  ctx.fillStyle = 'rgba(69, 26, 3, 0.16)';
-  roundRect(ctx, x + 4, y + ts * 0.14, ts - 8, ts - 6, ts * 0.22);
-  ctx.fill();
+  const baseSprite = _getCachedSprite(`dirt-wall-${ts}`, ts, ts, (sctx) => {
+    const scx = ts / 2;
+    const scy = ts / 2;
 
-  // 温暖烘焙泥土块主体
-  const dirtGrad = ctx.createLinearGradient(x, y + 4, x, y + ts - 4);
-  dirtGrad.addColorStop(0, '#d97706');
-  dirtGrad.addColorStop(0.5, '#b45309');
-  dirtGrad.addColorStop(1, '#78350f');
-  ctx.fillStyle = dirtGrad;
-  ctx.strokeStyle = '#5c2808';
-  ctx.lineWidth = Math.max(1.6, ts * 0.032);
-  roundRect(ctx, x + 3, y + 4, ts - 6, ts - 8, ts * 0.22);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = 'rgba(69, 26, 3, 0.16)';
+    roundRect(sctx, 4, ts * 0.14, ts - 8, ts - 6, ts * 0.22);
+    sctx.fill();
 
-  // 嵌入式圆润小鹅卵石
-  ctx.fillStyle = '#fde68a';
-  ctx.globalAlpha = 0.55;
-  ctx.beginPath();
-  ctx.ellipse(x + ts * 0.28, y + ts * 0.55, ts * 0.08, ts * 0.052, 0.2, 0, Math.PI * 2);
-  ctx.ellipse(x + ts * 0.7, y + ts * 0.68, ts * 0.095, ts * 0.058, -0.25, 0, Math.PI * 2);
-  ctx.ellipse(x + ts * 0.45, y + ts * 0.77, ts * 0.065, ts * 0.042, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+    const dirtGrad = sctx.createLinearGradient(0, 4, 0, ts - 4);
+    dirtGrad.addColorStop(0, '#d97706');
+    dirtGrad.addColorStop(0.5, '#b45309');
+    dirtGrad.addColorStop(1, '#78350f');
+    sctx.fillStyle = dirtGrad;
+    sctx.strokeStyle = '#5c2808';
+    sctx.lineWidth = Math.max(1.6, ts * 0.032);
+    roundRect(sctx, 3, 4, ts - 6, ts - 8, ts * 0.22);
+    sctx.fill();
+    sctx.stroke();
 
-  // 松软十字碎土裂纹
-  ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-  ctx.lineWidth = Math.max(1.5, ts * 0.032);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - ts * 0.16, cy - ts * 0.02);
-  ctx.lineTo(cx, cy + ts * 0.12);
-  ctx.lineTo(cx + ts * 0.18, cy + ts * 0.02);
-  ctx.moveTo(cx, cy + ts * 0.12);
-  ctx.lineTo(cx - ts * 0.06, cy + ts * 0.28);
-  ctx.stroke();
+    sctx.fillStyle = 'rgba(253, 230, 138, 0.55)';
+    sctx.beginPath();
+    sctx.ellipse(ts * 0.28, ts * 0.55, ts * 0.08, ts * 0.052, 0.2, 0, Math.PI * 2);
+    sctx.ellipse(ts * 0.7, ts * 0.68, ts * 0.095, ts * 0.058, -0.25, 0, Math.PI * 2);
+    sctx.ellipse(ts * 0.45, ts * 0.77, ts * 0.065, ts * 0.042, 0, 0, Math.PI * 2);
+    sctx.fill();
 
-  // 顶部毛茸茸青草帽
-  const grassGrad = ctx.createLinearGradient(x, y + 3, x, y + ts * 0.38);
-  grassGrad.addColorStop(0, '#86efac');
-  grassGrad.addColorStop(1, '#22c55e');
-  ctx.fillStyle = grassGrad;
-  ctx.strokeStyle = '#15803d';
-  ctx.lineWidth = Math.max(1.3, ts * 0.025);
-  ctx.beginPath();
-  ctx.moveTo(x + 4, y + ts * 0.24);
-  ctx.quadraticCurveTo(x + 4, y + 4, x + ts * 0.24, y + 4);
-  ctx.lineTo(x + ts * 0.76, y + 4);
-  ctx.quadraticCurveTo(x + ts - 4, y + 4, x + ts - 4, y + ts * 0.24);
-  ctx.quadraticCurveTo(x + ts * 0.82, y + ts * 0.37, x + ts * 0.67, y + ts * 0.28);
-  ctx.quadraticCurveTo(x + ts * 0.5, y + ts * 0.39, x + ts * 0.33, y + ts * 0.28);
-  ctx.quadraticCurveTo(x + ts * 0.18, y + ts * 0.37, x + 4, y + ts * 0.24);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    sctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+    sctx.lineWidth = Math.max(1.5, ts * 0.032);
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(scx - ts * 0.16, scy - ts * 0.02);
+    sctx.lineTo(scx, scy + ts * 0.12);
+    sctx.lineTo(scx + ts * 0.18, scy + ts * 0.02);
+    sctx.moveTo(scx, scy + ts * 0.12);
+    sctx.lineTo(scx - ts * 0.06, scy + ts * 0.28);
+    sctx.stroke();
+
+    const grassGrad = sctx.createLinearGradient(0, 3, 0, ts * 0.38);
+    grassGrad.addColorStop(0, '#86efac');
+    grassGrad.addColorStop(1, '#22c55e');
+    sctx.fillStyle = grassGrad;
+    sctx.strokeStyle = '#15803d';
+    sctx.lineWidth = Math.max(1.3, ts * 0.025);
+    sctx.beginPath();
+    sctx.moveTo(4, ts * 0.24);
+    sctx.quadraticCurveTo(4, 4, ts * 0.24, 4);
+    sctx.lineTo(ts * 0.76, 4);
+    sctx.quadraticCurveTo(ts - 4, 4, ts - 4, ts * 0.24);
+    sctx.quadraticCurveTo(ts * 0.82, ts * 0.37, ts * 0.67, ts * 0.28);
+    sctx.quadraticCurveTo(ts * 0.5, ts * 0.39, ts * 0.33, ts * 0.28);
+    sctx.quadraticCurveTo(ts * 0.18, ts * 0.37, 4, ts * 0.24);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+  });
+
+  if (baseSprite) {
+    ctx.drawImage(baseSprite.canvas, x, y, ts, ts);
+  } else {
+    ctx.fillStyle = '#b45309';
+    roundRect(ctx, x + 3, y + 4, ts - 6, ts - 8, ts * 0.22);
+    ctx.fill();
+  }
 
   // 草帽上一朵摇曳的卡通小黄花 + 柔光准星闪点
   const sway = Math.sin(time * 0.004 + x) * ts * 0.02;
@@ -1166,30 +1374,42 @@ export function drawDirtWall(ctx, x, y, ts, time = 0) {
 
 export function drawCrackedRock(ctx, x, y, ts, time = 0) {
   const cx = x + ts / 2;
-  const cy = y + ts / 2;
   const glow = (Math.sin(time * 0.005 + cx) + 1) * 0.5;
 
-  // 底部阴影
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.2)';
-  roundRect(ctx, x + 4, y + 6, ts - 8, ts - 7, ts * 0.24);
-  ctx.fill();
+  const baseSprite = _getCachedSprite(`cracked-rock-${ts}`, ts, ts, (sctx) => {
+    sctx.fillStyle = 'rgba(30, 41, 59, 0.2)';
+    roundRect(sctx, 4, 6, ts - 8, ts - 7, ts * 0.24);
+    sctx.fill();
 
-  // 立体花岗岩主块
-  const grad = ctx.createLinearGradient(x, y, x + ts, y + ts);
-  grad.addColorStop(0, '#e2e8f0');
-  grad.addColorStop(0.5, '#94a3b8');
-  grad.addColorStop(1, '#475569');
-  ctx.fillStyle = grad;
-  roundRect(ctx, x + 3, y + 3, ts - 6, ts - 7, ts * 0.24);
-  ctx.fill();
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = Math.max(1.7, ts * 0.034);
-  ctx.stroke();
+    const grad = sctx.createLinearGradient(0, 0, ts, ts);
+    grad.addColorStop(0, '#e2e8f0');
+    grad.addColorStop(0.5, '#94a3b8');
+    grad.addColorStop(1, '#475569');
+    sctx.fillStyle = grad;
+    roundRect(sctx, 3, 3, ts - 6, ts - 7, ts * 0.24);
+    sctx.fill();
+    sctx.strokeStyle = '#334155';
+    sctx.lineWidth = Math.max(1.7, ts * 0.034);
+    sctx.stroke();
 
-  // 顶部亮面斜角高光
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
-  roundRect(ctx, x + ts * 0.14, y + ts * 0.1, ts * 0.58, ts * 0.14, ts * 0.06);
-  ctx.fill();
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+    roundRect(sctx, ts * 0.14, ts * 0.1, ts * 0.58, ts * 0.14, ts * 0.06);
+    sctx.fill();
+
+    sctx.fillStyle = '#4ade80';
+    sctx.beginPath();
+    sctx.arc(ts * 0.22, ts * 0.76, ts * 0.068, 0, Math.PI * 2);
+    sctx.arc(ts * 0.3, ts * 0.79, ts * 0.048, 0, Math.PI * 2);
+    sctx.fill();
+  });
+
+  if (baseSprite) {
+    ctx.drawImage(baseSprite.canvas, x, y, ts, ts);
+  } else {
+    ctx.fillStyle = '#94a3b8';
+    roundRect(ctx, x + 3, y + 3, ts - 6, ts - 7, ts * 0.24);
+    ctx.fill();
+  }
 
   // 发光金色能量裂纹
   ctx.strokeStyle = `rgba(253, 224, 71, ${0.75 + glow * 0.25})`;
@@ -1202,19 +1422,13 @@ export function drawCrackedRock(ctx, x, y, ts, time = 0) {
   ctx.moveTo(x + ts * 0.52, y + ts * 0.48);
   ctx.lineTo(x + ts * 0.74, y + ts * 0.62);
   ctx.stroke();
-
-  // 左下角小小苔藓点缀
-  ctx.fillStyle = '#4ade80';
-  ctx.beginPath();
-  ctx.arc(x + ts * 0.22, y + ts * 0.76, ts * 0.068, 0, Math.PI * 2);
-  ctx.arc(x + ts * 0.3, y + ts * 0.79, ts * 0.048, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 /**
  * 童话星光城堡终点门地标（支持上锁状态 🔒找钥匙 与解锁状态 终点门）
  */
-export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
+export function drawFinishGate(ctx, x, y, ts, time, locked = false, options = {}) {
+  const { staticOnly = false } = options;
   const cx = x + ts / 2;
   const cy = y + ts / 2;
 
@@ -1254,16 +1468,8 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
       ctx.arc(0, ts * 0.03, ts * 0.032, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-    } else {
-      // 环绕闪烁星星
-      for (let i = 0; i < 2; i++) {
-        const a = time * 0.003 + i * Math.PI;
-        const sx = cx + Math.cos(a) * ts * 0.34;
-        const sy = cy - ts * 0.2 + Math.sin(a) * ts * 0.12;
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
-        drawStarShape(ctx, sx, sy, ts * 0.065, ts * 0.028);
-        ctx.fill();
-      }
+    } else if (!staticOnly) {
+      drawFinishGateEffects(ctx, x, y, ts, time, locked);
     }
 
     ctx.fillStyle = locked ? '#b45309' : '#6d28d9';
@@ -1276,8 +1482,6 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
     ctx.fillText(locked ? '🔒找钥匙' : '终点门', cx, cy + ts * 0.32);
     return;
   }
-
-  const wave = Math.sin(time * 0.006) * 2.5;
 
   ctx.fillStyle = '#fb7185';
   roundRect(ctx, cx - ts * 0.18, cy + ts * 0.16, ts * 0.36, ts * 0.22, ts * 0.06);
@@ -1293,7 +1497,7 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
     ctx.stroke();
   });
 
-  // 左右奶油色城堡塔楼 + 尖屋顶 + 飘扬小旗
+  // 左右奶油色城堡塔楼 + 尖屋顶
   for (const side of [-1, 1]) {
     const tx = cx + side * ts * 0.31;
     ctx.fillStyle = '#fff3d6';
@@ -1303,7 +1507,6 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
     ctx.fill();
     ctx.stroke();
 
-    // 尖顶
     ctx.fillStyle = side === -1 ? '#ff6b4a' : '#3b82f6';
     ctx.beginPath();
     ctx.moveTo(tx - ts * 0.13, cy - ts * 0.12);
@@ -1312,29 +1515,11 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    // 小彩旗
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.moveTo(tx, cy - ts * 0.35);
-    ctx.lineTo(tx + ts * 0.13, cy - ts * 0.3 + wave * 0.4);
-    ctx.lineTo(tx, cy - ts * 0.25);
-    ctx.closePath();
-    ctx.fill();
   }
 
-  // 门顶金色大星星徽章
-  const starScale = 1 + Math.sin(time * 0.005) * 0.08;
-  ctx.save();
-  ctx.translate(cx, cy - ts * 0.28);
-  ctx.scale(starScale, starScale);
-  ctx.fillStyle = '#fde047';
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 1.5;
-  drawStarShape(ctx, 0, 0, ts * 0.14, ts * 0.065);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+  if (!staticOnly) {
+    drawFinishGateEffects(ctx, x, y, ts, time, locked);
+  }
 
   // “终点” 精致丝带标牌
   ctx.fillStyle = '#6d28d9';
@@ -1347,6 +1532,48 @@ export function drawFinishGate(ctx, x, y, ts, time, locked = false) {
   ctx.fillText('终点门', cx, cy + ts * 0.295);
 }
 
+export function drawFinishGateEffects(ctx, x, y, ts, time, locked = false) {
+  const cx = x + ts / 2;
+  const cy = y + ts / 2;
+  const sprite = getSprite('gate');
+  if (sprite) {
+    if (locked) return;
+    for (let i = 0; i < 2; i++) {
+      const a = time * 0.003 + i * Math.PI;
+      const sx = cx + Math.cos(a) * ts * 0.34;
+      const sy = cy - ts * 0.2 + Math.sin(a) * ts * 0.12;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+      drawStarShape(ctx, sx, sy, ts * 0.065, ts * 0.028);
+      ctx.fill();
+    }
+    return;
+  }
+
+  const wave = Math.sin(time * 0.006) * 2.5;
+  for (const side of [-1, 1]) {
+    const tx = cx + side * ts * 0.31;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(tx, cy - ts * 0.35);
+    ctx.lineTo(tx + ts * 0.13, cy - ts * 0.3 + wave * 0.4);
+    ctx.lineTo(tx, cy - ts * 0.25);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const starScale = 1 + Math.sin(time * 0.005) * 0.08;
+  ctx.save();
+  ctx.translate(cx, cy - ts * 0.28);
+  ctx.scale(starScale, starScale);
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 1.5;
+  drawStarShape(ctx, 0, 0, ts * 0.14, ts * 0.065);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawStarItem(ctx, cx, cy, ts, time) {
   const bob = Math.sin(time * 0.005 + cx) * (ts * 0.05);
   const rot = Math.sin(time * 0.003) * 0.2;
@@ -1354,29 +1581,51 @@ export function drawStarItem(ctx, cx, cy, ts, time) {
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  const aura = ctx.createRadialGradient(0, 0, ts * 0.05, 0, 0, ts * 0.4);
-  aura.addColorStop(0, `rgba(253, 224, 71, ${0.42 + glow * 0.2})`);
-  aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, 0, ts * 0.4, 0, Math.PI * 2);
-  ctx.fill();
+  const auraSprite = _getRadialGlowSprite(
+    `aura-star-${ts}`,
+    ts * 0.4,
+    'rgba(253, 224, 71, 0.56)',
+    null,
+    'rgba(251, 191, 36, 0)'
+  );
+  if (auraSprite) {
+    ctx.save();
+    ctx.globalAlpha = 0.72 + glow * 0.28;
+    ctx.drawImage(auraSprite.canvas, -auraSprite.cssW / 2, -auraSprite.cssH / 2, auraSprite.cssW, auraSprite.cssH);
+    ctx.restore();
+  }
 
-  const grad = ctx.createLinearGradient(0, -ts * 0.3, 0, ts * 0.3);
-  grad.addColorStop(0, '#fef08a');
-  grad.addColorStop(0.55, '#fbbf24');
-  grad.addColorStop(1, '#d97706');
-  ctx.fillStyle = grad;
-  ctx.strokeStyle = '#b45309';
-  ctx.lineWidth = Math.max(1.7, ts * 0.036);
-  drawStarShape(ctx, 0, 0, ts * 0.31, ts * 0.145, 5, rot);
-  ctx.fill();
-  ctx.stroke();
+  const starSprite = _getCachedSprite(`star-item-${ts}`, ts * 0.76, ts * 0.76, (sctx, w, h) => {
+    sctx.save();
+    sctx.translate(w / 2, h / 2);
+    const grad = sctx.createLinearGradient(0, -ts * 0.3, 0, ts * 0.3);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.55, '#fbbf24');
+    grad.addColorStop(1, '#d97706');
+    sctx.fillStyle = grad;
+    sctx.strokeStyle = '#b45309';
+    sctx.lineWidth = Math.max(1.7, ts * 0.036);
+    drawStarShape(sctx, 0, 0, ts * 0.31, ts * 0.145, 5, 0);
+    sctx.fill();
+    sctx.stroke();
 
-  // 内层亮星高光
-  ctx.fillStyle = '#fffbeb';
-  drawStarShape(ctx, -ts * 0.02, -ts * 0.03, ts * 0.13, ts * 0.06, 5, rot);
-  ctx.fill();
+    sctx.fillStyle = '#fffbeb';
+    drawStarShape(sctx, -ts * 0.02, -ts * 0.03, ts * 0.13, ts * 0.06, 5, 0);
+    sctx.fill();
+    sctx.restore();
+  });
+
+  if (starSprite) {
+    ctx.rotate(rot);
+    ctx.drawImage(starSprite.canvas, -starSprite.cssW / 2, -starSprite.cssH / 2, starSprite.cssW, starSprite.cssH);
+  } else {
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = Math.max(1.7, ts * 0.036);
+    drawStarShape(ctx, 0, 0, ts * 0.31, ts * 0.145, 5, rot);
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1390,50 +1639,71 @@ export function drawKeyItem(ctx, cx, cy, ts, time) {
   ctx.translate(cx, cy + bob);
 
   const glow = (Math.sin(time * 0.006) + 1) * 0.5;
-  const aura = ctx.createRadialGradient(0, 0, ts * 0.06, 0, 0, ts * 0.42);
-  aura.addColorStop(0, `rgba(250, 204, 21, ${0.38 + glow * 0.2})`);
-  aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, 0, ts * 0.42, 0, Math.PI * 2);
-  ctx.fill();
+  const auraSprite = _getRadialGlowSprite(
+    `aura-key-${ts}`,
+    ts * 0.42,
+    'rgba(250, 204, 21, 0.54)',
+    null,
+    'rgba(250, 204, 21, 0)'
+  );
+  if (auraSprite) {
+    ctx.save();
+    ctx.globalAlpha = 0.72 + glow * 0.28;
+    ctx.drawImage(auraSprite.canvas, -auraSprite.cssW / 2, -auraSprite.cssH / 2, auraSprite.cssW, auraSprite.cssH);
+    ctx.restore();
+  }
+
+  const keySprite = _getCachedSprite(`key-item-${ts}`, ts * 0.9, ts * 0.6, (sctx, w, h) => {
+    sctx.save();
+    sctx.translate(w / 2, h / 2);
+    const goldGrad = sctx.createLinearGradient(-ts * 0.25, -ts * 0.15, ts * 0.25, ts * 0.15);
+    goldGrad.addColorStop(0, '#fef08a');
+    goldGrad.addColorStop(0.5, '#fbbf24');
+    goldGrad.addColorStop(1, '#d97706');
+    sctx.fillStyle = goldGrad;
+    sctx.strokeStyle = '#92400e';
+    sctx.lineWidth = Math.max(1.8, ts * 0.04);
+
+    sctx.beginPath();
+    sctx.arc(-ts * 0.14, 0, ts * 0.145, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = '#c084fc';
+    sctx.beginPath();
+    sctx.arc(-ts * 0.14, 0, ts * 0.06, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.fillStyle = '#ffffff';
+    sctx.beginPath();
+    sctx.arc(-ts * 0.16, -ts * 0.02, ts * 0.022, 0, Math.PI * 2);
+    sctx.fill();
+
+    sctx.fillStyle = goldGrad;
+    roundRect(sctx, -ts * 0.01, -ts * 0.042, ts * 0.32, ts * 0.084, ts * 0.032);
+    sctx.fill();
+    sctx.stroke();
+
+    roundRect(sctx, ts * 0.14, ts * 0.035, ts * 0.058, ts * 0.105, ts * 0.02);
+    sctx.fill();
+    sctx.stroke();
+    roundRect(sctx, ts * 0.23, ts * 0.035, ts * 0.058, ts * 0.13, ts * 0.02);
+    sctx.fill();
+    sctx.stroke();
+    sctx.restore();
+  });
 
   ctx.rotate(rot);
-  const goldGrad = ctx.createLinearGradient(-ts * 0.25, -ts * 0.15, ts * 0.25, ts * 0.15);
-  goldGrad.addColorStop(0, '#fef08a');
-  goldGrad.addColorStop(0.5, '#fbbf24');
-  goldGrad.addColorStop(1, '#d97706');
-  ctx.fillStyle = goldGrad;
-  ctx.strokeStyle = '#92400e';
-  ctx.lineWidth = Math.max(1.8, ts * 0.04);
-
-  // 钥匙圆环手柄 + 王冠紫宝石
-  ctx.beginPath();
-  ctx.arc(-ts * 0.14, 0, ts * 0.145, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#c084fc';
-  ctx.beginPath();
-  ctx.arc(-ts * 0.14, 0, ts * 0.06, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(-ts * 0.16, -ts * 0.02, ts * 0.022, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 钥匙杆与精致双齿
-  ctx.fillStyle = goldGrad;
-  roundRect(ctx, -ts * 0.01, -ts * 0.042, ts * 0.32, ts * 0.084, ts * 0.032);
-  ctx.fill();
-  ctx.stroke();
-
-  roundRect(ctx, ts * 0.14, ts * 0.035, ts * 0.058, ts * 0.105, ts * 0.02);
-  ctx.fill();
-  ctx.stroke();
-  roundRect(ctx, ts * 0.23, ts * 0.035, ts * 0.058, ts * 0.13, ts * 0.02);
-  ctx.fill();
-  ctx.stroke();
+  if (keySprite) {
+    ctx.drawImage(keySprite.canvas, -keySprite.cssW / 2, -keySprite.cssH / 2, keySprite.cssW, keySprite.cssH);
+  } else {
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = Math.max(1.8, ts * 0.04);
+    ctx.beginPath();
+    ctx.arc(-ts * 0.14, 0, ts * 0.145, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   ctx.restore();
 }
@@ -1444,14 +1714,19 @@ export function drawGunPickup(ctx, cx, cy, ts, time) {
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  // 旋转魔法底座光环
-  const aura = ctx.createRadialGradient(0, 0, ts * 0.06, 0, 0, ts * 0.44);
-  aura.addColorStop(0, `rgba(192, 132, 252, ${0.46 + pulse * 0.2})`);
-  aura.addColorStop(1, 'rgba(139, 92, 246, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, 0, ts * 0.44, 0, Math.PI * 2);
-  ctx.fill();
+  const auraSprite = _getRadialGlowSprite(
+    `aura-gun-${ts}`,
+    ts * 0.44,
+    'rgba(192, 132, 252, 0.58)',
+    null,
+    'rgba(139, 92, 246, 0)'
+  );
+  if (auraSprite) {
+    ctx.save();
+    ctx.globalAlpha = 0.78 + pulse * 0.22;
+    ctx.drawImage(auraSprite.canvas, -auraSprite.cssW / 2, -auraSprite.cssH / 2, auraSprite.cssW, auraSprite.cssH);
+    ctx.restore();
+  }
 
   ctx.strokeStyle = 'rgba(216, 180, 254, 0.72)';
   ctx.lineWidth = Math.max(1.3, ts * 0.026);
@@ -1461,38 +1736,48 @@ export function drawGunPickup(ctx, cx, cy, ts, time) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 糖果条纹手柄
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = Math.max(1.4, ts * 0.03);
-  ctx.save();
-  ctx.translate(-ts * 0.1, ts * 0.07);
-  ctx.rotate(0.22);
-  roundRect(ctx, -ts * 0.058, -ts * 0.02, ts * 0.115, ts * 0.165, ts * 0.045);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+  const gunSprite = _getCachedSprite(`gun-pickup-${ts}`, ts * 0.76, ts * 0.68, (sctx, w, h) => {
+    sctx.save();
+    sctx.translate(w / 2, h / 2);
 
-  // 糖果渐变枪身
-  const grad = ctx.createLinearGradient(0, -ts * 0.14, 0, ts * 0.06);
-  grad.addColorStop(0, '#e879f9');
-  grad.addColorStop(0.5, '#a855f7');
-  grad.addColorStop(1, '#581c87');
-  ctx.fillStyle = grad;
-  roundRect(ctx, -ts * 0.21, -ts * 0.125, ts * 0.39, ts * 0.18, ts * 0.075);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#334155';
+    sctx.strokeStyle = '#1e293b';
+    sctx.lineWidth = Math.max(1.4, ts * 0.03);
+    sctx.save();
+    sctx.translate(-ts * 0.1, ts * 0.07);
+    sctx.rotate(0.22);
+    roundRect(sctx, -ts * 0.058, -ts * 0.02, ts * 0.115, ts * 0.165, ts * 0.045);
+    sctx.fill();
+    sctx.stroke();
+    sctx.restore();
 
-  // 金色喇叭枪口环
-  ctx.fillStyle = '#fde047';
-  roundRect(ctx, ts * 0.14, -ts * 0.11, ts * 0.078, ts * 0.15, ts * 0.035);
-  ctx.fill();
-  ctx.stroke();
+    const grad = sctx.createLinearGradient(0, -ts * 0.14, 0, ts * 0.06);
+    grad.addColorStop(0, '#e879f9');
+    grad.addColorStop(0.5, '#a855f7');
+    grad.addColorStop(1, '#581c87');
+    sctx.fillStyle = grad;
+    roundRect(sctx, -ts * 0.21, -ts * 0.125, ts * 0.39, ts * 0.18, ts * 0.075);
+    sctx.fill();
+    sctx.stroke();
 
-  // 糖衣反光与星星能量核心
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  roundRect(ctx, -ts * 0.17, -ts * 0.1, ts * 0.26, ts * 0.042, ts * 0.02);
-  ctx.fill();
+    sctx.fillStyle = '#fde047';
+    roundRect(sctx, ts * 0.14, -ts * 0.11, ts * 0.078, ts * 0.15, ts * 0.035);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    roundRect(sctx, -ts * 0.17, -ts * 0.1, ts * 0.26, ts * 0.042, ts * 0.02);
+    sctx.fill();
+    sctx.restore();
+  });
+
+  if (gunSprite) {
+    ctx.drawImage(gunSprite.canvas, -gunSprite.cssW / 2, -gunSprite.cssH / 2, gunSprite.cssW, gunSprite.cssH);
+  } else {
+    ctx.fillStyle = '#a855f7';
+    roundRect(ctx, -ts * 0.21, -ts * 0.125, ts * 0.39, ts * 0.18, ts * 0.075);
+    ctx.fill();
+  }
 
   ctx.fillStyle = '#fde047';
   drawStarShape(ctx, -ts * 0.01, -ts * 0.032, ts * 0.082, ts * 0.036, 5, time * 0.002);
@@ -1512,67 +1797,77 @@ export function drawDiamondRock(ctx, x, y, ts, time) {
   const cy = y + ts / 2;
   const pulse = (Math.sin(time * 0.006 + cx) + 1) * 0.5;
 
-  ctx.fillStyle = 'rgba(30, 27, 75, 0.24)';
-  roundRect(ctx, x + 4, y + 6, ts - 8, ts - 7, ts * 0.24);
-  ctx.fill();
+  const rockSprite = _getCachedSprite(`diamond-rock-${ts}`, ts, ts, (sctx) => {
+    const scx = ts / 2;
+    const scy = ts / 2;
 
-  const grad = ctx.createLinearGradient(x, y, x + ts, y + ts);
-  grad.addColorStop(0, '#4f46e5');
-  grad.addColorStop(0.55, '#312e81');
-  grad.addColorStop(1, '#1e1b4b');
-  ctx.fillStyle = grad;
-  roundRect(ctx, x + 3, y + 3, ts - 6, ts - 7, ts * 0.24);
-  ctx.fill();
-  ctx.strokeStyle = '#a5b4fc';
-  ctx.lineWidth = Math.max(1.8, ts * 0.036);
-  ctx.stroke();
+    sctx.fillStyle = 'rgba(30, 27, 75, 0.24)';
+    roundRect(sctx, 4, 6, ts - 8, ts - 7, ts * 0.24);
+    sctx.fill();
 
-  // 左侧紫粉晶柱
-  ctx.fillStyle = '#e879f9';
-  ctx.strokeStyle = '#701a75';
-  ctx.lineWidth = Math.max(1.2, ts * 0.024);
-  ctx.beginPath();
-  ctx.moveTo(cx - ts * 0.27, cy + ts * 0.16);
-  ctx.lineTo(cx - ts * 0.2, cy - ts * 0.16);
-  ctx.lineTo(cx - ts * 0.06, cy + ts * 0.12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    const grad = sctx.createLinearGradient(0, 0, ts, ts);
+    grad.addColorStop(0, '#4f46e5');
+    grad.addColorStop(0.55, '#312e81');
+    grad.addColorStop(1, '#1e1b4b');
+    sctx.fillStyle = grad;
+    roundRect(sctx, 3, 3, ts - 6, ts - 7, ts * 0.24);
+    sctx.fill();
+    sctx.strokeStyle = '#a5b4fc';
+    sctx.lineWidth = Math.max(1.8, ts * 0.036);
+    sctx.stroke();
 
-  // 右侧金黄晶柱
-  ctx.fillStyle = '#fde047';
-  ctx.strokeStyle = '#92400e';
-  ctx.beginPath();
-  ctx.moveTo(cx + ts * 0.06, cy + ts * 0.14);
-  ctx.lineTo(cx + ts * 0.21, cy - ts * 0.14);
-  ctx.lineTo(cx + ts * 0.28, cy + ts * 0.17);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#e879f9';
+    sctx.strokeStyle = '#701a75';
+    sctx.lineWidth = Math.max(1.2, ts * 0.024);
+    sctx.beginPath();
+    sctx.moveTo(scx - ts * 0.27, scy + ts * 0.16);
+    sctx.lineTo(scx - ts * 0.2, scy - ts * 0.16);
+    sctx.lineTo(scx - ts * 0.06, scy + ts * 0.12);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
 
-  // 中央主青蓝金刚巨晶 + 白光棱面
-  const gemGrad = ctx.createLinearGradient(cx, cy - ts * 0.3, cx, cy + ts * 0.24);
-  gemGrad.addColorStop(0, '#cffafe');
-  gemGrad.addColorStop(0.45, '#22d3ee');
-  gemGrad.addColorStop(1, '#0284c7');
-  ctx.fillStyle = gemGrad;
-  ctx.strokeStyle = '#075985';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - ts * 0.3);
-  ctx.lineTo(cx + ts * 0.17, cy - ts * 0.02);
-  ctx.lineTo(cx, cy + ts * 0.24);
-  ctx.lineTo(cx - ts * 0.17, cy - ts * 0.02);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#fde047';
+    sctx.strokeStyle = '#92400e';
+    sctx.beginPath();
+    sctx.moveTo(scx + ts * 0.06, scy + ts * 0.14);
+    sctx.lineTo(scx + ts * 0.21, scy - ts * 0.14);
+    sctx.lineTo(scx + ts * 0.28, scy + ts * 0.17);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - ts * 0.28);
-  ctx.lineTo(cx - ts * 0.12, cy - ts * 0.02);
-  ctx.lineTo(cx, cy - ts * 0.04);
-  ctx.closePath();
-  ctx.fill();
+    const gemGrad = sctx.createLinearGradient(scx, scy - ts * 0.3, scx, scy + ts * 0.24);
+    gemGrad.addColorStop(0, '#cffafe');
+    gemGrad.addColorStop(0.45, '#22d3ee');
+    gemGrad.addColorStop(1, '#0284c7');
+    sctx.fillStyle = gemGrad;
+    sctx.strokeStyle = '#075985';
+    sctx.beginPath();
+    sctx.moveTo(scx, scy - ts * 0.3);
+    sctx.lineTo(scx + ts * 0.17, scy - ts * 0.02);
+    sctx.lineTo(scx, scy + ts * 0.24);
+    sctx.lineTo(scx - ts * 0.17, scy - ts * 0.02);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    sctx.beginPath();
+    sctx.moveTo(scx, scy - ts * 0.28);
+    sctx.lineTo(scx - ts * 0.12, scy - ts * 0.02);
+    sctx.lineTo(scx, scy - ts * 0.04);
+    sctx.closePath();
+    sctx.fill();
+  });
+
+  if (rockSprite) {
+    ctx.drawImage(rockSprite.canvas, x, y, ts, ts);
+  } else {
+    ctx.fillStyle = '#312e81';
+    roundRect(ctx, x + 3, y + 3, ts - 6, ts - 7, ts * 0.24);
+    ctx.fill();
+  }
 
   ctx.fillStyle = `rgba(254, 240, 138, ${0.65 + pulse * 0.35})`;
   drawStarShape(ctx, cx + ts * 0.22, cy - ts * 0.22, ts * 0.08, ts * 0.032, 4, time * 0.004);
@@ -1587,13 +1882,19 @@ export function drawDrillPickup(ctx, cx, cy, ts, time) {
   ctx.save();
   ctx.translate(cx, cy + bob);
 
-  const aura = ctx.createRadialGradient(0, 0, ts * 0.06, 0, 0, ts * 0.44);
-  aura.addColorStop(0, `rgba(251, 191, 36, ${0.46 + pulse * 0.2})`);
-  aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, 0, ts * 0.44, 0, Math.PI * 2);
-  ctx.fill();
+  const auraSprite = _getRadialGlowSprite(
+    `aura-drill-${ts}`,
+    ts * 0.44,
+    'rgba(251, 191, 36, 0.58)',
+    null,
+    'rgba(245, 158, 11, 0)'
+  );
+  if (auraSprite) {
+    ctx.save();
+    ctx.globalAlpha = 0.78 + pulse * 0.22;
+    ctx.drawImage(auraSprite.canvas, -auraSprite.cssW / 2, -auraSprite.cssH / 2, auraSprite.cssW, auraSprite.cssH);
+    ctx.restore();
+  }
 
   ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
   ctx.lineWidth = Math.max(1.3, ts * 0.026);
@@ -1603,40 +1904,51 @@ export function drawDrillPickup(ctx, cx, cy, ts, time) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 握柄
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = Math.max(1.4, ts * 0.03);
-  roundRect(ctx, -ts * 0.18, ts * 0.04, ts * 0.11, ts * 0.165, ts * 0.04);
-  ctx.fill();
-  ctx.stroke();
+  const drillSprite = _getCachedSprite(`drill-pickup-${ts}`, ts * 0.84, ts * 0.68, (sctx, w, h) => {
+    sctx.save();
+    sctx.translate(w / 2, h / 2);
 
-  // 亮黄橙机身
-  const grad = ctx.createLinearGradient(0, -ts * 0.14, 0, ts * 0.06);
-  grad.addColorStop(0, '#fef08a');
-  grad.addColorStop(0.5, '#fbbf24');
-  grad.addColorStop(1, '#ea580c');
-  ctx.fillStyle = grad;
-  roundRect(ctx, -ts * 0.22, -ts * 0.125, ts * 0.28, ts * 0.18, ts * 0.06);
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = '#334155';
+    sctx.strokeStyle = '#1e293b';
+    sctx.lineWidth = Math.max(1.4, ts * 0.03);
+    roundRect(sctx, -ts * 0.18, ts * 0.04, ts * 0.11, ts * 0.165, ts * 0.04);
+    sctx.fill();
+    sctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
-  roundRect(ctx, -ts * 0.18, -ts * 0.095, ts * 0.19, ts * 0.04, ts * 0.02);
-  ctx.fill();
+    const grad = sctx.createLinearGradient(0, -ts * 0.14, 0, ts * 0.06);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.5, '#fbbf24');
+    grad.addColorStop(1, '#ea580c');
+    sctx.fillStyle = grad;
+    roundRect(sctx, -ts * 0.22, -ts * 0.125, ts * 0.28, ts * 0.18, ts * 0.06);
+    sctx.fill();
+    sctx.stroke();
 
-  // 闪亮螺旋钻头
-  const drillGrad = ctx.createLinearGradient(ts * 0.06, -ts * 0.1, ts * 0.31, ts * 0.03);
-  drillGrad.addColorStop(0, '#f8fafc');
-  drillGrad.addColorStop(1, '#94a3b8');
-  ctx.fillStyle = drillGrad;
-  ctx.beginPath();
-  ctx.moveTo(ts * 0.06, -ts * 0.095);
-  ctx.lineTo(ts * 0.31, -ts * 0.035);
-  ctx.lineTo(ts * 0.06, ts * 0.025);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+    roundRect(sctx, -ts * 0.18, -ts * 0.095, ts * 0.19, ts * 0.04, ts * 0.02);
+    sctx.fill();
+
+    const drillGrad = sctx.createLinearGradient(ts * 0.06, -ts * 0.1, ts * 0.31, ts * 0.03);
+    drillGrad.addColorStop(0, '#f8fafc');
+    drillGrad.addColorStop(1, '#94a3b8');
+    sctx.fillStyle = drillGrad;
+    sctx.beginPath();
+    sctx.moveTo(ts * 0.06, -ts * 0.095);
+    sctx.lineTo(ts * 0.31, -ts * 0.035);
+    sctx.lineTo(ts * 0.06, ts * 0.025);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+    sctx.restore();
+  });
+
+  if (drillSprite) {
+    ctx.drawImage(drillSprite.canvas, -drillSprite.cssW / 2, -drillSprite.cssH / 2, drillSprite.cssW, drillSprite.cssH);
+  } else {
+    ctx.fillStyle = '#fbbf24';
+    roundRect(ctx, -ts * 0.22, -ts * 0.125, ts * 0.28, ts * 0.18, ts * 0.06);
+    ctx.fill();
+  }
 
   const spin = Math.sin(time * 0.022) * ts * 0.02;
   ctx.strokeStyle = '#475569';
@@ -1686,79 +1998,93 @@ export function drawMonster(ctx, cx, cy, ts, mon, time) {
   ctx.fill();
   ctx.stroke();
 
-  if (isBig) {
-    // 金属肩甲（大怪兽）
-    ctx.fillStyle = '#fbbf24';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(side * r * 0.86, r * 0.15, r * 0.26, r * 0.18, side * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+  // 缓存糖果怪兽身体壳体（肩甲、球体渐变、高光、红晕、触角与王冠）
+  const bodySprite = _getCachedSprite(`monster-shell-${isBig ? 'M' : 'm'}-${ts}`, r * 2.8, r * 2.8, (sctx, w, h) => {
+    sctx.save();
+    sctx.translate(w / 2, h / 2);
+    sctx.strokeStyle = '#1e1b4b';
+    sctx.lineWidth = Math.max(1.3, ts * 0.026);
+    if (isBig) {
+      sctx.fillStyle = '#fbbf24';
+      for (const side of [-1, 1]) {
+        sctx.beginPath();
+        sctx.ellipse(side * r * 0.86, r * 0.15, r * 0.26, r * 0.18, side * 0.45, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+      }
     }
-  }
 
-  // 圆润光泽糖果怪兽身体
-  const bodyGrad = ctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.12, 0, 0, r);
-  if (isBig) {
-    bodyGrad.addColorStop(0, '#fbcfe8');
-    bodyGrad.addColorStop(0.5, '#ec4899');
-    bodyGrad.addColorStop(1, '#9d174d');
+    const bodyGrad = sctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.12, 0, 0, r);
+    if (isBig) {
+      bodyGrad.addColorStop(0, '#fbcfe8');
+      bodyGrad.addColorStop(0.5, '#ec4899');
+      bodyGrad.addColorStop(1, '#9d174d');
+    } else {
+      bodyGrad.addColorStop(0, '#ddd6fe');
+      bodyGrad.addColorStop(0.5, '#8b5cf6');
+      bodyGrad.addColorStop(1, '#5b21b6');
+    }
+    sctx.fillStyle = bodyGrad;
+    sctx.strokeStyle = '#2c2a3a';
+    sctx.lineWidth = Math.max(1.6, ts * 0.032);
+    sctx.beginPath();
+    sctx.arc(0, 0, r, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    sctx.beginPath();
+    sctx.ellipse(-r * 0.32, -r * 0.42, r * 0.28, r * 0.13, -0.5, 0, Math.PI * 2);
+    sctx.fill();
+
+    sctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+    sctx.beginPath();
+    sctx.ellipse(-r * 0.52, r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+    sctx.ellipse(r * 0.52, r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+    sctx.fill();
+
+    sctx.fillStyle = '#fde047';
+    sctx.strokeStyle = isBig ? '#92400e' : '#2c2a3a';
+    for (const side of [-1, 1]) {
+      sctx.beginPath();
+      sctx.moveTo(side * r * 0.34, -r * 0.78);
+      sctx.lineTo(side * r * 0.62, -r * 1.18);
+      sctx.lineTo(side * r * 0.74, -r * 0.65);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+    }
+
+    if (isBig) {
+      sctx.fillStyle = '#fbbf24';
+      sctx.strokeStyle = '#92400e';
+      sctx.beginPath();
+      sctx.moveTo(-r * 0.52, -r * 0.76);
+      sctx.lineTo(-r * 0.24, -r * 1.12);
+      sctx.lineTo(0, -r * 0.9);
+      sctx.lineTo(r * 0.24, -r * 1.12);
+      sctx.lineTo(r * 0.52, -r * 0.76);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+
+      sctx.fillStyle = '#a855f7';
+      drawStarShape(sctx, 0, -r * 0.76, r * 0.18, r * 0.08);
+      sctx.fill();
+    }
+    sctx.restore();
+  });
+
+  if (bodySprite) {
+    ctx.drawImage(bodySprite.canvas, -bodySprite.cssW / 2, -bodySprite.cssH / 2, bodySprite.cssW, bodySprite.cssH);
   } else {
-    bodyGrad.addColorStop(0, '#ddd6fe');
-    bodyGrad.addColorStop(0.5, '#8b5cf6');
-    bodyGrad.addColorStop(1, '#5b21b6');
-  }
-  ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = '#2c2a3a';
-  ctx.lineWidth = Math.max(1.6, ts * 0.032);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 糖衣反光与红扑扑脸蛋
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.32, -r * 0.42, r * 0.28, r * 0.13, -0.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.52, r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
-  ctx.ellipse(r * 0.52, r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 小触角 / 大怪兽金色皇冠角盔
-  ctx.fillStyle = '#fde047';
-  ctx.strokeStyle = isBig ? '#92400e' : '#2c2a3a';
-  for (const side of [-1, 1]) {
+    ctx.fillStyle = isBig ? '#ec4899' : '#8b5cf6';
     ctx.beginPath();
-    ctx.moveTo(side * r * 0.34, -r * 0.78);
-    ctx.lineTo(side * r * 0.62, -r * 1.18);
-    ctx.lineTo(side * r * 0.74, -r * 0.65);
-    ctx.closePath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
   }
 
   if (isBig) {
-    // 大怪兽王冠护额 + 紫色魔力宝石（直观提醒需集齐3颗星才能破甲！）
-    ctx.fillStyle = '#fbbf24';
-    ctx.strokeStyle = '#92400e';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.52, -r * 0.76);
-    ctx.lineTo(-r * 0.24, -r * 1.12);
-    ctx.lineTo(0, -r * 0.9);
-    ctx.lineTo(r * 0.24, -r * 1.12);
-    ctx.lineTo(r * 0.52, -r * 0.76);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#a855f7';
-    drawStarShape(ctx, 0, -r * 0.76, r * 0.18, r * 0.08);
-    ctx.fill();
-
     // 环绕皇冠的 3 颗护盾小金星（暗示 3 星满级可击倒）
     for (let s = 0; s < 3; s++) {
       const a = time * 0.0028 + (s * Math.PI * 2) / 3;
@@ -2025,26 +2351,48 @@ export function drawPortal(ctx, x, y, ts, time) {
   const r = ts * 0.38;
 
   ctx.save();
-  const aura = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.15);
-  aura.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
-  aura.addColorStop(0.6, 'rgba(168, 85, 247, 0.38)');
-  aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
-  ctx.fill();
+  const auraSprite = _getRadialGlowSprite(
+    `aura-portal-${ts}`,
+    r * 1.15,
+    'rgba(56, 189, 248, 0.45)',
+    'rgba(168, 85, 247, 0.38)',
+    'rgba(168, 85, 247, 0)'
+  );
+  if (auraSprite) {
+    ctx.drawImage(auraSprite.canvas, cx - auraSprite.cssW / 2, cy - auraSprite.cssH / 2, auraSprite.cssW, auraSprite.cssH);
+  }
 
-  const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
-  grad.addColorStop(0, '#a5f3fc');
-  grad.addColorStop(0.55, '#8b5cf6');
-  grad.addColorStop(1, '#4c1d95');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * (0.9 + pulse * 0.06), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ddd6fe';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const discSprite = _getCachedSprite(`portal-disc-${ts}`, ts, ts, (sctx) => {
+    const sc = ts / 2;
+    const grad = sctx.createRadialGradient(sc, sc, r * 0.1, sc, sc, r);
+    grad.addColorStop(0, '#a5f3fc');
+    grad.addColorStop(0.55, '#8b5cf6');
+    grad.addColorStop(1, '#4c1d95');
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(sc, sc, r, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.strokeStyle = '#ddd6fe';
+    sctx.lineWidth = 2;
+    sctx.stroke();
+  });
+
+  if (discSprite) {
+    const scale = 0.9 + pulse * 0.06;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.drawImage(discSprite.canvas, -ts / 2, -ts / 2, ts, ts);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#8b5cf6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * (0.9 + pulse * 0.06), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ddd6fe';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 
   // 旋转魔法漩涡光弧
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';

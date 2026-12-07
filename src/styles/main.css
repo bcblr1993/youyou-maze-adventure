@@ -1513,6 +1513,9 @@ body {
   border-radius: 22px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
   gap: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tank-dpad {
@@ -1520,6 +1523,9 @@ body {
   grid-template-columns: repeat(3, 46px);
   grid-template-rows: repeat(3, 40px);
   gap: 4px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tank-pad-btn {
@@ -1531,14 +1537,18 @@ body {
   box-shadow: 0 3px 0 #18181b;
   cursor: pointer;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.08s ease, background-color 0.08s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.tank-pad-btn:active {
+.tank-pad-btn:active,
+.tank-pad-btn--active {
   transform: translateY(2px);
-  background: #52525b;
+  background: #6366f1;
 }
 
 .tank-up { grid-column: 2; grid-row: 1; }
@@ -1562,6 +1572,16 @@ body {
   font-size: 18px;
   font-weight: 900;
   box-shadow: 0 5px 0 #7f1d1d, 0 8px 18px rgba(239, 68, 68, 0.32);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.08s ease, filter 0.08s ease;
+}
+
+.tank-fire-btn:active,
+.tank-fire-btn--active {
+  transform: translateY(2px) scale(0.97);
+  filter: brightness(1.08);
 }
 
 .tank-levels-grid {

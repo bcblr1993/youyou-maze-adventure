@@ -15,25 +15,33 @@ export function drawCharacterSprite(ctx, cx, cy, size, options) {
     gunLevel = 1,
     trappedInBubble = false,
     bounceScale = 1,
-    hopTimer = 0
+    hopTimer = 0,
+    landTimer = 0
   } = options;
 
   ctx.save();
   ctx.translate(cx, cy);
 
-  // 跳跃弧线（移动时轻快小跳）
-  const hopOffset = hopTimer > 0 ? -Math.sin((hopTimer / 0.16) * Math.PI) * (size * 0.14) : 0;
+  // 跳跃弧线 + 挤压拉伸动画（起跳/滞空纵向拉伸，落地瞬间横向缓冲回弹）
+  const hopPhase = hopTimer > 0 ? 1 - Math.min(1, hopTimer / 0.16) : 0;
+  const hopArc = hopTimer > 0 ? Math.sin(hopPhase * Math.PI) : 0;
+  const hopOffset = -hopArc * (size * 0.15);
+  const landSquash = landTimer > 0 ? Math.sin(Math.min(1, landTimer / 0.11) * Math.PI) : 0;
+  const squashX = 1 - hopArc * 0.08 + landSquash * 0.11;
+  const squashY = 1 + hopArc * 0.1 - landSquash * 0.09;
   const bob = Math.sin(time * 0.0055 + (who === 'baba' ? 1.4 : 0)) * (size * 0.025);
 
   // 脚下阴影
-  const shadowScale = 1 - Math.abs(hopOffset) / (size * 0.45);
+  const shadowScale = 1 - Math.abs(hopOffset) / (size * 0.45) + landSquash * 0.08;
   ctx.fillStyle = 'rgba(40, 30, 60, 0.19)';
   ctx.beginPath();
   ctx.ellipse(0, size * 0.39, size * 0.29 * shadowScale, size * 0.095 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.translate(0, bob + hopOffset);
-  ctx.scale(bounceScale, bounceScale);
+  const feetY = size * 0.34;
+  ctx.translate(0, bob + hopOffset + feetY);
+  ctx.scale(bounceScale * squashX, bounceScale * squashY);
+  ctx.translate(0, -feetY);
 
   const sprite = getSprite(who);
   if (sprite) {
@@ -354,17 +362,17 @@ function _drawWaterBadge(ctx, size, py, water, maxWater) {
   const pillW = Math.max(size * 0.19, slots * step + dropR * 1.35);
   const pillH = dropR * 2.85;
 
-  ctx.save();
-  ctx.shadowColor = 'rgba(88, 28, 135, 0.16)';
-  ctx.shadowBlur = 3;
-  ctx.shadowOffsetY = 1;
-  ctx.fillStyle = filled > 0 ? 'rgba(245, 243, 255, 0.94)' : 'rgba(255, 255, 255, 0.88)';
+  const shadowOffsetY = Math.max(1, size * 0.018);
+  ctx.fillStyle = 'rgba(88, 28, 135, 0.16)';
+  roundRect(ctx, -pillW / 2, py + shadowOffsetY, pillW, pillH, pillH / 2);
+  ctx.fill();
+
+  ctx.fillStyle = filled > 0 ? 'rgba(245, 243, 255, 0.96)' : 'rgba(255, 255, 255, 0.9)';
   ctx.strokeStyle = filled > 0 ? '#9333ea' : '#d8b4fe';
-  ctx.lineWidth = Math.max(1.15, size * 0.017);
+  ctx.lineWidth = Math.max(1.25, size * 0.019);
   roundRect(ctx, -pillW / 2, py, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
 
   const dy = py + pillH * 0.47;
   for (let i = 0; i < slots; i++) {

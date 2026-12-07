@@ -38,11 +38,13 @@ export class DinoController {
     this.dragState = null; // { kind: 'card'|'unit', unitId, fromCell, startX, startY, moved, pointerId, isTouch }
     this.suppressNextCardClick = null;
     this.lastTime = 0;
+    this._rafId = null;
+    this._resizeRafId = null;
+    this._resizeTimer = null;
 
     this._syncSettings();
     this._bindUI();
     this._bindCanvasInput();
-    this._startLoop();
   }
 
   _loadSave() {
@@ -71,6 +73,15 @@ export class DinoController {
     this.active = false;
     this.pointerActive = false;
     this._clearDrag();
+    this._stopLoop();
+    if (this._resizeRafId != null) {
+      cancelAnimationFrame(this._resizeRafId);
+      this._resizeRafId = null;
+    }
+    if (this._resizeTimer != null) {
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = null;
+    }
     if (this.engine.state && !this.engine.state.won && !this.engine.state.lost) {
       this.engine.setPaused(true);
     }
@@ -91,12 +102,22 @@ export class DinoController {
     document.getElementById(`screen-${id}`)?.classList.add('screen--active');
     if (id === 'dino-home') {
       this._syncSettings();
+      this._syncLoop();
     } else if (id === 'dino-game') {
       this.renderer?.resize();
-      requestAnimationFrame(() => this.renderer?.resize());
-      setTimeout(() => {
+      if (this._resizeRafId != null) cancelAnimationFrame(this._resizeRafId);
+      this._resizeRafId = requestAnimationFrame(() => {
+        this._resizeRafId = null;
+        if (this.active && this.screen === 'dino-game') this.renderer?.resize();
+      });
+      if (this._resizeTimer != null) clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => {
+        this._resizeTimer = null;
         if (this.active && this.screen === 'dino-game') this.renderer?.resize();
       }, 120);
+      this._syncLoop();
+    } else {
+      this._syncLoop();
     }
   }
 
@@ -193,11 +214,23 @@ export class DinoController {
         <div class="dino-card-cd"></div>
       `;
 
+      const cdEl = card.querySelector('.dino-card-cd');
+      if (cdEl) {
+        cdEl.style.height = '100%';
+        cdEl.style.transformOrigin = 'bottom';
+        cdEl.style.transform = 'scaleY(0)';
+      }
+
       // Drag directly from card onto tactical grid OR tap cleanly on iPad/desktop
       card.addEventListener('pointerdown', (e) => {
         if (!unlocked || !this.active || this.screen !== 'dino-game' || !this.engine.state) return;
         if (typeof e.button === 'number' && e.button > 0) return;
         this.audio.unlock();
+        try {
+          card.setPointerCapture?.(e.pointerId);
+        } catch {
+          // ignore pointer capture failures
+        }
         this.engine.selectUnit(id);
         this.dragState = {
           kind: 'card',
@@ -386,6 +419,11 @@ export class DinoController {
       const existing = this.engine.state.grid[cell.lane]?.[cell.col];
       if (existing) {
         // Drag placed dino to reposition tactically
+        try {
+          this.canvas.setPointerCapture?.(e.pointerId);
+        } catch {
+          // ignore pointer capture failures
+        }
         this.dragState = {
           kind: 'unit',
           unitId: existing.id,
@@ -406,8 +444,6 @@ export class DinoController {
 
       if (this.dragState) {
         if (this.dragState.pointerId != null && e.pointerId !== this.dragState.pointerId) return;
-        const probeY = this.dragState.isTouch && this.dragState.moved ? e.clientY - 22 : e.clientY;
-        const pt = this.renderer.clientToWorld(e.clientX, probeY);
         const dist = Math.hypot(e.clientX - this.dragState.startX, e.clientY - this.dragState.startY);
         const threshold = this.dragState.kind === 'card' ? (this.dragState.isTouch ? 14 : 8) : 16;
 
@@ -418,6 +454,8 @@ export class DinoController {
           }
         }
         if (this.dragState.moved) {
+          const probeY = this.dragState.isTouch ? e.clientY - 44 : e.clientY;
+          const pt = this.renderer.clientToWorld(e.clientX, probeY);
           const targetCell = this.engine.screenToCell(pt.x, pt.y);
           const s = this.engine.state;
           let valid = false;
@@ -456,7 +494,7 @@ export class DinoController {
       if (this.dragState && this.active && this.screen === 'dino-game' && this.engine.state && this.renderer) {
         if (this.dragState.pointerId != null && e.pointerId !== this.dragState.pointerId) return;
         if (e.type !== 'pointercancel' && this.dragState.moved) {
-          const probeY = this.dragState.isTouch ? e.clientY - 22 : e.clientY;
+          const probeY = this.dragState.isTouch ? e.clientY - 44 : e.clientY;
           const pt = this.renderer.clientToWorld(e.clientX, probeY);
           const cell = this.engine.screenToCell(pt.x, pt.y);
           if (this.dragState.kind === 'card') {
@@ -553,22 +591,46 @@ export class DinoController {
       card.classList.toggle('dino-card--unaffordable', unlocked && (!affordable || cd > 0.05));
       const cdEl = card.querySelector('.dino-card-cd');
       if (cdEl) {
-        const pct = def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
-        cdEl.style.height = `${pct}%`;
+        const ratio = def.cooldown > 0 ? Math.min(1, Math.max(0, cd / def.cooldown)) : 0;
+        if (cdEl.style.height !== '100%') cdEl.style.height = '100%';
+        if (cdEl.style.transformOrigin !== 'bottom') cdEl.style.transformOrigin = 'bottom';
+        cdEl.style.transform = ratio <= 0 ? 'scaleY(0)' : ratio >= 1 ? 'scaleY(1)' : `scaleY(${ratio.toFixed(4)})`;
       }
     });
   }
 
+  _syncLoop() {
+    if (this.active && this.screen === 'dino-game') {
+      this._startLoop();
+    } else {
+      this._stopLoop();
+    }
+  }
+
+  _stopLoop() {
+    if (this._rafId != null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+    this.lastTime = 0;
+  }
+
   _startLoop() {
+    if (this._rafId != null || !this.active || this.screen !== 'dino-game') return;
+    this.lastTime = 0;
     const tick = (now) => {
+      this._rafId = null;
+      if (!this.active || this.screen !== 'dino-game') return;
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
-      if (this.active && this.screen === 'dino-game' && this.engine.state) {
+      if (this.engine.state) {
         this.engine.update(dt);
         this.renderer?.render(this.engine.state);
       }
-      requestAnimationFrame(tick);
+      if (this.active && this.screen === 'dino-game') {
+        this._rafId = requestAnimationFrame(tick);
+      }
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
   }
 }

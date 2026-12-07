@@ -146,6 +146,10 @@ export class TankEngine {
       freezeTimer: 0,
       shovelTimer: 0,
       introTimer: 0.95,
+      terrainVersion: 1,
+      muzzleFlashes: [],
+      shockwaves: [],
+      shake: { amp: 0, time: 0 },
       won: false,
       lost: false
     };
@@ -184,6 +188,7 @@ export class TankEngine {
       explosions: s.explosions.map((ex) => ({ ...ex })),
       scorePopups: s.scorePopups.map((sp) => ({ ...sp })),
       floatingAlerts: s.floatingAlerts.map((a) => ({ ...a })),
+      terrainVersion: s.terrainVersion || 1,
       freezeTimer: s.freezeTimer,
       shovelTimer: s.shovelTimer,
       introTimer: s.introTimer,
@@ -199,6 +204,14 @@ export class TankEngine {
     const subGrid = snap.subGrid
       ? snap.subGrid.map((r) => r.split(''))
       : this._buildSubGrid(snap.grid || []);
+    const sameSubGrid =
+      !!prev?.subGrid &&
+      !!snap.subGrid &&
+      prev.subGrid.length === snap.subGrid.length &&
+      prev.subGrid.every((row, idx) => row.join('') === snap.subGrid[idx]);
+    const terrainVersion = sameSubGrid
+      ? prev.terrainVersion || 1
+      : (prev?.terrainVersion || 0) + 1;
 
     this.state = {
       stage: snap.stage,
@@ -227,7 +240,11 @@ export class TankEngine {
       explosions: (snap.explosions || []).map((ex) => ({ ...ex })),
       scorePopups: (snap.scorePopups || []).map((sp) => ({ ...sp })),
       particles: prev ? prev.particles : [],
+      muzzleFlashes: prev ? prev.muzzleFlashes || [] : [],
+      shockwaves: prev ? prev.shockwaves || [] : [],
+      shake: prev ? prev.shake || { amp: 0, time: 0 } : { amp: 0, time: 0 },
       floatingAlerts: snap.floatingAlerts || [],
+      terrainVersion,
       freezeTimer: snap.freezeTimer || 0,
       shovelTimer: snap.shovelTimer || 0,
       introTimer: snap.introTimer || 0,
@@ -238,12 +255,81 @@ export class TankEngine {
     return this.state;
   }
 
+  addShake(amp) {
+    const s = this.state;
+    if (!s || !s.shake) return;
+    s.shake.amp = Math.min(0.28, Math.max(s.shake.amp, amp));
+  }
+
+  spawnMuzzleFlash(x, y, dx, dy, isPlayer = true, level = 1) {
+    const s = this.state;
+    if (!s || !s.muzzleFlashes) return;
+    const maxLife = 0.085;
+    s.muzzleFlashes.push({
+      x,
+      y,
+      dx,
+      dy,
+      color: isPlayer && level >= 4 ? '#FFF8B8' : isPlayer ? '#FFD84B' : '#FCA5A5',
+      size: isPlayer && level >= 3 ? 0.42 : 0.32,
+      life: maxLife,
+      maxLife
+    });
+    if (s.muzzleFlashes.length > 16) s.muzzleFlashes.shift();
+  }
+
+  spawnShockwave(x, y, maxRadius = 1.4, maxLife = 0.32, color = '#FFD84B') {
+    const s = this.state;
+    if (!s || !s.shockwaves) return;
+    s.shockwaves.push({
+      x,
+      y,
+      radius: 0.14,
+      maxRadius,
+      life: maxLife,
+      maxLife,
+      color
+    });
+    if (s.shockwaves.length > 16) s.shockwaves.shift();
+  }
+
+  spawnSparkBurst(x, y, count = 6, color = '#FFD84B', speed = 4.2) {
+    const s = this.state;
+    if (!s || !s.particles) return;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const spd = speed * (0.55 + Math.random() * 0.65);
+      const maxLife = 0.16 + Math.random() * 0.14;
+      s.particles.push({
+        kind: 'spark',
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 0.08 + Math.random() * 0.05,
+        color,
+        life: maxLife,
+        maxLife
+      });
+    }
+    while (s.particles.length > 96) s.particles.shift();
+  }
+
   spawnExplosion(x, y, size = 'small') {
     const s = this.state;
     if (!s) return;
     const maxLife = size === 'big' ? 0.36 : 0.2;
     s.explosions.push({ x, y, size, life: maxLife, maxLife });
     if (s.explosions.length > 24) s.explosions.shift();
+    if (size === 'big') {
+      this.spawnShockwave(x, y, 1.5, 0.34, '#FFD84B');
+      this.spawnSparkBurst(x, y, 10, '#FFD84B', 4.6);
+      this.addShake(0.16);
+    } else {
+      this.spawnShockwave(x, y, 0.62, 0.18, '#FDBA74');
+      this.spawnSparkBurst(x, y, 5, '#FDBA74', 3.2);
+      this.addShake(0.04);
+    }
   }
 
   addScorePopup(x, y, text) {
@@ -275,6 +361,35 @@ export class TankEngine {
     for (let i = s.explosions.length - 1; i >= 0; i--) {
       s.explosions[i].life -= dt;
       if (s.explosions[i].life <= 0) s.explosions.splice(i, 1);
+    }
+    if (s.muzzleFlashes) {
+      for (let i = s.muzzleFlashes.length - 1; i >= 0; i--) {
+        s.muzzleFlashes[i].life -= dt;
+        if (s.muzzleFlashes[i].life <= 0) s.muzzleFlashes.splice(i, 1);
+      }
+    }
+    if (s.shockwaves) {
+      for (let i = s.shockwaves.length - 1; i >= 0; i--) {
+        s.shockwaves[i].life -= dt;
+        if (s.shockwaves[i].life <= 0) s.shockwaves.splice(i, 1);
+      }
+    }
+    if (s.particles) {
+      const drag = Math.exp(-6.5 * dt);
+      for (let i = s.particles.length - 1; i >= 0; i--) {
+        const pt = s.particles[i];
+        pt.vx *= drag;
+        pt.vy *= drag;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) s.particles.splice(i, 1);
+      }
+    }
+    if (s.shake && s.shake.amp > 0) {
+      s.shake.time += dt;
+      s.shake.amp *= Math.exp(-14 * dt);
+      if (s.shake.amp < 0.002) s.shake.amp = 0;
     }
     for (let i = s.scorePopups.length - 1; i >= 0; i--) {
       s.scorePopups[i].life -= dt;
@@ -318,59 +433,141 @@ export class TankEngine {
     return true;
   }
 
+  _advanceTankMotion(tank, dist) {
+    const s = this.state;
+    tank.animDist = (tank.animDist || 0) + dist;
+    const sr = Math.min(25, Math.max(0, Math.round(tank.y * 2)));
+    const sc = Math.min(25, Math.max(0, Math.round(tank.x * 2)));
+    const underTile = this._subTileAt(sr, sc);
+    if (underTile === 'I') tank.iceSlideTimer = 0.22;
+
+    if (!s || !s.particles) return;
+    tank._dustAccum = (tank._dustAccum || 0) + dist;
+    const d = TANK_DIRS[tank.dir] || TANK_DIRS.up;
+    while (tank._dustAccum >= 0.34) {
+      tank._dustAccum -= 0.34;
+      tank._dustSide = -(tank._dustSide || 1);
+      const perpX = -d.dy * tank._dustSide * 0.28;
+      const perpY = d.dx * tank._dustSide * 0.28;
+      const isWake = underTile === 'W';
+      const maxLife = isWake ? 0.34 : 0.28;
+      s.particles.push({
+        kind: isWake ? 'wake' : 'dust',
+        x: tank.x + 0.5 - d.dx * 0.42 + perpX,
+        y: tank.y + 0.5 - d.dy * 0.42 + perpY,
+        vx: -d.dx * 0.35 + (Math.random() - 0.5) * 0.22,
+        vy: -d.dy * 0.35 + (Math.random() - 0.5) * 0.22,
+        size: isWake ? 0.14 : 0.12,
+        color: isWake ? '#7dd3fc' : '#a8a29e',
+        life: maxLife,
+        maxLife
+      });
+      if (s.particles.length > 96) s.particles.shift();
+    }
+  }
+
   moveTank(tank, dirName, dt) {
     if (!tank || !tank.alive || !TANK_DIRS[dirName]) return false;
     const d = TANK_DIRS[dirName];
     const prevDir = tank.dir;
     tank.dir = dirName;
 
-    // 经典 FC《90坦克大战》半格走廊过弯自动吸附对齐
+    const baseSpd = tank.speed || (tank.id === 'youyou' || tank.id === 'baba' ? 4.25 : 2.5);
+    const step = baseSpd * dt;
+    if (step <= 0) return false;
+
+    // 经典 FC《90坦克大战》半格走廊过弯平滑滑动对齐（消除瞬间瞬移感，单帧限速避免二次叠加）
     const prevAxisX = prevDir === 'left' || prevDir === 'right';
     const nextAxisX = dirName === 'left' || dirName === 'right';
+    let glideBudget = Math.max(0.02, step * 1.75);
     if (prevAxisX !== nextAxisX) {
       if (nextAxisX) {
         const snapY = Math.round(tank.y * 2) / 2;
-        if (Math.abs(snapY - tank.y) <= 0.32 && this._canOccupy(tank.x, snapY, tank)) {
-          tank.y = snapY;
+        const diffY = snapY - tank.y;
+        if (Math.abs(diffY) > 1e-6 && Math.abs(diffY) <= 0.32) {
+          const delta = Math.abs(diffY) <= glideBudget ? diffY : Math.sign(diffY) * glideBudget;
+          const nextY = tank.y + delta;
+          if (this._canOccupy(tank.x, nextY, tank)) {
+            tank.y = nextY;
+            glideBudget = Math.max(0, glideBudget - Math.abs(delta));
+          }
         }
       } else {
         const snapX = Math.round(tank.x * 2) / 2;
-        if (Math.abs(snapX - tank.x) <= 0.32 && this._canOccupy(snapX, tank.y, tank)) {
-          tank.x = snapX;
+        const diffX = snapX - tank.x;
+        if (Math.abs(diffX) > 1e-6 && Math.abs(diffX) <= 0.32) {
+          const delta = Math.abs(diffX) <= glideBudget ? diffX : Math.sign(diffX) * glideBudget;
+          const nextX = tank.x + delta;
+          if (this._canOccupy(nextX, tank.y, tank)) {
+            tank.x = nextX;
+            glideBudget = Math.max(0, glideBudget - Math.abs(delta));
+          }
         }
       }
     }
 
-    const baseSpd = tank.speed || (tank.id === 'youyou' || tank.id === 'baba' ? 4.25 : 2.5);
-    const step = baseSpd * dt;
     const nx = tank.x + d.dx * step;
     const ny = tank.y + d.dy * step;
 
     if (this._canOccupy(nx, ny, tank)) {
       tank.x = nx;
       tank.y = ny;
-      tank.animDist = (tank.animDist || 0) + step;
-      const sr = Math.min(25, Math.max(0, Math.round(tank.y * 2)));
-      const sc = Math.min(25, Math.max(0, Math.round(tank.x * 2)));
-      if (this._subTileAt(sr, sc) === 'I') tank.iceSlideTimer = 0.22;
+      if (glideBudget > 0) {
+        if (d.dx !== 0) {
+          const snapY = Math.round(tank.y * 2) / 2;
+          const diffY = snapY - tank.y;
+          if (Math.abs(diffY) > 1e-6 && Math.abs(diffY) <= 0.26) {
+            const delta = Math.abs(diffY) <= glideBudget ? diffY : Math.sign(diffY) * glideBudget;
+            if (this._canOccupy(tank.x, tank.y + delta, tank)) tank.y += delta;
+          }
+        } else if (d.dy !== 0) {
+          const snapX = Math.round(tank.x * 2) / 2;
+          const diffX = snapX - tank.x;
+          if (Math.abs(diffX) > 1e-6 && Math.abs(diffX) <= 0.26) {
+            const delta = Math.abs(diffX) <= glideBudget ? diffX : Math.sign(diffX) * glideBudget;
+            if (this._canOccupy(tank.x + delta, tank.y, tank)) tank.x += delta;
+          }
+        }
+      }
+      this._advanceTankMotion(tank, step);
       return true;
     }
 
-    if (d.dx !== 0) {
+    if (d.dx !== 0 && glideBudget > 0) {
       const snapY = Math.round(tank.y * 2) / 2;
-      if (Math.abs(snapY - tank.y) <= 0.26 && this._canOccupy(nx, snapY, tank)) {
-        tank.x = nx;
-        tank.y = snapY;
-        tank.animDist = (tank.animDist || 0) + step;
-        return true;
+      const diffY = snapY - tank.y;
+      if (Math.abs(diffY) <= 0.32 && this._canOccupy(nx, snapY, tank)) {
+        const delta = Math.abs(diffY) <= glideBudget ? diffY : Math.sign(diffY) * glideBudget;
+        const glideY = tank.y + delta;
+        if (this._canOccupy(nx, glideY, tank)) {
+          tank.x = nx;
+          tank.y = glideY;
+          this._advanceTankMotion(tank, step);
+          return true;
+        }
+        if (Math.abs(delta) > 1e-6 && this._canOccupy(tank.x, glideY, tank)) {
+          tank.y = glideY;
+          this._advanceTankMotion(tank, Math.abs(delta));
+          return true;
+        }
       }
-    } else if (d.dy !== 0) {
+    } else if (d.dy !== 0 && glideBudget > 0) {
       const snapX = Math.round(tank.x * 2) / 2;
-      if (Math.abs(snapX - tank.x) <= 0.26 && this._canOccupy(snapX, ny, tank)) {
-        tank.x = snapX;
-        tank.y = ny;
-        tank.animDist = (tank.animDist || 0) + step;
-        return true;
+      const diffX = snapX - tank.x;
+      if (Math.abs(diffX) <= 0.32 && this._canOccupy(snapX, ny, tank)) {
+        const delta = Math.abs(diffX) <= glideBudget ? diffX : Math.sign(diffX) * glideBudget;
+        const glideX = tank.x + delta;
+        if (this._canOccupy(glideX, ny, tank)) {
+          tank.x = glideX;
+          tank.y = ny;
+          this._advanceTankMotion(tank, step);
+          return true;
+        }
+        if (Math.abs(delta) > 1e-6 && this._canOccupy(glideX, tank.y, tank)) {
+          tank.x = glideX;
+          this._advanceTankMotion(tank, Math.abs(delta));
+          return true;
+        }
       }
     }
 
@@ -402,6 +599,7 @@ export class TankEngine {
       vy: d.dy * speed
     };
     s.bullets.push(bullet);
+    this.spawnMuzzleFlash(p.x + 0.5 + d.dx * 0.52, p.y + 0.5 + d.dy * 0.52, d.dx, d.dy, true, p.level);
     this.emit('sfx', { name: 'tankShot', arg: p.level });
     return bullet;
   }
@@ -420,6 +618,7 @@ export class TankEngine {
       vx: d.dx * spec.bulletSpd,
       vy: d.dy * spec.bulletSpd
     });
+    this.spawnMuzzleFlash(mon.x + 0.5 + d.dx * 0.52, mon.y + 0.5 + d.dy * 0.52, d.dx, d.dy, false, 1);
   }
 
   spawnPowerup(type = null, x = null, y = null) {
@@ -515,11 +714,14 @@ export class TankEngine {
   _setBaseFortress(tileChar) {
     const s = this.state;
     if (!s || !s.subGrid) return;
+    let changed = false;
     for (const [sr, sc] of BASE_SUB_RING) {
-      if (s.subGrid[sr] && s.subGrid[sr][sc] !== 'E') {
+      if (s.subGrid[sr] && s.subGrid[sr][sc] !== 'E' && s.subGrid[sr][sc] !== tileChar) {
         s.subGrid[sr][sc] = tileChar;
+        changed = true;
       }
     }
+    if (changed) s.terrainVersion = (s.terrainVersion || 1) + 1;
     this._syncCoarseGrid();
   }
 
@@ -717,19 +919,28 @@ export class TankEngine {
 
     if (hitEagle) {
       s.base.alive = false;
+      s.terrainVersion = (s.terrainVersion || 1) + 1;
       b.dead = true;
       this.spawnExplosion(6.5, 12.5, 'big');
+      this.addShake(0.26);
       this._triggerDefeat('老鹰大本营被击中啦，记住守好基地再来一局！');
       return true;
     }
 
+    if (brokeBrick || brokeSteel) {
+      s.terrainVersion = (s.terrainVersion || 1) + 1;
+    }
     this._syncCoarseGrid();
     if (brokeBrick || brokeSteel) {
       this.emit('sfx', { name: 'brickBreak' });
       this.spawnExplosion(b.x, b.y, 'small');
+      this.spawnSparkBurst(b.x, b.y, brokeSteel ? 8 : 6, brokeSteel ? '#E2E8F0' : '#E06020', 3.8);
+      if (brokeSteel) this.addShake(0.08);
     } else if (hitSteel) {
       if (b.isPlayer) this.emit('sfx', { name: 'steelClang' });
       this.spawnExplosion(b.x, b.y, 'small');
+      this.spawnShockwave(b.x, b.y, 0.55, 0.16, '#38bdf8');
+      this.spawnSparkBurst(b.x, b.y, 5, '#7dd3fc', 3.5);
     }
     b.dead = true;
     return true;

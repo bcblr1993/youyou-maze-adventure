@@ -82,14 +82,16 @@ export class TankController {
 
     this.heldKeys = new Set();
     this.touchDir = null;
+    this.dpadPointerId = null;
+    this.firePointerId = null;
     this.autoFireAccum = 0;
     this.lastTime = 0;
+    this._rafId = null;
     this.canvasSwipe = null;
 
     this._bindUI();
     this._bindInput();
     this._syncSettingsUI();
-    this._startLoop();
   }
 
   _loadSave() {
@@ -136,7 +138,12 @@ export class TankController {
 
   deactivate() {
     this.active = false;
+    this._stopLoop();
     this.touchDir = null;
+    this.dpadPointerId = null;
+    this.firePointerId = null;
+    this.canvasSwipe = null;
+    this._syncDpadActiveUI(null);
     this.heldKeys.clear();
     if (this.lanActive || this.lan.roomCode) {
       this.lan.leaveRoom();
@@ -144,11 +151,22 @@ export class TankController {
     }
   }
 
+  _syncDpadActiveUI(activeDir) {
+    document.querySelectorAll('[data-tank-dir]').forEach((btn) => {
+      btn.classList.toggle('tank-pad-btn--active', !!activeDir && btn.dataset.tankDir === activeDir);
+    });
+  }
+
   showScreen(id) {
     this.screen = id;
     document.querySelectorAll('.screen').forEach((el) => el.classList.remove('screen--active'));
     document.getElementById(`screen-${id}`)?.classList.add('screen--active');
     if (id === 'tank-home') {
+      this._stopLoop();
+      this.touchDir = null;
+      this.dpadPointerId = null;
+      this.canvasSwipe = null;
+      this._syncDpadActiveUI(null);
       const startBtn = document.getElementById('btn-tank-start-1p');
       if (startBtn) {
         const nextStage = Math.min(TANK_STAGES.length, Math.max(1, this.saveData.unlockedStage || 1));
@@ -162,8 +180,11 @@ export class TankController {
           smallEl.textContent = `已通关 ${cleared}/${TANK_STAGES.length} 关 · 自动保存战绩，随时接着玩`;
         }
       }
-    } else if (id === 'tank-game' && this.engine.state) {
-      this.renderer.resizeForGrid(this.engine.state.size);
+    } else if (id === 'tank-game') {
+      if (this.engine.state) {
+        this.renderer.resizeForGrid(this.engine.state.size);
+      }
+      this._ensureLoop();
     }
   }
 
@@ -341,56 +362,125 @@ export class TankController {
       this.heldKeys.delete(e.key);
     });
 
-    // 底部简洁触控方向键与开炮按钮
-    document.querySelectorAll('[data-tank-dir]').forEach((btn) => {
-      const dir = btn.dataset.tankDir;
-      const start = (e) => {
+    // 底部触控方向键（setPointerCapture + 顺滑拇指滑动切向）与开炮按钮
+    const dpad = document.querySelector('.tank-dpad');
+    const resolveDpadDir = (clientX, clientY, targetEl = null) => {
+      const btn = targetEl?.closest?.('[data-tank-dir]');
+      if (btn?.dataset?.tankDir) return btn.dataset.tankDir;
+      if (!dpad) return null;
+      const rect = dpad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      if (Math.hypot(dx, dy) < 10) return null;
+      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    };
+    const setDpadDir = (dir) => {
+      if (this.touchDir !== dir) {
+        this.touchDir = dir;
+        this._syncDpadActiveUI(dir);
+      }
+    };
+    if (dpad) {
+      dpad.addEventListener('pointerdown', (e) => {
+        if (!this.active || this.screen !== 'tank-game') return;
         e.preventDefault();
         this.sfx.unlock();
         this.voice.unlock();
-        this.touchDir = dir;
-      };
-      const stop = (e) => {
+        this.dpadPointerId = e.pointerId;
+        try { dpad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        const dir = resolveDpadDir(e.clientX, e.clientY, e.target);
+        if (dir) setDpadDir(dir);
+      });
+      dpad.addEventListener('pointermove', (e) => {
+        if (this.dpadPointerId !== e.pointerId) return;
         e.preventDefault();
-        if (this.touchDir === dir) this.touchDir = null;
+        const dir = resolveDpadDir(e.clientX, e.clientY, null);
+        if (dir) setDpadDir(dir);
+      });
+      const stopDpad = (e) => {
+        if (this.dpadPointerId !== e.pointerId) return;
+        this.dpadPointerId = null;
+        try {
+          if (dpad.hasPointerCapture?.(e.pointerId)) dpad.releasePointerCapture(e.pointerId);
+        } catch { /* ignore */ }
+        setDpadDir(null);
       };
-      btn.addEventListener('pointerdown', start);
-      btn.addEventListener('pointerup', stop);
-      btn.addEventListener('pointercancel', stop);
-      btn.addEventListener('pointerleave', stop);
-    });
+      dpad.addEventListener('pointerup', stopDpad);
+      dpad.addEventListener('pointercancel', stopDpad);
+      dpad.addEventListener('lostpointercapture', stopDpad);
+    }
 
-    document.getElementById('btn-tank-fire-btn')?.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      this.sfx.unlock();
-      this.voice.unlock();
-      this._triggerFireInput();
-    });
+    const fireBtn = document.getElementById('btn-tank-fire-btn');
+    if (fireBtn) {
+      fireBtn.addEventListener('pointerdown', (e) => {
+        if (!this.active || this.screen !== 'tank-game') return;
+        e.preventDefault();
+        this.sfx.unlock();
+        this.voice.unlock();
+        this.firePointerId = e.pointerId;
+        try { fireBtn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        fireBtn.classList.add('tank-fire-btn--active');
+        this._triggerFireInput();
+      });
+      const stopFire = (e) => {
+        if (this.firePointerId !== e.pointerId) return;
+        this.firePointerId = null;
+        fireBtn.classList.remove('tank-fire-btn--active');
+        try {
+          if (fireBtn.hasPointerCapture?.(e.pointerId)) fireBtn.releasePointerCapture(e.pointerId);
+        } catch { /* ignore */ }
+      };
+      fireBtn.addEventListener('pointerup', stopFire);
+      fireBtn.addEventListener('pointercancel', stopFire);
+      fireBtn.addEventListener('lostpointercapture', stopFire);
+    }
 
-    // 画布也支持直接滑动控制方向 + 轻点开炮
+    // 画布相对跟手滑动控制方向 + 轻点开炮（setPointerCapture + 跟随锚点秒转向）
     this.canvas?.addEventListener('pointerdown', (e) => {
       if (!this.active || this.screen !== 'tank-game') return;
       e.preventDefault();
       this.sfx.unlock();
       this.voice.unlock();
-      this.canvasSwipe = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      this.canvasSwipe = {
+        id: e.pointerId,
+        anchorX: e.clientX,
+        anchorY: e.clientY,
+        moved: false
+      };
     });
     this.canvas?.addEventListener('pointermove', (e) => {
-      if (!this.canvasSwipe || e.pointerId !== this.canvasSwipe.id) return;
-      const dx = e.clientX - this.canvasSwipe.sx;
-      const dy = e.clientY - this.canvasSwipe.sy;
-      if (Math.hypot(dx, dy) < 16) return;
-      this.canvasSwipe.moved = true;
+      const sw = this.canvasSwipe;
+      if (!sw || e.pointerId !== sw.id) return;
+      e.preventDefault();
+      const dx = e.clientX - sw.anchorX;
+      const dy = e.clientY - sw.anchorY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 14) return;
+      sw.moved = true;
       this.touchDir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      const trailRadius = 20;
+      if (dist > trailRadius) {
+        const scale = trailRadius / dist;
+        sw.anchorX = e.clientX - dx * scale;
+        sw.anchorY = e.clientY - dy * scale;
+      }
     });
     const endSwipe = (e) => {
-      if (!this.canvasSwipe || e.pointerId !== this.canvasSwipe.id) return;
-      if (!this.canvasSwipe.moved) this._triggerFireInput();
-      else this.touchDir = null;
+      const sw = this.canvasSwipe;
+      if (!sw || e.pointerId !== sw.id) return;
       this.canvasSwipe = null;
+      try {
+        if (this.canvas?.hasPointerCapture?.(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+      } catch { /* ignore */ }
+      if (!sw.moved) this._triggerFireInput();
+      else this.touchDir = null;
     };
     this.canvas?.addEventListener('pointerup', endSwipe);
     this.canvas?.addEventListener('pointercancel', endSwipe);
+    this.canvas?.addEventListener('lostpointercapture', endSwipe);
 
     window.addEventListener('resize', () => {
       if (this.active && this.screen === 'tank-game' && this.engine.state) {
@@ -791,12 +881,18 @@ export class TankController {
     }
   }
 
-  _startLoop() {
+  _ensureLoop() {
+    if (!this.active || this.screen !== 'tank-game' || this._rafId !== null) return;
+    this.lastTime = 0;
     const tick = (now) => {
+      if (!this.active || this.screen !== 'tank-game') {
+        this._rafId = null;
+        return;
+      }
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
 
-      if (this.active && this.screen === 'tank-game' && this.engine.state) {
+      if (this.engine.state) {
         const s = this.engine.state;
         if (!s.won && !s.lost) {
           this._readKeyboardInput();
@@ -829,8 +925,20 @@ export class TankController {
         this.renderer.render(this.engine.state, now);
       }
 
-      requestAnimationFrame(tick);
+      if (this.active && this.screen === 'tank-game') {
+        this._rafId = requestAnimationFrame(tick);
+      } else {
+        this._rafId = null;
+      }
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
+  }
+
+  _stopLoop() {
+    if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+    this.lastTime = 0;
   }
 }
