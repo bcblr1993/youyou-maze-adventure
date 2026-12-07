@@ -46,12 +46,12 @@ export class ParkingController {
     this.dragState = null;
     this.focusedCarId = 'hero';
     this.lastTime = 0;
+    this.rafId = null;
 
     this._bindUI();
     this._bindCanvasInput();
     this._bindKeyboard();
     this._syncSettings();
-    this._startLoop();
   }
 
   _loadSave() {
@@ -85,13 +85,16 @@ export class ParkingController {
   activate() {
     this.active = true;
     this.showScreen('parking-home');
+    this._startLoop();
   }
 
   deactivate() {
     this.active = false;
+    this._stopLoop();
     this.dragState = null;
     this.renderer.dragCarId = null;
     this.renderer.dragSnapPos = null;
+    this.engine.endDrag();
   }
 
   showScreen(id) {
@@ -103,6 +106,9 @@ export class ParkingController {
     } else if (id === 'parking-game') {
       this.renderer.resize();
       requestAnimationFrame(() => this.renderer.resize());
+    }
+    if (this.active) {
+      this._startLoop();
     }
   }
 
@@ -388,6 +394,7 @@ export class ParkingController {
       };
       this.renderer.dragCarId = car.id;
       this.renderer.dragSnapPos = startCoord;
+      this.engine.startDrag(car.id);
     });
 
     this.canvas?.addEventListener('pointermove', (e) => {
@@ -435,7 +442,7 @@ export class ParkingController {
       this.dragState = null;
       this.renderer.dragCarId = null;
       this.renderer.dragSnapPos = null;
-      this.engine.clearDragVisual();
+      this.engine.endDrag();
       this.canvas.releasePointerCapture?.(e.pointerId);
 
       const moveDistPx = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
@@ -528,6 +535,7 @@ export class ParkingController {
     this.focusedCarId = 'hero';
     this.renderer.dragCarId = null;
     this.renderer.dragSnapPos = null;
+    this.engine.endDrag();
     document.getElementById('modal-parking-result')?.classList.add('hidden');
 
     const gameScreen = document.getElementById('screen-parking-game');
@@ -709,19 +717,30 @@ export class ParkingController {
   }
 
   _startLoop() {
+    if (!this.active || this.rafId !== null) return;
+    this.lastTime = 0;
     const tick = (now) => {
+      if (!this.active) {
+        this.rafId = null;
+        return;
+      }
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
-      if (this.active) {
-        if (this.screen === 'parking-game' && this.engine.state) {
-          this.engine.update(dt);
-          this.renderer.render(this.engine.state, now);
-        } else if (this.screen === 'parking-home' && this.previewCanvas) {
-          renderHeroSkinPreview(this.previewCanvas, this._getActiveSkinId(), now);
-        }
+      if (this.screen === 'parking-game' && this.engine.state) {
+        this.engine.update(dt);
+        this.renderer.render(this.engine.state, now);
+      } else if (this.screen === 'parking-home' && this.previewCanvas) {
+        renderHeroSkinPreview(this.previewCanvas, this._getActiveSkinId(), now);
       }
-      requestAnimationFrame(tick);
+      this.rafId = this.active ? requestAnimationFrame(tick) : null;
     };
-    requestAnimationFrame(tick);
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  _stopLoop() {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
   }
 }

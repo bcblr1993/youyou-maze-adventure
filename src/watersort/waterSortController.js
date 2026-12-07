@@ -1,4 +1,5 @@
 import { WATERSORT_LEVELS, WATERSORT_THEMES, generateEndlessWaterLevel } from './waterSortLevels.js';
+import { canPour, isBottleComplete } from './waterSortSolver.js';
 import { WaterSortEngine } from './waterSortEngine.js';
 import { WaterSortRenderer } from './waterSortRenderer.js';
 import { SoundFX } from '../audio/soundFx.js';
@@ -34,11 +35,11 @@ export class WaterSortController {
     this.endlessRound = 1;
     this.isEndless = false;
     this.lastTime = 0;
+    this._rafId = null;
 
     this._bindUI();
     this._bindCanvasInput();
     this._syncSettings();
-    this._startLoop();
   }
 
   _loadSave() {
@@ -72,10 +73,13 @@ export class WaterSortController {
   activate() {
     this.active = true;
     this.showScreen('watersort-home');
+    this._startLoop();
   }
 
   deactivate() {
     this.active = false;
+    this.renderer.dragAim = null;
+    this._stopLoop();
   }
 
   showScreen(id) {
@@ -86,6 +90,14 @@ export class WaterSortController {
       this._syncSettings();
     } else if (id === 'watersort-game' && this.engine.state) {
       this.renderer.resize(this.engine.state.bottles.length);
+      requestAnimationFrame(() => {
+        if (this.screen === 'watersort-game' && this.engine.state) {
+          this.renderer.resize(this.engine.state.bottles.length);
+        }
+      });
+    }
+    if (this.active) {
+      this._startLoop();
     }
   }
 
@@ -201,6 +213,7 @@ export class WaterSortController {
     let dragStartY = 0;
 
     this.canvas?.addEventListener('pointerdown', (e) => {
+      this.renderer.dragAim = null;
       if (!this.active || this.screen !== 'watersort-game') return;
       const s = this.engine.state;
       if (!s || s.won) return;
@@ -219,7 +232,40 @@ export class WaterSortController {
       }
     });
 
+    this.canvas?.addEventListener('pointermove', (e) => {
+      if (dragStartIdx < 0 || !this.active || this.screen !== 'watersort-game') {
+        this.renderer.dragAim = null;
+        return;
+      }
+      const s = this.engine.state;
+      if (!s || s.won || s.selectedIdx !== dragStartIdx) {
+        this.renderer.dragAim = null;
+        return;
+      }
+      const srcBottle = s.bottles[dragStartIdx];
+      if (!srcBottle || srcBottle.length === 0 || isBottleComplete(srcBottle)) {
+        this.renderer.dragAim = null;
+        return;
+      }
+      const moveDist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+      if (moveDist < 12) {
+        this.renderer.dragAim = null;
+        return;
+      }
+      const rect = this.canvas.getBoundingClientRect();
+      const hoverIdx = this.renderer.hitTestBottle(s, e.clientX, e.clientY);
+      const validTarget = hoverIdx >= 0 && hoverIdx !== dragStartIdx && canPour(srcBottle, s.bottles[hoverIdx]);
+      this.renderer.dragAim = {
+        fromIdx: dragStartIdx,
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        targetIdx: hoverIdx,
+        validTarget
+      };
+    });
+
     this.canvas?.addEventListener('pointerup', (e) => {
+      this.renderer.dragAim = null;
       if (dragStartIdx < 0 || !this.active || this.screen !== 'watersort-game') return;
       const fromIdx = dragStartIdx;
       dragStartIdx = -1;
@@ -237,6 +283,7 @@ export class WaterSortController {
 
     this.canvas?.addEventListener('pointercancel', () => {
       dragStartIdx = -1;
+      this.renderer.dragAim = null;
     });
   }
 
@@ -375,15 +422,28 @@ export class WaterSortController {
   }
 
   _startLoop() {
+    if (this._rafId !== null || !this.active) return;
+    this.lastTime = 0;
     const tick = (now) => {
+      if (!this.active) {
+        this._rafId = null;
+        return;
+      }
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
-      if (this.active && this.screen === 'watersort-game' && this.engine.state) {
+      if (this.screen === 'watersort-game' && this.engine.state) {
         this.engine.update(dt);
         this.renderer.render(this.engine.state, now);
       }
-      requestAnimationFrame(tick);
+      this._rafId = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
+  }
+
+  _stopLoop() {
+    if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
   }
 }

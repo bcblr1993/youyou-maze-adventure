@@ -38,6 +38,8 @@ export class ParkingRenderer {
     this.dragCarId = null;
     this.dragSnapPos = null;
     this._asphaltPatterns = new Map();
+    this._dioramaCanvas = null;
+    this._dioramaCacheKey = null;
   }
 
   resize() {
@@ -68,6 +70,7 @@ export class ParkingRenderer {
     this.canvas.style.height = `${h}px`;
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
+    this._dioramaCacheKey = null;
   }
 
   screenToCell(clientX, clientY) {
@@ -125,27 +128,110 @@ export class ParkingRenderer {
     return pattern;
   }
 
-  render(state, time = 0) {
-    if (!state) return;
-    const ctx = this.ctx;
-    const cs = this.cellSize;
-    const bx = this.boardLeft;
-    const by = this.boardTop;
-    const bw = PARKING_GRID_SIZE * cs;
-    const bh = PARKING_GRID_SIZE * cs;
-    const w = this.cssWidth || this.canvas.width / this.dpr;
-    const h = this.cssHeight || this.canvas.height / this.dpr;
-    const themeKey = state.theme || 'sunny';
-    const theme = PARKING_THEMES[themeKey] || PARKING_THEMES.sunny;
+  _ensureDioramaCache(w, h, bx, by, bw, bh, cs, themeKey, theme, levelKey) {
+    if (typeof document === 'undefined') return null;
+    const key = `${themeKey}|${levelKey}|${w}x${h}@${this.dpr}|${bx},${by},${cs}`;
+    if (this._dioramaCacheKey === key && this._dioramaCanvas) {
+      return this._dioramaCanvas;
+    }
+    if (!this._dioramaCanvas) {
+      this._dioramaCanvas = document.createElement('canvas');
+    }
+    const cache = this._dioramaCanvas;
+    cache.width = Math.round(w * this.dpr);
+    cache.height = Math.round(h * this.dpr);
+    const dctx = cache.getContext('2d');
+    if (!dctx) return null;
 
-    ctx.save();
-    ctx.scale(this.dpr, this.dpr);
+    dctx.save();
+    dctx.scale(this.dpr, this.dpr);
+    this._drawStaticDiorama(dctx, w, h, bx, by, bw, bh, cs, themeKey, theme);
+    dctx.restore();
+    this._dioramaCacheKey = key;
+    return cache;
+  }
 
-    // 1. Full-stage animated themed diorama backdrop
-    this._drawBackdrop(ctx, w, h, bx, by, bw, bh, cs, themeKey, theme, time);
+  _drawStaticDiorama(ctx, w, h, bx, by, bw, bh, cs, themeKey, theme) {
+    const exitY = by + PARKING_EXIT_ROW * cs;
+    const curbPad = Math.max(10, cs * 0.19);
+
+    // 1. Static themed backdrop gradient & ground textures
+    const lawnGrad = ctx.createLinearGradient(0, 0, w, h);
+    lawnGrad.addColorStop(0, theme.lawnA || '#4ade80');
+    lawnGrad.addColorStop(1, theme.lawnB || '#16a34a');
+    ctx.fillStyle = lawnGrad;
+    roundRect(ctx, 0, 0, w, h, 24);
+    ctx.fill();
+
+    if (themeKey === 'sunny') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      for (let sx = -h; sx < w + h; sx += 56) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx + 26, 0);
+        ctx.lineTo(sx + 26 - h * 0.45, h);
+        ctx.lineTo(sx - h * 0.45, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      for (const [fx, fy, fc] of [
+        [bx * 0.35, by + bh * 0.35, '#fef08a'],
+        [bx * 0.55, by + bh * 0.65, '#fbcfe8'],
+        [bx + bw * 0.3, by * 0.38, '#ffffff'],
+        [bx + bw * 0.7, h - by * 0.38, '#fde047']
+      ]) {
+        ctx.fillStyle = fc;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (themeKey === 'firestation') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1;
+      for (let yy = 0; yy < h; yy += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, yy);
+        ctx.lineTo(w, yy);
+        ctx.stroke();
+      }
+      for (let xx = 0; xx < w; xx += 44) {
+        ctx.beginPath();
+        ctx.moveTo(xx, 0);
+        ctx.lineTo(xx, h);
+        ctx.stroke();
+      }
+      this._drawFireHydrant(ctx, bx * 0.42, by * 0.52, cs * 0.2);
+      this._drawFireHydrant(ctx, bx * 0.42, h - by * 0.52, cs * 0.2);
+    } else if (themeKey === 'carnival') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      for (let yy = 16; yy < h; yy += 44) {
+        for (let xx = 16; xx < w; xx += 44) {
+          ctx.beginPath();
+          ctx.arc(xx, yy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.12)';
+      for (let i = 0; i < 18; i++) {
+        const rx = cellNoise(i, 1, 3) * w;
+        const ry = cellNoise(i, 2, 9) * h;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 5 + cellNoise(i, 3, 5) * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      this._drawTrafficCone(ctx, bx * 0.44, by * 0.55, cs * 0.17);
+      this._drawTrafficCone(ctx, bx * 0.44, h - by * 0.55, cs * 0.17);
+    }
 
     // 2. 3D beveled stone sidewalk apron around parking lot
-    const curbPad = Math.max(10, cs * 0.19);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
     roundRect(ctx, bx - curbPad, by - curbPad + 6, bw + curbPad * 2, bh + curbPad * 2, 22);
     ctx.fill();
@@ -158,36 +244,50 @@ export class ParkingRenderer {
     roundRect(ctx, bx - curbPad, by - curbPad, bw + curbPad * 2, bh + curbPad * 2, 22);
     ctx.fill();
 
-    // Theme-specific curb accents
-    this._drawCurbDecor(ctx, bx, by, bw, bh, cs, curbPad, themeKey, time);
+    if (themeKey === 'construction') {
+      ctx.save();
+      ctx.fillStyle = '#1e293b';
+      for (let x = bx; x < bx + bw; x += 26) {
+        ctx.fillRect(x, by - curbPad + 2, 12, curbPad - 4);
+        ctx.fillRect(x + 12, by + bh + 2, 12, curbPad - 4);
+      }
+      ctx.restore();
+    } else if (themeKey !== 'carnival') {
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(bx + i * cs, by - curbPad);
+        ctx.lineTo(bx + i * cs, by);
+        ctx.moveTo(bx + i * cs, by + bh);
+        ctx.lineTo(bx + i * cs, by + bh + curbPad);
+        ctx.stroke();
+      }
+    }
 
     // 3. Asphalt surface + recessed curb shadow + right exit highway
-    const exitY = by + PARKING_EXIT_ROW * cs;
     const roadPattern = this._getAsphaltPattern(ctx, theme.road || '#334155');
     ctx.fillStyle = roadPattern || theme.road || '#334155';
     roundRect(ctx, bx, by, bw, bh, 14);
     ctx.fill();
 
-    // Exit roadway extending cleanly to right edge
     const exitRoadW = Math.max(cs * 1.85, w - (bx + bw) + 12);
     ctx.fillStyle = roadPattern || theme.road || '#334155';
     roundRect(ctx, bx + bw - 10, exitY + 2, exitRoadW, cs - 4, 10);
     ctx.fill();
 
-    // Exit roadway curbs (top and bottom borders of exit lane)
     ctx.fillStyle = theme.curbTop || '#f1f5f9';
     roundRect(ctx, bx + bw - 2, exitY - 6, exitRoadW - 4, 8, 4);
     ctx.fill();
     roundRect(ctx, bx + bw - 2, exitY + cs - 2, exitRoadW - 4, 8, 4);
     ctx.fill();
 
-    // Recessed inner rim on the 6x6 tarmac
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.lineWidth = 3;
     roundRect(ctx, bx + 1.5, by + 1.5, bw - 3, bh - 3, 13);
     ctx.stroke();
 
-    // Subtle bay labels & corner ticks
+    // Subtle bay labels
     const prefix = BAY_PREFIX[themeKey] || 'P';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.font = `800 ${Math.max(9, Math.round(cs * 0.17))}px sans-serif`;
@@ -216,24 +316,7 @@ export class ParkingRenderer {
     }
     ctx.setLineDash([]);
 
-    // Escape corridor (row 2): glowing emerald when clear, warm amber when blocked
-    const pulse = (Math.sin(time * 0.006) + 1) * 0.5;
-    const isClear = !!state.exitClear || !!state.exiting;
-    ctx.fillStyle = isClear
-      ? `rgba(34, 197, 94, ${0.14 + pulse * 0.1})`
-      : `rgba(251, 191, 36, ${0.06 + pulse * 0.04})`;
-    ctx.fillRect(bx + 4, exitY + 3, bw - 8, cs - 6);
-
-    ctx.fillStyle = isClear ? 'rgba(74, 222, 128, 0.62)' : 'rgba(255, 255, 255, 0.22)';
-    ctx.font = `900 ${Math.max(12, Math.round(cs * 0.28))}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const flowShift = isClear ? ((time * 0.02) % 14) - 4 : pulse * 2;
-    for (let col = 0; col < 6; col++) {
-      ctx.fillText('»', bx + (col + 0.5) * cs + flowShift * 0.5, exitY + cs * 0.5);
-    }
-
-    // Yellow dashed exit highway centerline + clean zebra crosswalk well right of the gate
+    // Zebra crosswalk & yellow dashed exit highway centerline
     const crosswalkX = bx + bw + cs * 0.42;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     for (let z = 0; z < 4; z++) {
@@ -246,6 +329,130 @@ export class ParkingRenderer {
       roundRect(ctx, dx, exitY + cs * 0.5 - 2, cs * 0.18, 4, 2);
       ctx.fill();
     }
+
+    // Static exit props
+    this._drawTrafficCone(ctx, bx + bw + cs * 0.14, exitY - cs * 0.18, cs * 0.14);
+    this._drawTollBooth(ctx, bx + bw + cs * 0.18, exitY + cs + cs * 0.16, cs * 0.62, theme);
+  }
+
+  _drawAnimatedBackdropAccents(ctx, w, h, bx, by, bw, bh, cs, themeKey, time) {
+    const curbPad = Math.max(10, cs * 0.19);
+    if (themeKey === 'sunny') {
+      const sway = Math.sin(time * 0.002) * 2;
+      this._drawSceneryTree(ctx, bx * 0.44 + sway * 0.4, by * 0.55, cs * 0.27);
+      this._drawSceneryTree(ctx, bx * 0.44 - sway * 0.3, h - by * 0.55, cs * 0.29);
+      this._drawSceneryTree(ctx, bx + bw + cs * 1.1, by * 0.52, cs * 0.25);
+      this._drawSceneryTree(ctx, bx + bw + cs * 1.2, h - by * 0.5, cs * 0.28);
+    } else if (themeKey === 'firestation') {
+      const beacon = (Math.sin(time * 0.008) + 1) * 0.5;
+      ctx.fillStyle = `rgba(254, 240, 138, ${0.25 + beacon * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(bx + bw + cs * 0.9, by * 0.46, 8 + beacon * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (themeKey === 'carnival') {
+      const flagColors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#34d399'];
+      for (let i = 0; i < 12; i++) {
+        const fx = 24 + (i * (w - 48)) / 11;
+        const fy = 6 + Math.sin(time * 0.004 + i) * 2;
+        ctx.fillStyle = flagColors[i % flagColors.length];
+        ctx.beginPath();
+        ctx.moveTo(fx - 8, 2);
+        ctx.lineTo(fx + 8, 2);
+        ctx.lineTo(fx, fy + 14);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (const [blx, bly, bc] of [
+        [bx * 0.42, by * 0.65, '#fb7185'],
+        [bx * 0.44, h - by * 0.65, '#38bdf8'],
+        [bx + bw + cs * 1.18, h - by * 0.55, '#fbbf24']
+      ]) {
+        const bob = Math.sin(time * 0.003 + blx) * 3;
+        ctx.fillStyle = bc;
+        ctx.beginPath();
+        ctx.arc(blx, bly + bob, cs * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const phase = Math.floor(time / 240) % 2;
+      for (let i = 0; i <= 6; i++) {
+        const lx = bx + (bw * i) / 6;
+        const lit = (i + phase) % 2 === 0;
+        ctx.fillStyle = lit ? '#fde047' : '#f472b6';
+        ctx.beginPath();
+        ctx.arc(lx, by - curbPad * 0.5, 3.2, 0, Math.PI * 2);
+        ctx.arc(lx, by + bh + curbPad * 0.5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (themeKey === 'construction') {
+      const blink = Math.floor(time / 380) % 2 === 0;
+      ctx.fillStyle = blink ? '#fef08a' : '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(bx + bw + cs * 1.15, h - by * 0.5, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  render(state, time = 0) {
+    if (!state) return;
+    const ctx = this.ctx;
+    const cs = this.cellSize;
+    const bx = this.boardLeft;
+    const by = this.boardTop;
+    const bw = PARKING_GRID_SIZE * cs;
+    const bh = PARKING_GRID_SIZE * cs;
+    const w = this.cssWidth || this.canvas.width / this.dpr;
+    const h = this.cssHeight || this.canvas.height / this.dpr;
+    const themeKey = state.theme || 'sunny';
+    const theme = PARKING_THEMES[themeKey] || PARKING_THEMES.sunny;
+    const levelKey = state.level?.id ?? state.level?.name ?? '';
+
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+
+    // 1. Pre-baked offscreen static diorama (backdrop, curbs, tarmac, grid, crosswalk, toll booth)
+    const cachedDiorama = this._ensureDioramaCache(w, h, bx, by, bw, bh, cs, themeKey, theme, levelKey);
+    if (cachedDiorama) {
+      ctx.drawImage(cachedDiorama, 0, 0, w, h);
+    } else {
+      this._drawStaticDiorama(ctx, w, h, bx, by, bw, bh, cs, themeKey, theme);
+    }
+
+    // 2. Lightweight animated stage accents
+    this._drawAnimatedBackdropAccents(ctx, w, h, bx, by, bw, bh, cs, themeKey, time);
+
+    // 3. Escape corridor (row 2): glowing emerald when clear, warm amber when blocked
+    const exitY = by + PARKING_EXIT_ROW * cs;
+    const pulse = (Math.sin(time * 0.006) + 1) * 0.5;
+    const isClear = !!state.exitClear || !!state.exiting;
+    ctx.fillStyle = isClear
+      ? `rgba(34, 197, 94, ${0.14 + pulse * 0.1})`
+      : `rgba(251, 191, 36, ${0.06 + pulse * 0.04})`;
+    ctx.fillRect(bx + 4, exitY + 3, bw - 8, cs - 6);
+
+    // Crisp vector double chevrons along escape lane
+    const flowShift = isClear ? ((time * 0.02) % 14) - 4 : pulse * 2;
+    const chevW = cs * 0.095;
+    const chevH = cs * 0.135;
+    const chevGap = cs * 0.115;
+    const chevY = exitY + cs * 0.5;
+    ctx.save();
+    ctx.strokeStyle = isClear ? 'rgba(74, 222, 128, 0.72)' : 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = Math.max(2, cs * 0.052);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let col = 0; col < 6; col++) {
+      const cx = bx + (col + 0.5) * cs + flowShift * 0.5;
+      for (const off of [-chevGap * 0.5, chevGap * 0.5]) {
+        const x0 = cx + off - chevW * 0.5;
+        const x1 = cx + off + chevW * 0.5;
+        ctx.moveTo(x0, chevY - chevH);
+        ctx.lineTo(x1, chevY);
+        ctx.lineTo(x0, chevY + chevH);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
 
     // Fading tyre skid marks
     for (const skid of state.skidMarks || []) {
@@ -312,12 +519,10 @@ export class ParkingRenderer {
       }
     }
 
-    // Non-overlapping exit props: Traffic signal + overhead EXIT sign ABOVE lane, Toll Booth BELOW lane
+    // Non-overlapping exit props: Traffic signal + overhead EXIT sign ABOVE lane (cone & toll booth are cached)
     const sigX = bx + bw + cs * 0.22;
     this._drawTrafficSignal(ctx, sigX, exitY - cs * 0.72, cs * 0.44, isClear, time);
     this._drawExitBadge(ctx, bx + bw + cs * 0.78, exitY - cs * 0.56, cs, isClear, pulse);
-    this._drawTrafficCone(ctx, bx + bw + cs * 0.14, exitY - cs * 0.18, cs * 0.14);
-    this._drawTollBooth(ctx, bx + bw + cs * 0.18, exitY + cs + cs * 0.16, cs * 0.62, theme);
 
     // Animated pivoting red-white exit gate barrier arm
     const gateLift = state.exiting ? (state.exitProgress || 0) : (isClear ? 0.36 : 0);
@@ -379,165 +584,6 @@ export class ParkingRenderer {
     }
 
     ctx.restore();
-  }
-
-  _drawBackdrop(ctx, w, h, bx, by, bw, bh, cs, themeKey, theme, time) {
-    const lawnGrad = ctx.createLinearGradient(0, 0, w, h);
-    lawnGrad.addColorStop(0, theme.lawnA || '#4ade80');
-    lawnGrad.addColorStop(1, theme.lawnB || '#16a34a');
-    ctx.fillStyle = lawnGrad;
-    roundRect(ctx, 0, 0, w, h, 24);
-    ctx.fill();
-
-    if (themeKey === 'sunny') {
-      // Diagonal sunlit grass stripes
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      for (let sx = -h; sx < w + h; sx += 56) {
-        ctx.beginPath();
-        ctx.moveTo(sx, 0);
-        ctx.lineTo(sx + 26, 0);
-        ctx.lineTo(sx + 26 - h * 0.45, h);
-        ctx.lineTo(sx - h * 0.45, h);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      const sway = Math.sin(time * 0.002) * 2;
-      this._drawSceneryTree(ctx, bx * 0.44 + sway * 0.4, by * 0.55, cs * 0.27);
-      this._drawSceneryTree(ctx, bx * 0.44 - sway * 0.3, h - by * 0.55, cs * 0.29);
-      this._drawSceneryTree(ctx, bx + bw + cs * 1.1, by * 0.52, cs * 0.25);
-      this._drawSceneryTree(ctx, bx + bw + cs * 1.2, h - by * 0.5, cs * 0.28);
-
-      // Cute flowers in corners
-      for (const [fx, fy, fc] of [
-        [bx * 0.35, by + bh * 0.35, '#fef08a'],
-        [bx * 0.55, by + bh * 0.65, '#fbcfe8'],
-        [bx + bw * 0.3, by * 0.38, '#ffffff'],
-        [bx + bw * 0.7, h - by * 0.38, '#fde047']
-      ]) {
-        ctx.fillStyle = fc;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (themeKey === 'firestation') {
-      // Subtle courtyard brick grid
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.lineWidth = 1;
-      for (let yy = 0; yy < h; yy += 28) {
-        ctx.beginPath();
-        ctx.moveTo(0, yy);
-        ctx.lineTo(w, yy);
-        ctx.stroke();
-      }
-      for (let xx = 0; xx < w; xx += 44) {
-        ctx.beginPath();
-        ctx.moveTo(xx, 0);
-        ctx.lineTo(xx, h);
-        ctx.stroke();
-      }
-      // Fire hydrants & blinking station beacon
-      this._drawFireHydrant(ctx, bx * 0.42, by * 0.52, cs * 0.2);
-      this._drawFireHydrant(ctx, bx * 0.42, h - by * 0.52, cs * 0.2);
-      const beacon = (Math.sin(time * 0.008) + 1) * 0.5;
-      ctx.fillStyle = `rgba(254, 240, 138, ${0.25 + beacon * 0.45})`;
-      ctx.beginPath();
-      ctx.arc(bx + bw + cs * 0.9, by * 0.46, 8 + beacon * 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (themeKey === 'carnival') {
-      // Pastel plaza diamond sheen + swaying bunting flags along top
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-      for (let yy = 16; yy < h; yy += 44) {
-        for (let xx = 16; xx < w; xx += 44) {
-          ctx.beginPath();
-          ctx.arc(xx, yy, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      const flagColors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#34d399'];
-      for (let i = 0; i < 12; i++) {
-        const fx = 24 + (i * (w - 48)) / 11;
-        const fy = 6 + Math.sin(time * 0.004 + i) * 2;
-        ctx.fillStyle = flagColors[i % flagColors.length];
-        ctx.beginPath();
-        ctx.moveTo(fx - 8, 2);
-        ctx.lineTo(fx + 8, 2);
-        ctx.lineTo(fx, fy + 14);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Bobbing balloons
-      for (const [blx, bly, bc] of [
-        [bx * 0.42, by * 0.65, '#fb7185'],
-        [bx * 0.44, h - by * 0.65, '#38bdf8'],
-        [bx + bw + cs * 1.18, h - by * 0.55, '#fbbf24']
-      ]) {
-        const bob = Math.sin(time * 0.003 + blx) * 3;
-        ctx.fillStyle = bc;
-        ctx.beginPath();
-        ctx.arc(blx, bly + bob, cs * 0.16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      // Construction quarry yard with safety cones & blinking amber lamps
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.12)';
-      for (let i = 0; i < 18; i++) {
-        const rx = cellNoise(i, 1, 3) * w;
-        const ry = cellNoise(i, 2, 9) * h;
-        ctx.beginPath();
-        ctx.arc(rx, ry, 5 + cellNoise(i, 3, 5) * 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      this._drawTrafficCone(ctx, bx * 0.44, by * 0.55, cs * 0.17);
-      this._drawTrafficCone(ctx, bx * 0.44, h - by * 0.55, cs * 0.17);
-      const blink = Math.floor(time / 380) % 2 === 0;
-      ctx.fillStyle = blink ? '#fef08a' : '#f59e0b';
-      ctx.beginPath();
-      ctx.arc(bx + bw + cs * 1.15, h - by * 0.5, 6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  _drawCurbDecor(ctx, bx, by, bw, bh, cs, curbPad, themeKey, time) {
-    if (themeKey === 'construction') {
-      // Yellow-black hazard stripes along top & bottom curb
-      ctx.save();
-      ctx.fillStyle = '#1e293b';
-      for (let x = bx; x < bx + bw; x += 26) {
-        ctx.fillRect(x, by - curbPad + 2, 12, curbPad - 4);
-        ctx.fillRect(x + 12, by + bh + 2, 12, curbPad - 4);
-      }
-      ctx.restore();
-    } else if (themeKey === 'carnival') {
-      // Twinkling marquee bulbs
-      const phase = Math.floor(time / 240) % 2;
-      for (let i = 0; i <= 6; i++) {
-        const lx = bx + (bw * i) / 6;
-        const lit = (i + phase) % 2 === 0;
-        ctx.fillStyle = lit ? '#fde047' : '#f472b6';
-        ctx.beginPath();
-        ctx.arc(lx, by - curbPad * 0.5, 3.2, 0, Math.PI * 2);
-        ctx.arc(lx, by + bh + curbPad * 0.5, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
-      ctx.lineWidth = 1.5;
-      for (let i = 1; i < 6; i++) {
-        ctx.beginPath();
-        ctx.moveTo(bx + i * cs, by - curbPad);
-        ctx.lineTo(bx + i * cs, by);
-        ctx.moveTo(bx + i * cs, by + bh);
-        ctx.lineTo(bx + i * cs, by + bh + curbPad);
-        ctx.stroke();
-      }
-    }
   }
 
   _drawFireHydrant(ctx, x, y, r) {
@@ -1183,10 +1229,27 @@ export class ParkingRenderer {
 export function renderHeroSkinPreview(canvas, skinId = 'classic', time = 0) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
+  if (!ctx) return;
+
+  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const rect = canvas.getBoundingClientRect?.();
+  const w = rect && rect.width > 20 ? Math.round(rect.width) : Number(canvas.dataset?.logicalWidth) || 240;
+  const h = Math.round(w * (128 / 240));
+  if (canvas.dataset) {
+    canvas.dataset.logicalWidth = String(w);
+  }
+
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
   const skin = getHeroSkin(skinId);
 
+  ctx.save();
+  ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
   // Sunny turntable backdrop
@@ -1245,5 +1308,6 @@ export function renderHeroSkinPreview(canvas, skinId = 'classic', time = 0) {
     fakeState,
     time
   );
+  ctx.restore();
   ctx.restore();
 }

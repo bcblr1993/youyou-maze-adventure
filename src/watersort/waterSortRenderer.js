@@ -1,6 +1,15 @@
 import { roundRect, drawStarShape, drawMiniDrop } from '../render/canvasUtils.js';
 import { BOTTLE_CAPACITY, POTION_COLORS, isBottleComplete } from './waterSortSolver.js';
 
+export function computeTiltedSloshY(sx, waveAmp, wavePhase) {
+  if (waveAmp <= 0.02) return 0;
+  const amp = Math.min(6.5, waveAmp * 4.4);
+  return (
+    Math.sin(sx * 0.14 + wavePhase) * amp +
+    Math.sin(sx * 0.075 - wavePhase * 0.7) * amp * 0.32
+  );
+}
+
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
@@ -92,11 +101,54 @@ const STUDIO_BACKDROPS = {
 export class WaterSortRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas ? canvas.getContext('2d') : null;
     this.dpr = 1;
     this.layouts = [];
     this.bottleW = 54;
     this.bottleH = 140;
+    this.dragAim = null;
+
+    this._backdropCanvas = null;
+    this._backdropKey = '';
+    this._bottleBackCanvas = null;
+    this._bottleShellNormalCanvas = null;
+    this._bottleShellSelectedCanvas = null;
+    this._bottleSpriteKey = '';
+    this._bottleSpritePad = 6;
+
+    this._liquidGradCache = new Map();
+    this._liquidGradW = 0;
+    this._causticCache = new Map();
+    this._auraGoldCanvas = null;
+    this._auraSkyCanvas = null;
+    this._corkBodyCanvas = null;
+    this._corkSpriteKey = '';
+
+    this._pouringFromMap = new Map();
+    this._pouringToMap = new Map();
+    this._rxLayerScratch = [];
+  }
+
+  _createOffscreenCanvas(pixelW, pixelH) {
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, pixelW);
+      c.height = Math.max(1, pixelH);
+      return c;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') {
+      return new OffscreenCanvas(Math.max(1, pixelW), Math.max(1, pixelH));
+    }
+    return null;
+  }
+
+  _resizeOffscreenCanvas(canvas, pixelW, pixelH) {
+    const w = Math.max(1, pixelW);
+    const h = Math.max(1, pixelH);
+    if (!canvas) return this._createOffscreenCanvas(w, h);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    return canvas;
   }
 
   resize(bottleCount = 6) {
@@ -225,55 +277,157 @@ export class WaterSortRenderer {
     ctx.closePath();
   }
 
-  _drawBackdrop(ctx, w, h, studio, theme, time) {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+  _getShelfYsKey() {
+    if (this.layouts.length === 0) return '';
+    let key = '';
+    let lastY = -1;
+    for (let i = 0; i < this.layouts.length; i++) {
+      const shelfY = Math.round(this.layouts[i].y + this.layouts[i].h + 1);
+      if (shelfY !== lastY) {
+        key += (key ? ',' : '') + shelfY;
+        lastY = shelfY;
+      }
+    }
+    return key;
+  }
+
+  _ensureBackdropCache(w, h, studio, theme) {
+    const shelfKey = this._getShelfYsKey();
+    const key = `${w}x${h}@${this.dpr}:${theme}:${shelfKey}`;
+    if (this._backdropKey === key && this._backdropCanvas) {
+      return this._backdropCanvas;
+    }
+
+    const pw = Math.round(w * this.dpr);
+    const ph = Math.round(h * this.dpr);
+    this._backdropCanvas = this._resizeOffscreenCanvas(this._backdropCanvas, pw, ph);
+    if (!this._backdropCanvas) return null;
+    this._backdropKey = key;
+
+    const bctx = this._backdropCanvas.getContext('2d');
+    bctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    bctx.clearRect(0, 0, w, h);
+
+    // 1. Studio sky backdrop
+    const bgGrad = bctx.createLinearGradient(0, 0, 0, h);
     bgGrad.addColorStop(0, studio.skyTop);
     bgGrad.addColorStop(0.56, studio.skyMid);
     bgGrad.addColorStop(1, studio.skyBot);
-    ctx.fillStyle = bgGrad;
-    roundRect(ctx, 0, 0, w, h, 24);
-    ctx.fill();
+    bctx.fillStyle = bgGrad;
+    roundRect(bctx, 0, 0, w, h, 24);
+    bctx.fill();
 
     // Soft arched anime alchemy window glow behind center stage
-    const archGlow = ctx.createRadialGradient(w * 0.5, h * 0.32, 12, w * 0.5, h * 0.38, Math.max(w, h) * 0.65);
+    const archGlow = bctx.createRadialGradient(w * 0.5, h * 0.32, 12, w * 0.5, h * 0.38, Math.max(w, h) * 0.65);
     archGlow.addColorStop(0, studio.accentGlow);
     archGlow.addColorStop(0.55, 'rgba(255, 255, 255, 0.05)');
     archGlow.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
-    ctx.fillStyle = archGlow;
-    ctx.fillRect(0, 0, w, h);
+    bctx.fillStyle = archGlow;
+    bctx.fillRect(0, 0, w, h);
 
     // Subtle arched window silhouette in background
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-    ctx.lineWidth = 2;
+    bctx.save();
+    bctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    bctx.lineWidth = 2;
     const winW = Math.min(w * 0.54, 290);
     const winX = (w - winW) / 2;
-    ctx.beginPath();
-    ctx.moveTo(winX, h * 0.72);
-    ctx.lineTo(winX, h * 0.28);
-    ctx.arc(w * 0.5, h * 0.28, winW * 0.5, Math.PI, 0);
-    ctx.lineTo(winX + winW, h * 0.72);
-    ctx.stroke();
-    ctx.restore();
+    bctx.beginPath();
+    bctx.moveTo(winX, h * 0.72);
+    bctx.lineTo(winX, h * 0.28);
+    bctx.arc(w * 0.5, h * 0.28, winW * 0.5, Math.PI, 0);
+    bctx.lineTo(winX + winW, h * 0.72);
+    bctx.stroke();
 
-    // Animated diagonal anime sunbeams
-    ctx.save();
+    // Subtle arched window mullion lines
+    bctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+    bctx.lineWidth = 1.2;
+    bctx.beginPath();
+    bctx.moveTo(w * 0.5, h * 0.28 - winW * 0.5);
+    bctx.lineTo(w * 0.5, h * 0.72);
+    bctx.moveTo(winX, h * 0.28);
+    bctx.lineTo(winX + winW, h * 0.28);
+    bctx.stroke();
+    bctx.restore();
+
+    // Static diagonal anime sunbeams baked into studio backdrop
+    bctx.save();
     for (let s = 0; s < 3; s++) {
-      const drift = Math.sin(time * 0.0004 + s * 1.9) * 18;
-      const sx = w * (0.16 + s * 0.28) + drift;
-      const beamW = 46 + s * 14;
-      ctx.fillStyle = studio.rayColor;
-      ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx + beamW, 0);
-      ctx.lineTo(sx + beamW + h * 0.34, h);
-      ctx.lineTo(sx + h * 0.34, h);
-      ctx.closePath();
-      ctx.fill();
+      const sx = w * (0.14 + s * 0.28);
+      const beamW = 48 + s * 14;
+      bctx.fillStyle = studio.rayColor;
+      bctx.beginPath();
+      bctx.moveTo(sx, 0);
+      bctx.lineTo(sx + beamW, 0);
+      bctx.lineTo(sx + beamW + h * 0.34, h);
+      bctx.lineTo(sx + h * 0.34, h);
+      bctx.closePath();
+      bctx.fill();
     }
-    ctx.restore();
+    bctx.restore();
 
-    // Ambient floating magic bokeh orbs & twinkling 4-point anime star motes
+    // 2. Wooden shelves, grain lines, and brass corner brackets
+    const drawnRows = new Set();
+    for (const box of this.layouts) {
+      const shelfY = Math.round(box.y + box.h + 1);
+      if (drawnRows.has(shelfY)) continue;
+      drawnRows.add(shelfY);
+
+      // Soft cast shadow under shelf
+      bctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
+      roundRect(bctx, 18, shelfY + 9, w - 36, 12, 6);
+      bctx.fill();
+
+      // Bottom beveled dark edge
+      bctx.fillStyle = studio.shelfEdge;
+      roundRect(bctx, 15, shelfY + 7, w - 30, 10, 5);
+      bctx.fill();
+
+      // Main front plank
+      const frontGrad = bctx.createLinearGradient(0, shelfY + 4, 0, shelfY + 15);
+      frontGrad.addColorStop(0, studio.shelfMid);
+      frontGrad.addColorStop(1, studio.shelfFront);
+      bctx.fillStyle = frontGrad;
+      roundRect(bctx, 15, shelfY + 3, w - 30, 12, 5);
+      bctx.fill();
+
+      // Subtle wood grain lines
+      bctx.save();
+      bctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      bctx.lineWidth = 1;
+      bctx.beginPath();
+      bctx.moveTo(40, shelfY + 9);
+      bctx.lineTo(w * 0.42, shelfY + 9);
+      bctx.moveTo(w * 0.56, shelfY + 11);
+      bctx.lineTo(w - 44, shelfY + 11);
+      bctx.stroke();
+      bctx.restore();
+
+      // Sunlit wooden shelf top surface
+      const topGrad = bctx.createLinearGradient(0, shelfY - 1, 0, shelfY + 6);
+      topGrad.addColorStop(0, studio.shelfTop);
+      topGrad.addColorStop(1, studio.shelfMid);
+      bctx.fillStyle = topGrad;
+      roundRect(bctx, 14, shelfY - 1, w - 28, 7, 4);
+      bctx.fill();
+
+      // Crisp specular lip along shelf front edge
+      bctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      roundRect(bctx, 22, shelfY, w - 44, 2, 1);
+      bctx.fill();
+
+      // Brass corner brackets
+      bctx.fillStyle = '#fbbf24';
+      roundRect(bctx, 16, shelfY + 1, 7, 13, 2.5);
+      bctx.fill();
+      roundRect(bctx, w - 23, shelfY + 1, 7, 13, 2.5);
+      bctx.fill();
+    }
+
+    return this._backdropCanvas;
+  }
+
+  _drawAmbientMotes(ctx, w, h, studio, theme, time) {
+    const sparkleColor = theme === 'candy' ? '#fde68a' : '#fef9c3';
     for (let i = 0; i < 14; i++) {
       const bx = ((Math.sin(time * 0.00032 + i * 2.17) + 1) * 0.5) * w;
       const by = ((h - ((time * 0.015 + i * 68) % (h + 32))) + h) % h;
@@ -281,7 +435,7 @@ export class WaterSortRenderer {
         const pulse = 0.45 + 0.55 * Math.sin(time * 0.003 + i * 1.4);
         ctx.save();
         ctx.globalAlpha = 0.22 + pulse * 0.32;
-        ctx.fillStyle = theme === 'candy' ? '#fde68a' : '#fef9c3';
+        ctx.fillStyle = sparkleColor;
         drawFourPointSparkle(ctx, bx, by, 3.5 + (i % 2) * 2.5);
         ctx.fill();
         ctx.restore();
@@ -295,65 +449,286 @@ export class WaterSortRenderer {
     }
   }
 
-  _drawShelves(ctx, w, studio, state, pouringFromMap) {
-    const drawnRows = new Set();
-    for (const box of this.layouts) {
-      const shelfY = Math.round(box.y + box.h + 1);
-      if (drawnRows.has(shelfY)) continue;
-      drawnRows.add(shelfY);
+  _getCausticSprite(colorKey, bottomColor) {
+    let sprite = this._causticCache.get(colorKey);
+    if (sprite) return sprite;
+    const size = 96;
+    const half = size * 0.5;
+    sprite = this._createOffscreenCanvas(size, size);
+    if (!sprite) return null;
+    const cctx = sprite.getContext('2d');
+    const g = cctx.createRadialGradient(half, half, 2, half, half, half);
+    g.addColorStop(0, bottomColor.light);
+    g.addColorStop(0.55, bottomColor.hex);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    cctx.fillStyle = g;
+    cctx.fillRect(0, 0, size, size);
+    this._causticCache.set(colorKey, sprite);
+    return sprite;
+  }
 
-      // Soft cast shadow under shelf
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
-      roundRect(ctx, 18, shelfY + 9, w - 36, 12, 6);
-      ctx.fill();
-
-      // Bottom beveled dark edge
-      ctx.fillStyle = studio.shelfEdge;
-      roundRect(ctx, 15, shelfY + 7, w - 30, 10, 5);
-      ctx.fill();
-
-      // Main front plank
-      const frontGrad = ctx.createLinearGradient(0, shelfY + 4, 0, shelfY + 15);
-      frontGrad.addColorStop(0, studio.shelfMid);
-      frontGrad.addColorStop(1, studio.shelfFront);
-      ctx.fillStyle = frontGrad;
-      roundRect(ctx, 15, shelfY + 3, w - 30, 12, 5);
-      ctx.fill();
-
-      // Subtle wood grain lines
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(40, shelfY + 9);
-      ctx.lineTo(w * 0.42, shelfY + 9);
-      ctx.moveTo(w * 0.56, shelfY + 11);
-      ctx.lineTo(w - 44, shelfY + 11);
-      ctx.stroke();
-      ctx.restore();
-
-      // Sunlit wooden shelf top surface
-      const topGrad = ctx.createLinearGradient(0, shelfY - 1, 0, shelfY + 6);
-      topGrad.addColorStop(0, studio.shelfTop);
-      topGrad.addColorStop(1, studio.shelfMid);
-      ctx.fillStyle = topGrad;
-      roundRect(ctx, 14, shelfY - 1, w - 28, 7, 4);
-      ctx.fill();
-
-      // Crisp specular lip along shelf front edge
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      roundRect(ctx, 22, shelfY, w - 44, 2, 1);
-      ctx.fill();
-
-      // Brass corner brackets
-      ctx.fillStyle = '#fbbf24';
-      roundRect(ctx, 16, shelfY + 1, 7, 13, 2.5);
-      ctx.fill();
-      roundRect(ctx, w - 23, shelfY + 1, 7, 13, 2.5);
-      ctx.fill();
+  _getAuraSprite(kind) {
+    if (kind === 'sky') {
+      if (this._auraSkyCanvas) return this._auraSkyCanvas;
+      const size = 128;
+      const half = size * 0.5;
+      const c = this._createOffscreenCanvas(size, size);
+      if (!c) return null;
+      const gctx = c.getContext('2d');
+      const g = gctx.createRadialGradient(half, half, 8, half, half, half);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.9)');
+      g.addColorStop(0.55, 'rgba(56, 189, 248, 0.35)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, size, size);
+      this._auraSkyCanvas = c;
+      return c;
     }
 
-    // Colored caustic refraction pools on shelf beneath filled bottles
+    if (this._auraGoldCanvas) return this._auraGoldCanvas;
+    const size = 128;
+    const half = size * 0.5;
+    const c = this._createOffscreenCanvas(size, size);
+    if (!c) return null;
+    const gctx = c.getContext('2d');
+    const g = gctx.createRadialGradient(half, half, 6, half, half, half);
+    g.addColorStop(0, 'rgba(254, 240, 138, 1)');
+    g.addColorStop(0.55, 'rgba(251, 191, 36, 0.45)');
+    g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, size, size);
+    this._auraGoldCanvas = c;
+    return c;
+  }
+
+  _getLiquidGrad(ctx, colorKey, w) {
+    if (this._liquidGradW !== w) {
+      this._liquidGradCache.clear();
+      this._liquidGradW = w;
+    }
+    let grad = this._liquidGradCache.get(colorKey);
+    if (grad) return grad;
+
+    const col = POTION_COLORS[colorKey] || {};
+    const cDeep = col.deep || col.hex || '#64748b';
+    const cHex = col.hex || '#94a3b8';
+    const cLight = col.light || '#e2e8f0';
+
+    grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, cHex);
+    grad.addColorStop(0.18, cLight);
+    grad.addColorStop(0.45, cHex);
+    grad.addColorStop(0.84, cHex);
+    grad.addColorStop(1, cDeep);
+    this._liquidGradCache.set(colorKey, grad);
+    return grad;
+  }
+
+  _buildBottleShellCanvas(canvas, w, h, pad, inkColor, selected) {
+    const sctx = canvas.getContext('2d');
+    sctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    sctx.clearRect(0, 0, w + pad * 2, h + pad * 2);
+    sctx.translate(pad, pad);
+
+    const m = this._getBottleMetrics(0, 0, w, h);
+    const layerH = m.innerHeight / BOTTLE_CAPACITY;
+    const wallInset = Math.max(2.4, w * 0.055);
+
+    // Subtle alchemy measurement ticks on right inner wall (clipped to interior)
+    sctx.save();
+    this._tracePotionBottle(sctx, 0, 0, w, h, wallInset);
+    sctx.clip();
+    sctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+    sctx.lineWidth = 1.2;
+    sctx.lineCap = 'round';
+    for (let tIdx = 1; tIdx < BOTTLE_CAPACITY; tIdx++) {
+      const ty = m.innerBottom - tIdx * layerH;
+      sctx.beginPath();
+      sctx.moveTo(w * 0.76, ty);
+      sctx.lineTo(w * 0.86, ty);
+      sctx.stroke();
+    }
+    sctx.restore();
+
+    // Anime Glass Specular Highlights along shoulder & body
+    sctx.save();
+    sctx.lineCap = 'round';
+    sctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    sctx.lineWidth = Math.max(2, w * 0.068);
+    sctx.beginPath();
+    sctx.moveTo(w * 0.16, m.shoulderY + 4);
+    sctx.lineTo(w * 0.16, h - w * 0.44);
+    sctx.stroke();
+
+    // Crisp pill-dot highlight on left shoulder curve
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    sctx.beginPath();
+    sctx.ellipse(w * 0.21, m.shoulderY - h * 0.032, w * 0.04, h * 0.018, -0.55, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Cool secondary rim bounce highlight on right wall
+    sctx.strokeStyle = 'rgba(186, 230, 253, 0.48)';
+    sctx.lineWidth = Math.max(1.2, w * 0.032);
+    sctx.beginPath();
+    sctx.moveTo(w * 0.85, m.shoulderY + 6);
+    sctx.lineTo(w * 0.85, h - w * 0.46);
+    sctx.stroke();
+    sctx.restore();
+
+    // Double-contour anime crystal glass outline
+    sctx.save();
+    sctx.strokeStyle = selected ? '#92400e' : inkColor;
+    sctx.lineWidth = 2.4;
+    this._tracePotionBottle(sctx, 0, 0, w, h, 0);
+    sctx.stroke();
+
+    sctx.strokeStyle = selected ? '#fef08a' : 'rgba(255, 255, 255, 0.86)';
+    sctx.lineWidth = 1.4;
+    this._tracePotionBottle(sctx, 0, 0, w, h, 1.4);
+    sctx.stroke();
+    sctx.restore();
+
+    // Sculpted Flared 3D Glass Lip
+    sctx.save();
+    const lipH = Math.max(6.5, h * 0.052);
+    const lipW = m.lipHalfW * 2;
+    const lipGrad = sctx.createLinearGradient(m.cx - m.lipHalfW, 0, m.cx + m.lipHalfW, 0);
+    lipGrad.addColorStop(0, '#bae6fd');
+    lipGrad.addColorStop(0.32, '#ffffff');
+    lipGrad.addColorStop(0.75, '#e0f2fe');
+    lipGrad.addColorStop(1, '#7dd3fc');
+    sctx.fillStyle = lipGrad;
+    sctx.strokeStyle = selected ? '#92400e' : inkColor;
+    sctx.lineWidth = 1.9;
+    roundRect(sctx, m.cx - m.lipHalfW, m.lipY - lipH * 0.5, lipW, lipH, lipH * 0.5);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    roundRect(sctx, m.cx - m.lipHalfW * 0.72, m.lipY - lipH * 0.34, lipW * 0.46, lipH * 0.28, 2);
+    sctx.fill();
+    sctx.restore();
+
+    // Ornate Golden Neck Collar
+    sctx.save();
+    const collarW = m.neckHalfW * 2.18;
+    const collarH = Math.max(5.5, h * 0.042);
+    const collarY = m.neckBotY - collarH * 0.55;
+    const collarGrad = sctx.createLinearGradient(m.cx - collarW * 0.5, 0, m.cx + collarW * 0.5, 0);
+    collarGrad.addColorStop(0, '#b45309');
+    collarGrad.addColorStop(0.28, '#fef08a');
+    collarGrad.addColorStop(0.6, '#f59e0b');
+    collarGrad.addColorStop(1, '#92400e');
+    sctx.fillStyle = collarGrad;
+    sctx.strokeStyle = '#78350f';
+    sctx.lineWidth = 1.4;
+    roundRect(sctx, m.cx - collarW * 0.5, collarY, collarW, collarH, collarH * 0.45);
+    sctx.fill();
+    sctx.stroke();
+    sctx.restore();
+  }
+
+  _ensureBottleSprites(w, h, inkColor) {
+    const key = `${w}x${h}@${this.dpr}:${inkColor}`;
+    if (
+      this._bottleSpriteKey === key &&
+      this._bottleBackCanvas &&
+      this._bottleShellNormalCanvas &&
+      this._bottleShellSelectedCanvas
+    ) {
+      return;
+    }
+
+    const pad = this._bottleSpritePad;
+    const pw = Math.round((w + pad * 2) * this.dpr);
+    const ph = Math.round((h + pad * 2) * this.dpr);
+
+    this._bottleBackCanvas = this._resizeOffscreenCanvas(this._bottleBackCanvas, pw, ph);
+    this._bottleShellNormalCanvas = this._resizeOffscreenCanvas(this._bottleShellNormalCanvas, pw, ph);
+    this._bottleShellSelectedCanvas = this._resizeOffscreenCanvas(this._bottleShellSelectedCanvas, pw, ph);
+    if (!this._bottleBackCanvas || !this._bottleShellNormalCanvas || !this._bottleShellSelectedCanvas) return;
+
+    this._bottleSpriteKey = key;
+
+    // Back 3D mouth rim cavity + translucent cel-shaded crystal cavity tint
+    const bctx = this._bottleBackCanvas.getContext('2d');
+    bctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    bctx.clearRect(0, 0, w + pad * 2, h + pad * 2);
+    bctx.translate(pad, pad);
+
+    const m = this._getBottleMetrics(0, 0, w, h);
+    bctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    bctx.beginPath();
+    bctx.ellipse(m.cx, m.lipY + 0.5, m.lipHalfW * 0.82, 4.5, 0, 0, Math.PI * 2);
+    bctx.fill();
+
+    bctx.save();
+    const wallInset = Math.max(2.4, w * 0.055);
+    this._tracePotionBottle(bctx, 0, 0, w, h, wallInset);
+    bctx.clip();
+
+    const glassBg = bctx.createLinearGradient(0, 0, w, 0);
+    glassBg.addColorStop(0, 'rgba(224, 242, 254, 0.28)');
+    glassBg.addColorStop(0.28, 'rgba(255, 255, 255, 0.16)');
+    glassBg.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+    glassBg.addColorStop(1, 'rgba(186, 230, 253, 0.22)');
+    bctx.fillStyle = glassBg;
+    bctx.fillRect(0, 0, w, h);
+    bctx.restore();
+
+    this._buildBottleShellCanvas(this._bottleShellNormalCanvas, w, h, pad, inkColor, false);
+    this._buildBottleShellCanvas(this._bottleShellSelectedCanvas, w, h, pad, inkColor, true);
+  }
+
+  _ensureCorkBodySprite(w, h) {
+    const key = `${w}x${h}@${this.dpr}`;
+    if (this._corkSpriteKey === key && this._corkBodyCanvas) return this._corkBodyCanvas;
+    const m = this._getBottleMetrics(0, 0, w, h);
+    const corkPlugW = m.neckHalfW * 1.48;
+    const corkPlugH = Math.max(11, h * 0.09);
+    const pad = 6;
+    const sw = corkPlugW * 1.3 + pad * 2;
+    const sh = corkPlugH + pad * 2 + 6;
+    this._corkBodyCanvas = this._resizeOffscreenCanvas(
+      this._corkBodyCanvas,
+      Math.round(sw * this.dpr),
+      Math.round(sh * this.dpr)
+    );
+    if (!this._corkBodyCanvas) return null;
+    this._corkSpriteKey = key;
+
+    const cctx = this._corkBodyCanvas.getContext('2d');
+    cctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    cctx.clearRect(0, 0, sw, sh);
+
+    const cx = sw * 0.5;
+    const topY = pad + 5;
+    const corkGrad = cctx.createLinearGradient(cx - corkPlugW * 0.5, 0, cx + corkPlugW * 0.5, 0);
+    corkGrad.addColorStop(0, '#d97706');
+    corkGrad.addColorStop(0.35, '#fbbf24');
+    corkGrad.addColorStop(1, '#92400e');
+    cctx.fillStyle = corkGrad;
+    cctx.strokeStyle = '#78350f';
+    cctx.lineWidth = 1.4;
+    cctx.beginPath();
+    cctx.moveTo(cx - corkPlugW * 0.56, topY);
+    cctx.lineTo(cx + corkPlugW * 0.56, topY);
+    cctx.lineTo(cx + corkPlugW * 0.44, topY + corkPlugH);
+    cctx.lineTo(cx - corkPlugW * 0.44, topY + corkPlugH);
+    cctx.closePath();
+    cctx.fill();
+    cctx.stroke();
+
+    // Gold ferrule rim
+    cctx.fillStyle = '#fde047';
+    roundRect(cctx, cx - corkPlugW * 0.65, topY - 4, corkPlugW * 1.3, 6.5, 3);
+    cctx.fill();
+    cctx.stroke();
+
+    return this._corkBodyCanvas;
+  }
+
+  _drawShelfCaustics(ctx, state, pouringFromMap) {
     for (let i = 0; i < state.bottles.length; i++) {
       if (pouringFromMap.has(i)) continue;
       const box = this.layouts[i];
@@ -367,16 +742,11 @@ export class WaterSortRenderer {
       const cx = box.x + box.w * 0.5 + shakeX;
       const cy = box.y + box.h + 2;
       const rx = box.w * (0.44 - liftRatio * 0.1);
+      const sprite = this._getCausticSprite(bottle[0], bottomColor);
+      if (!sprite) continue;
       ctx.save();
       ctx.globalAlpha = 0.26 - liftRatio * 0.14;
-      const caustic = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
-      caustic.addColorStop(0, bottomColor.light);
-      caustic.addColorStop(0.55, bottomColor.hex);
-      caustic.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = caustic;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(sprite, cx - rx, cy - 5.5, rx * 2, 11);
       ctx.restore();
     }
   }
@@ -395,15 +765,32 @@ export class WaterSortRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    const pouringFromMap = new Map();
-    const pouringToMap = new Map();
-    for (const p of state.activePours || []) {
+    const pouringFromMap = this._pouringFromMap;
+    const pouringToMap = this._pouringToMap;
+    pouringFromMap.clear();
+    pouringToMap.clear();
+    const activePours = state.activePours || [];
+    for (let i = 0; i < activePours.length; i++) {
+      const p = activePours[i];
       pouringFromMap.set(p.from, p);
       pouringToMap.set(p.to, p);
     }
 
-    this._drawBackdrop(ctx, w, h, studio, state.theme, time);
-    this._drawShelves(ctx, w, studio, state, pouringFromMap);
+    const backdropCache = this._ensureBackdropCache(w, h, studio, state.theme);
+    if (backdropCache) {
+      ctx.drawImage(backdropCache, 0, 0, w, h);
+    }
+    this._drawAmbientMotes(ctx, w, h, studio, state.theme, time);
+    this._drawShelfCaustics(ctx, state, pouringFromMap);
+
+    const dragAim =
+      this.dragAim &&
+      !state.won &&
+      this.dragAim.fromIdx >= 0 &&
+      this.dragAim.fromIdx < state.bottles.length &&
+      !pouringFromMap.has(this.dragAim.fromIdx)
+        ? this.dragAim
+        : null;
 
     // Hint arc indicator
     if (state.hint && this.layouts[state.hint.from] && this.layouts[state.hint.to]) {
@@ -417,6 +804,7 @@ export class WaterSortRenderer {
       if (!box) continue;
       const anim = state.bottleAnim?.[i] || {};
       const selected = state.selectedIdx === i;
+      const isDragTarget = !!(dragAim && dragAim.validTarget && dragAim.targetIdx === i);
       const shakeX = anim.shake > 0 ? Math.sin(anim.shake * Math.PI * 5) * 6 * anim.shake : 0;
 
       // Grounded contact shadow on wooden shelf
@@ -440,13 +828,16 @@ export class WaterSortRenderer {
       const dstPending = rxPour && !rxPour.finalized;
       if (dstPending) {
         const pourFrac = easeInOutSine(Math.max(0, Math.min(1, (rxPour.progress - 0.24) / 0.52)));
-        drawLayers = [...rxPour.dstBefore];
-        for (let k = 0; k < rxPour.count; k++) drawLayers.push(rxPour.color);
+        const scratch = this._rxLayerScratch;
+        scratch.length = 0;
+        for (let k = 0; k < rxPour.dstBefore.length; k++) scratch.push(rxPour.dstBefore[k]);
+        for (let k = 0; k < rxPour.count; k++) scratch.push(rxPour.color);
+        drawLayers = scratch;
         fillOverride = rxPour.dstStartLen + rxPour.count * pourFrac;
       }
 
       const isComp = !dstPending && isBottleComplete(state.bottles[i]);
-      const hoverBob = selected ? Math.sin(time * 0.0065) * 2.2 : 0;
+      const hoverBob = selected ? Math.sin(time * 0.0065) * 2.2 : isDragTarget ? Math.sin(time * 0.011) * 1.8 - 4 : 0;
 
       ctx.save();
       const pivotX = box.x + box.w * 0.5 + shakeX;
@@ -457,6 +848,7 @@ export class WaterSortRenderer {
 
       this._drawBottle(ctx, drawLayers, 0, 0, box.w, box.h, {
         selected,
+        dragTarget: isDragTarget,
         hinted: state.hint && (state.hint.from === i || state.hint.to === i),
         index: i,
         complete: isComp,
@@ -473,8 +865,13 @@ export class WaterSortRenderer {
     }
 
     // Active pouring bottles + anime liquid stream
-    for (const pour of state.activePours || []) {
+    for (const pour of activePours) {
       this._drawActivePour(ctx, state, pour, time, w, studio.inkColor);
+    }
+
+    // Live drag-aim glowing arc while dragging toward a valid pour target
+    if (dragAim) {
+      this._drawDragAimArc(ctx, state, dragAim, time);
     }
 
     // Starbursts, expanding magic rings, and surface-accurate gravity splash droplets
@@ -632,16 +1029,12 @@ export class WaterSortRenderer {
     const cLight = col.light || '#e2e8f0';
     const cFoam = col.foam || '#ffffff';
 
-    // Anime cel-shaded cylindrical liquid fill (bright left highlight + rich midtone + shaded right edge)
-    const grad = ctx.createLinearGradient(x, lyTop, x + w, lyTop);
-    grad.addColorStop(0, cHex);
-    grad.addColorStop(0.18, cLight);
-    grad.addColorStop(0.45, cHex);
-    grad.addColorStop(0.84, cHex);
-    grad.addColorStop(1, cDeep);
+    // Anime cel-shaded cylindrical liquid fill (cached per colorKey + bottle width)
+    const grad = this._getLiquidGrad(ctx, colorKey, w);
 
     const bleedBot = nextSameColor ? 1.5 : 0.6;
     const isTopLayer = idx === totalVisible - 1;
+    const step = Math.max(4, Math.round(w / 10));
 
     if (isTopLayer && waveAmp > 0.02 && Math.abs(tiltAngle) < 0.08) {
       const amp = waveAmp * 4.4;
@@ -651,10 +1044,11 @@ export class WaterSortRenderer {
       ctx.moveTo(x - 10, lyBottom + bleedBot);
       ctx.lineTo(x + w + 10, lyBottom + bleedBot);
       ctx.lineTo(x + w + 10, lyTop);
-      for (let sx = x + w; sx >= x; sx -= 4) {
+      for (let sx = x + w; sx >= x; sx -= step) {
         const wy = lyTop - 1.2 + Math.sin((sx - x) * 0.13 - wavePhase * 0.85 + 1.4) * amp * 0.7;
         ctx.lineTo(sx, wy);
       }
+      ctx.lineTo(x, lyTop - 1.2 + Math.sin(-wavePhase * 0.85 + 1.4) * amp * 0.7);
       ctx.closePath();
       ctx.fill();
 
@@ -664,10 +1058,11 @@ export class WaterSortRenderer {
       ctx.moveTo(x - 10, lyBottom + bleedBot);
       ctx.lineTo(x + w + 10, lyBottom + bleedBot);
       ctx.lineTo(x + w + 10, lyTop);
-      for (let sx = x + w; sx >= x; sx -= 4) {
+      for (let sx = x + w; sx >= x; sx -= step) {
         const wy = lyTop + Math.sin((sx - x) * 0.14 + wavePhase) * amp;
         ctx.lineTo(sx, wy);
       }
+      ctx.lineTo(x, lyTop + Math.sin(wavePhase) * amp);
       ctx.closePath();
       ctx.fill();
 
@@ -676,16 +1071,19 @@ export class WaterSortRenderer {
       ctx.strokeStyle = cFoam;
       ctx.lineWidth = 2.1;
       ctx.beginPath();
-      for (let sx = x; sx <= x + w; sx += 4) {
+      for (let sx = x; sx <= x + w; sx += step) {
         const wy = lyTop + Math.sin((sx - x) * 0.14 + wavePhase) * amp;
         if (sx === x) ctx.moveTo(sx, wy);
         else ctx.lineTo(sx, wy);
       }
+      ctx.lineTo(x + w, lyTop + Math.sin(w * 0.14 + wavePhase) * amp);
       ctx.stroke();
       ctx.restore();
     } else {
+      const tiltCrestPad = isTopLayer && Math.abs(tiltAngle) > 0.01 ? Math.abs(Math.sin(tiltAngle)) * w * 0.75 + 12 : 0.6;
+      const drawTop = lyTop - tiltCrestPad;
       ctx.fillStyle = grad;
-      ctx.fillRect(x - w * 0.6, lyTop - 0.6, w * 2.2, lyBottom - lyTop + bleedBot + 0.6);
+      ctx.fillRect(x - w * 0.6, drawTop, w * 2.2, lyBottom - drawTop + bleedBot);
     }
 
     // Crisp translucent separator line between distinct potion colors
@@ -731,19 +1129,21 @@ export class WaterSortRenderer {
     const layerH = m.innerHeight / BOTTLE_CAPACITY;
     const currentTopY = m.innerBottom - fillHeight * layerH;
 
+    this._ensureBottleSprites(w, h, inkColor);
+
     ctx.save();
 
-    // 1. Magic Aura & Selection / Hint Glow
+    // 1. Magic Aura & Selection / Hint / Drag-Target Glow (using cached radial aura sprites)
     if (opts.complete || opts.glow > 0) {
       const gAlpha = opts.complete ? 0.34 + (opts.glow || 0) * 0.25 : (opts.glow || 0) * 0.32;
-      const g = ctx.createRadialGradient(m.cx, y + h * 0.56, w * 0.1, m.cx, y + h * 0.56, w * 0.98);
-      g.addColorStop(0, `rgba(254, 240, 138, ${gAlpha})`);
-      g.addColorStop(0.55, `rgba(251, 191, 36, ${gAlpha * 0.45})`);
-      g.addColorStop(1, 'rgba(253, 224, 71, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(m.cx, y + h * 0.56, w * 0.98, 0, Math.PI * 2);
-      ctx.fill();
+      const goldAura = this._getAuraSprite('gold');
+      if (goldAura) {
+        const auraR = w * 0.98;
+        ctx.save();
+        ctx.globalAlpha = gAlpha;
+        ctx.drawImage(goldAura, m.cx - auraR, y + h * 0.56 - auraR, auraR * 2, auraR * 2);
+        ctx.restore();
+      }
 
       // Twinkling anime shoulder sparkles on completed bottles
       if (opts.complete) {
@@ -761,55 +1161,60 @@ export class WaterSortRenderer {
       }
     }
 
-    if (opts.selected || opts.hinted) {
-      const pulse = 0.72 + 0.28 * Math.sin(time * 0.008);
-      const auraColor = opts.selected ? `rgba(254, 240, 138, ${0.28 * pulse})` : `rgba(56, 189, 248, ${0.28 * pulse})`;
-      const aura = ctx.createRadialGradient(m.cx, y + h * 0.55, w * 0.15, m.cx, y + h * 0.55, w * 0.88);
-      aura.addColorStop(0, auraColor);
-      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(m.cx, y + h * 0.55, w * 0.88, 0, Math.PI * 2);
-      ctx.fill();
+    if (opts.selected || opts.hinted || opts.dragTarget) {
+      const pulse = 0.72 + 0.28 * Math.sin(time * (opts.dragTarget ? 0.012 : 0.008));
+      const auraSprite = this._getAuraSprite(opts.selected ? 'gold' : 'sky');
+      if (auraSprite) {
+        const auraR = w * (opts.dragTarget ? 0.96 : 0.88);
+        ctx.save();
+        ctx.globalAlpha = (opts.dragTarget ? 0.42 : 0.32) * pulse;
+        ctx.drawImage(auraSprite, m.cx - auraR, y + h * 0.55 - auraR, auraR * 2, auraR * 2);
+        ctx.restore();
+      }
 
       ctx.save();
-      ctx.strokeStyle = opts.selected ? '#fde047' : '#38bdf8';
-      ctx.lineWidth = 4.2;
-      ctx.globalAlpha = 0.85 * pulse;
+      ctx.strokeStyle = opts.selected ? '#fde047' : opts.dragTarget ? '#67e8f9' : '#38bdf8';
+      ctx.lineWidth = opts.dragTarget ? 4.8 : 4.2;
+      ctx.globalAlpha = (opts.dragTarget ? 0.95 : 0.85) * pulse;
       this._tracePotionBottle(ctx, x, y, w, h, -2.5);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Back 3D mouth rim cavity
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(m.cx, m.lipY + 0.5, m.lipHalfW * 0.82, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 2. Pre-baked Back 3D mouth rim cavity + crystal cavity tint
+    const pad = this._bottleSpritePad;
+    if (this._bottleBackCanvas) {
+      ctx.drawImage(this._bottleBackCanvas, x - pad, y - pad, w + pad * 2, h + pad * 2);
+    }
 
-    // 3. Interior Crystal Glass Cavity
+    // 3. Interior Liquid + Thick Crystal Base Foot Lens
     ctx.save();
     const wallInset = Math.max(2.4, w * 0.055);
     this._tracePotionBottle(ctx, x, y, w, h, wallInset);
     ctx.clip();
 
-    // Translucent cel-shaded crystal cavity tint
-    const glassBg = ctx.createLinearGradient(x, y, x + w, y);
-    glassBg.addColorStop(0, 'rgba(224, 242, 254, 0.28)');
-    glassBg.addColorStop(0.28, 'rgba(255, 255, 255, 0.16)');
-    glassBg.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
-    glassBg.addColorStop(1, 'rgba(186, 230, 253, 0.22)');
-    ctx.fillStyle = glassBg;
-    ctx.fillRect(x, y, w, h);
-
-    // Gravity-level liquid clip when tilted
+    // Gravity-level liquid clip when tilted (with live sloshing surface wave)
     ctx.save();
     if (Math.abs(tiltAngle) > 0.01 && fillHeight > 0.01) {
       ctx.translate(m.cx, currentTopY);
       ctx.rotate(-tiltAngle);
       ctx.beginPath();
-      ctx.rect(-w * 2.5, 0, w * 5, h * 3);
+      if (waveAmp > 0.02) {
+        const halfSpan = w * 1.5;
+        const step = Math.max(4, Math.round(w / 10));
+        ctx.moveTo(-w * 2.5, h * 3);
+        ctx.lineTo(w * 2.5, h * 3);
+        ctx.lineTo(w * 2.5, computeTiltedSloshY(halfSpan, waveAmp, wavePhase));
+        for (let sx = halfSpan; sx >= -halfSpan; sx -= step) {
+          ctx.lineTo(sx, computeTiltedSloshY(sx, waveAmp, wavePhase));
+        }
+        ctx.lineTo(-w * 2.5, computeTiltedSloshY(-halfSpan, waveAmp, wavePhase));
+      } else {
+        ctx.rect(-w * 2.5, 0, w * 5, h * 3);
+      }
+      ctx.closePath();
       ctx.clip();
+      ctx.rotate(tiltAngle);
       ctx.translate(-m.cx, -currentTopY);
     }
 
@@ -831,18 +1236,34 @@ export class WaterSortRenderer {
       });
     }
 
-    // Glowing elliptical top liquid meniscus disk (upright or low-wave)
+    // Glowing top liquid meniscus (sloshing curve when tilted with wave, flat ribbon/ellipse otherwise)
     if (fillHeight > 0.06) {
       const topColorKey = bottle[Math.min(totalVisible - 1, bottle.length - 1)];
       const foamCol = POTION_COLORS[topColorKey]?.foam || 'rgba(255, 255, 255, 0.72)';
       if (Math.abs(tiltAngle) > 0.05) {
-        // Gravity-aligned meniscus ribbon when tilting
         ctx.save();
         ctx.translate(m.cx, currentTopY);
         ctx.rotate(-tiltAngle);
-        ctx.fillStyle = foamCol;
-        ctx.globalAlpha = 0.72;
-        ctx.fillRect(-w * 1.4, -1.5, w * 2.8, 3.6);
+        if (waveAmp > 0.02) {
+          const halfSpan = w * 1.4;
+          const step = Math.max(4, Math.round(w / 10));
+          ctx.strokeStyle = foamCol;
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = 0.88;
+          ctx.beginPath();
+          for (let sx = -halfSpan; sx <= halfSpan; sx += step) {
+            const sy = computeTiltedSloshY(sx, waveAmp, wavePhase);
+            if (sx === -halfSpan) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.lineTo(halfSpan, computeTiltedSloshY(halfSpan, waveAmp, wavePhase));
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = foamCol;
+          ctx.globalAlpha = 0.72;
+          ctx.fillRect(-w * 1.4, -1.5, w * 2.8, 3.6);
+        }
         ctx.restore();
       } else if (waveAmp <= 0.02) {
         const surfRx = fillHeight > BOTTLE_CAPACITY - 0.15 ? m.neckHalfW * 0.92 : w * 0.41;
@@ -870,99 +1291,17 @@ export class WaterSortRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Subtle alchemy measurement ticks on right inner wall
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-    ctx.lineWidth = 1.2;
-    ctx.lineCap = 'round';
-    for (let tIdx = 1; tIdx < BOTTLE_CAPACITY; tIdx++) {
-      const ty = m.innerBottom - tIdx * layerH;
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.76, ty);
-      ctx.lineTo(x + w * 0.86, ty);
-      ctx.stroke();
-    }
-    ctx.restore();
-
     ctx.restore(); // end glass interior clip
 
-    // 5. Anime Glass Specular Highlights along shoulder & body
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = Math.max(2, w * 0.068);
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.16, m.shoulderY + 4);
-    ctx.lineTo(x + w * 0.16, y + h - w * 0.44);
-    ctx.stroke();
-
-    // Crisp pill-dot highlight on left shoulder curve
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.beginPath();
-    ctx.ellipse(x + w * 0.21, m.shoulderY - h * 0.032, w * 0.04, h * 0.018, -0.55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cool secondary rim bounce highlight on right wall
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.48)';
-    ctx.lineWidth = Math.max(1.2, w * 0.032);
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.85, m.shoulderY + 6);
-    ctx.lineTo(x + w * 0.85, y + h - w * 0.46);
-    ctx.stroke();
-    ctx.restore();
-
-    // 6. Double-contour anime crystal glass outline
-    ctx.save();
-    ctx.strokeStyle = opts.selected ? '#92400e' : inkColor;
-    ctx.lineWidth = 2.4;
-    this._tracePotionBottle(ctx, x, y, w, h, 0);
-    ctx.stroke();
-
-    ctx.strokeStyle = opts.selected ? '#fef08a' : 'rgba(255, 255, 255, 0.86)';
-    ctx.lineWidth = 1.4;
-    this._tracePotionBottle(ctx, x, y, w, h, 1.4);
-    ctx.stroke();
-    ctx.restore();
-
-    // 7. Sculpted Flared 3D Glass Lip
-    ctx.save();
-    const lipH = Math.max(6.5, h * 0.052);
-    const lipW = m.lipHalfW * 2;
-    const lipGrad = ctx.createLinearGradient(m.cx - m.lipHalfW, 0, m.cx + m.lipHalfW, 0);
-    lipGrad.addColorStop(0, '#bae6fd');
-    lipGrad.addColorStop(0.32, '#ffffff');
-    lipGrad.addColorStop(0.75, '#e0f2fe');
-    lipGrad.addColorStop(1, '#7dd3fc');
-    ctx.fillStyle = lipGrad;
-    ctx.strokeStyle = opts.selected ? '#92400e' : inkColor;
-    ctx.lineWidth = 1.9;
-    roundRect(ctx, m.cx - m.lipHalfW, m.lipY - lipH * 0.5, lipW, lipH, lipH * 0.5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    roundRect(ctx, m.cx - m.lipHalfW * 0.72, m.lipY - lipH * 0.34, lipW * 0.46, lipH * 0.28, 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 8. Ornate Golden Neck Collar & Swinging Charm
-    ctx.save();
-    const collarW = m.neckHalfW * 2.18;
-    const collarH = Math.max(5.5, h * 0.042);
-    const collarY = m.neckBotY - collarH * 0.55;
-    const collarGrad = ctx.createLinearGradient(m.cx - collarW * 0.5, 0, m.cx + collarW * 0.5, 0);
-    collarGrad.addColorStop(0, '#b45309');
-    collarGrad.addColorStop(0.28, '#fef08a');
-    collarGrad.addColorStop(0.6, '#f59e0b');
-    collarGrad.addColorStop(1, '#92400e');
-    ctx.fillStyle = collarGrad;
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 1.4;
-    roundRect(ctx, m.cx - collarW * 0.5, collarY, collarW, collarH, collarH * 0.45);
-    ctx.fill();
-    ctx.stroke();
+    // 5-8. Pre-baked Crystal Glass Shell Sprite (ticks, speculars, double outline, flared lip, gold collar)
+    const shellSprite = opts.selected ? this._bottleShellSelectedCanvas : this._bottleShellNormalCanvas;
+    if (shellSprite) {
+      ctx.drawImage(shellSprite, x - pad, y - pad, w + pad * 2, h + pad * 2);
+    }
 
     // Suspended swinging charm on the neck ring
+    const collarH = Math.max(5.5, h * 0.042);
+    const collarY = m.neckBotY - collarH * 0.55;
     const charmAnchorX = m.cx;
     const charmAnchorY = collarY + collarH * 0.85;
     const charmLen = Math.max(6, h * 0.048);
@@ -985,7 +1324,6 @@ export class WaterSortRenderer {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    ctx.restore();
 
     // 9. Jewel-Crowned Cork Stopper when complete
     const corkP = opts.corkProgress ?? (opts.complete ? 1 : 0);
@@ -999,28 +1337,13 @@ export class WaterSortRenderer {
       ctx.save();
       ctx.globalAlpha = Math.min(1, corkP * 2);
 
-      // Tapered warm cork plug with cel shadow
-      const corkGrad = ctx.createLinearGradient(m.cx - corkPlugW * 0.5, 0, m.cx + corkPlugW * 0.5, 0);
-      corkGrad.addColorStop(0, '#d97706');
-      corkGrad.addColorStop(0.35, '#fbbf24');
-      corkGrad.addColorStop(1, '#92400e');
-      ctx.fillStyle = corkGrad;
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(m.cx - corkPlugW * 0.56, corkTopY);
-      ctx.lineTo(m.cx + corkPlugW * 0.56, corkTopY);
-      ctx.lineTo(m.cx + corkPlugW * 0.44, corkTopY + corkPlugH);
-      ctx.lineTo(m.cx - corkPlugW * 0.44, corkTopY + corkPlugH);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Gold ferrule rim
-      ctx.fillStyle = '#fde047';
-      roundRect(ctx, m.cx - corkPlugW * 0.65, corkTopY - 4, corkPlugW * 1.3, 6.5, 3);
-      ctx.fill();
-      ctx.stroke();
+      const corkSprite = this._ensureCorkBodySprite(w, h);
+      if (corkSprite) {
+        const corkPad = 6;
+        const sw = corkPlugW * 1.3 + corkPad * 2;
+        const sh = corkPlugH + corkPad * 2 + 6;
+        ctx.drawImage(corkSprite, m.cx - sw * 0.5, corkTopY - (corkPad + 5), sw, sh);
+      }
 
       // Faceted cut-crystal jewel crown tinted with potion hue
       const gemCy = corkTopY - 9;
@@ -1212,14 +1535,17 @@ export class WaterSortRenderer {
       ctx.restore();
     }
 
+    const srcAnim = state.bottleAnim?.[pour.from];
     ctx.save();
     ctx.translate(curPivotX, curPivotY);
     ctx.rotate(tiltAngle);
-    this._drawBottle(ctx, pour.srcBefore, -pivotRelX, -pivotRelY, fromBox.w, fromBox.h, {
+    ctx.translate(-pivotRelX, -pivotRelY);
+    this._drawBottle(ctx, pour.srcBefore, 0, 0, fromBox.w, fromBox.h, {
       tiltAngle,
       fillHeight: visualSrcFill,
-      waveAmp: 0,
-      charmSwing: state.bottleAnim?.[pour.from]?.charmSwing || 0,
+      waveAmp: Math.max(0.5, srcAnim?.waveAmp || 0),
+      wavePhase: srcAnim?.wavePhase || time * 0.008,
+      charmSwing: srcAnim?.charmSwing || 0,
       inkColor,
       time
     });
@@ -1232,7 +1558,7 @@ export class WaterSortRenderer {
     const dx = dstBox.x + dstBox.w * 0.5;
     const dy = dstBox.y - 12;
     const mx = (sx + dx) * 0.5;
-    const my = Math.min(sy, dy) - 34 - Math.sin(time * 0.008) * 4;
+    const my = Math.max(14, Math.min(sy, dy) - 34 - Math.sin(time * 0.008) * 4);
 
     ctx.save();
     // Outer soft sky glow
@@ -1263,6 +1589,75 @@ export class WaterSortRenderer {
     drawStarShape(ctx, dx, dy, 8 * pulse, 3.8 * pulse, 5);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawDragAimArc(ctx, state, dragAim, time) {
+    const srcBox = this.layouts[dragAim.fromIdx];
+    const srcBottle = state.bottles[dragAim.fromIdx];
+    if (!srcBox || !srcBottle || srcBottle.length === 0) return;
+
+    const srcAnim = state.bottleAnim?.[dragAim.fromIdx] || {};
+    const sx = srcBox.x + srcBox.w * 0.5;
+    const sy = srcBox.y + (srcAnim.lift || 0) - 8;
+
+    const dstBox = dragAim.validTarget ? this.layouts[dragAim.targetIdx] : null;
+    const ex = dstBox ? dstBox.x + dstBox.w * 0.5 : dragAim.x;
+    const ey = dstBox ? dstBox.y - 12 : dragAim.y;
+
+    const dist = Math.hypot(ex - sx, ey - sy);
+    if (dist < 10) return;
+
+    const mx = (sx + ex) * 0.5;
+    const my = Math.max(14, Math.min(sy, ey) - Math.max(26, Math.min(64, dist * 0.24)));
+
+    const topKey = srcBottle[srcBottle.length - 1];
+    const col = POTION_COLORS[topKey] || {};
+    const coreColor = dragAim.validTarget ? col.light || '#fde047' : 'rgba(224, 242, 254, 0.78)';
+    const glowColor = dragAim.validTarget ? col.hex || '#38bdf8' : 'rgba(125, 211, 252, 0.35)';
+
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // Outer luminous glow arc
+    ctx.strokeStyle = glowColor;
+    ctx.globalAlpha = dragAim.validTarget ? 0.45 : 0.26;
+    ctx.lineWidth = dragAim.validTarget ? 9 : 6.5;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.stroke();
+
+    // Animated flowing guide stream
+    ctx.strokeStyle = coreColor;
+    ctx.globalAlpha = dragAim.validTarget ? 0.95 : 0.72;
+    ctx.lineWidth = dragAim.validTarget ? 3.8 : 2.8;
+    ctx.setLineDash([10, 7]);
+    ctx.lineDashOffset = -(time * 0.055);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Target reticle / magic droplet endpoint
+    if (dragAim.validTarget) {
+      const pulse = 1 + Math.sin(time * 0.012) * 0.18;
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = col.foam || '#fef08a';
+      ctx.strokeStyle = col.deep || '#0369a1';
+      ctx.lineWidth = 1.5;
+      drawStarShape(ctx, ex, ey, 8.5 * pulse, 4.0 * pulse, 5);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = col.light || '#bae6fd';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 }

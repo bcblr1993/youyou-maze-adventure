@@ -6,13 +6,63 @@ export class ParkingEngine {
   constructor(onEvent = () => {}) {
     this.onEvent = onEvent;
     this.state = null;
+    this._evalToken = 0;
+    this._evalRafId = null;
+    this._evalTimerId = null;
   }
 
   emit(type, payload = {}) {
     this.onEvent(type, payload);
   }
 
+  _cancelDeferredOptimalEval() {
+    this._evalToken += 1;
+    if (this._evalRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this._evalRafId);
+      this._evalRafId = null;
+    }
+    if (this._evalTimerId !== null) {
+      clearTimeout(this._evalTimerId);
+      this._evalTimerId = null;
+    }
+  }
+
+  _scheduleOptimalEval(onSolved) {
+    this._cancelDeferredOptimalEval();
+    const stateRef = this.state;
+    if (!stateRef || stateRef.won) return;
+    const token = this._evalToken;
+
+    const run = () => {
+      this._evalTimerId = null;
+      if (token !== this._evalToken || this.state !== stateRef || stateRef.won) return;
+      const solved = solveParking(stateRef.cars, 5000);
+      if (token !== this._evalToken || this.state !== stateRef || stateRef.won) return;
+      if (solved.solvable) {
+        onSolved(solved, stateRef);
+      }
+    };
+
+    const enqueueTimeout = () => {
+      this._evalTimerId = setTimeout(run, 0);
+      if (this._evalTimerId && typeof this._evalTimerId.unref === 'function') {
+        this._evalTimerId.unref();
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function') {
+      this._evalRafId = requestAnimationFrame(() => {
+        this._evalRafId = null;
+        if (token !== this._evalToken || this.state !== stateRef || stateRef.won) return;
+        enqueueTimeout();
+      });
+    } else {
+      enqueueTimeout();
+    }
+  }
+
   loadLevel(levelDef, opts = {}) {
+    this._cancelDeferredOptimalEval();
     const cars = levelDef.cars.map((c) => ({
       ...c,
       vx: c.c,
@@ -45,6 +95,7 @@ export class ParkingEngine {
       honkTimer: 0,
       bumpedCarId: null,
       bumpedTimer: 0,
+      draggingCarId: null,
       rubberCarId: null,
       rubberOffset: 0,
       particles: [],
@@ -75,13 +126,28 @@ export class ParkingEngine {
     return getCarBounds(s.cars, idx);
   }
 
+  startDrag(carId) {
+    const s = this.state;
+    if (!s || s.won || s.exiting || s.airliftAnim) return false;
+    const car = s.cars.find((c) => c.id === carId);
+    if (!car) return false;
+    s.draggingCarId = carId;
+    return true;
+  }
+
+  endDrag() {
+    this.clearDragVisual();
+  }
+
   setDragVisualPos(carId, pos, rubberOffset = 0) {
     const s = this.state;
     if (!s || s.won) return;
     const car = s.cars.find((c) => c.id === carId);
     if (!car) return;
-    if (car.dir === 'h') car.vx = pos;
-    else car.vy = pos;
+    s.draggingCarId = carId;
+    const visualPos = pos + rubberOffset;
+    if (car.dir === 'h') car.vx = visualPos;
+    else car.vy = visualPos;
     s.rubberCarId = rubberOffset !== 0 ? carId : null;
     s.rubberOffset = rubberOffset;
   }
@@ -89,6 +155,7 @@ export class ParkingEngine {
   clearDragVisual() {
     const s = this.state;
     if (!s) return;
+    s.draggingCarId = null;
     s.rubberCarId = null;
     s.rubberOffset = 0;
   }
@@ -116,12 +183,11 @@ export class ParkingEngine {
     const clamped = Math.max(bounds.minPos, Math.min(bounds.maxPos, Math.round(targetPos)));
     const curPos = car.dir === 'h' ? car.c : car.r;
 
+    s.draggingCarId = null;
     s.rubberCarId = null;
     s.rubberOffset = 0;
 
     if (clamped === curPos) {
-      car.vx = car.c;
-      car.vy = car.r;
       return false;
     }
 
@@ -133,10 +199,8 @@ export class ParkingEngine {
     this._spawnSkidMark(car, curPos, clamped);
     if (car.dir === 'h') {
       car.c = clamped;
-      car.vx = clamped;
     } else {
       car.r = clamped;
-      car.vy = clamped;
     }
 
     this._spawnDustPuffs(car, Math.sign(clamped - curPos));
@@ -145,6 +209,8 @@ export class ParkingEngine {
     s.hintTimer = 0;
 
     if (car.id === 'hero' && car.c === 4) {
+      this._cancelDeferredOptimalEval();
+      car.vx = 4;
       s.exiting = true;
       s.won = true;
       s.exitClear = true;
@@ -163,22 +229,21 @@ export class ParkingEngine {
       this._spawnPopup(5.1, 2.1, '🟢 出口畅通啦！', '#065f46', '#bbf7d0');
     }
 
-    const solved = solveParking(s.cars, 5000);
-    if (solved.solvable) {
+    this._scheduleOptimalEval((solved, stateRef) => {
       if (solved.minMoves < prevOptimal) {
-        s.streak += 1;
-        if (s.streak >= 2) {
-          this.emit('sfx', { name: 'comboChime', arg: s.streak });
+        stateRef.streak += 1;
+        if (stateRef.streak >= 2) {
+          this.emit('sfx', { name: 'comboChime', arg: stateRef.streak });
           const cx = car.c + (car.dir === 'h' ? car.len * 0.5 : 0.5);
           const cy = car.r - 0.15;
-          const label = s.streak >= 4 ? `👑 ${s.streak}连大师!` : s.streak === 3 ? '🔥 3连神操作!' : '✨ 2连好棋!';
+          const label = stateRef.streak >= 4 ? `👑 ${stateRef.streak}连大师!` : stateRef.streak === 3 ? '🔥 3连神操作!' : '✨ 2连好棋!';
           this._spawnPopup(cx, cy, label, '#78350f', '#fde047');
         }
       } else if (solved.minMoves > prevOptimal) {
-        s.streak = 0;
+        stateRef.streak = 0;
       }
-      s.optimalLeft = solved.minMoves;
-    }
+      stateRef.optimalLeft = solved.minMoves;
+    });
 
     this.emit('sfx', { name: 'carSlide', arg: [dist, s.streak] });
     this.emit('hud');
@@ -284,6 +349,10 @@ export class ParkingEngine {
   undo() {
     const s = this.state;
     if (!s || s.won || s.exiting || s.airliftAnim || s.history.length === 0) return false;
+    this._cancelDeferredOptimalEval();
+    s.draggingCarId = null;
+    s.rubberCarId = null;
+    s.rubberOffset = 0;
     const prev = s.history.pop();
     const existingById = new Map(s.cars.map((c) => [c.id, c]));
     s.cars = prev.cars.map((snap) => {
@@ -422,7 +491,7 @@ export class ParkingEngine {
         s.exitProgress = Math.min(1, s.exitProgress + dt * 1.45);
         car.vx = car.c + s.exitProgress * 2.9;
         car.vy = car.r;
-      } else {
+      } else if (s.draggingCarId !== car.id) {
         const rubX = s.rubberCarId === car.id && car.dir === 'h' ? s.rubberOffset : 0;
         const rubY = s.rubberCarId === car.id && car.dir === 'v' ? s.rubberOffset : 0;
         car.vx += (car.c + rubX - car.vx) * lerpRate;
@@ -450,8 +519,9 @@ export class ParkingEngine {
         s.hintTimer = 0;
         const wasClear = s.exitClear;
         s.exitClear = isHeroExitClear(s.cars);
-        const solved = solveParking(s.cars, 5000);
-        if (solved.solvable) s.optimalLeft = solved.minMoves;
+        this._scheduleOptimalEval((solved, stateRef) => {
+          stateRef.optimalLeft = solved.minMoves;
+        });
         const snap = anim.carSnapshot;
         const cx = snap.c + (snap.dir === 'h' ? snap.len * 0.5 : 0.5);
         this._spawnPopup(cx, snap.r + 0.1, '🚁 吊走啦!', '#0c4a6e', '#bae6fd');

@@ -9,12 +9,48 @@ import {
   solveWaterSort
 } from './waterSortSolver.js';
 
+function stepHarmonicSpring(value, velocity, target, stiffness, damping, dt, snapPos = 1e-4, snapVel = 1e-3) {
+  if (dt <= 0) return [value, velocity];
+  const disp = value - target;
+  if (Math.abs(disp) <= snapPos && Math.abs(velocity) <= snapVel) {
+    return [target, 0];
+  }
+
+  const gamma = damping * 0.5;
+  const omega0Sq = stiffness;
+  const disc = omega0Sq - gamma * gamma;
+
+  let nextDisp;
+  let nextVel;
+  if (disc > 1e-6) {
+    // Closed-form underdamped oscillator so 60Hz and 120Hz steps settle identically
+    const omegaD = Math.sqrt(disc);
+    const decay = Math.exp(-gamma * dt);
+    const cosD = Math.cos(omegaD * dt);
+    const sinD = Math.sin(omegaD * dt);
+    const coeffB = (velocity + gamma * disp) / omegaD;
+    nextDisp = decay * (disp * cosD + coeffB * sinD);
+    nextVel = decay * (velocity * cosD - ((gamma * velocity + omega0Sq * disp) / omegaD) * sinD);
+  } else {
+    const exp = Math.exp(-gamma * dt);
+    nextDisp = (disp + (velocity + gamma * disp) * dt) * exp;
+    nextVel = (velocity - gamma * (velocity + gamma * disp) * dt) * exp;
+  }
+
+  if (Math.abs(nextDisp) <= snapPos && Math.abs(nextVel) <= snapVel) {
+    return [target, 0];
+  }
+  return [target + nextDisp, nextVel];
+}
+
 function createBottleAnim(index, complete) {
   return {
     lift: 0,
     liftVel: 0,
     scaleX: 1,
+    scaleXVel: 0,
     scaleY: 1,
+    scaleYVel: 0,
     shake: 0,
     waveAmp: 0,
     wavePhase: index * 1.15,
@@ -392,16 +428,16 @@ export class WaterSortEngine {
     for (let i = 0; i < s.bottleAnim.length; i++) {
       const a = s.bottleAnim[i];
       const targetLift = s.selectedIdx === i ? -20 : 0;
-      a.lift += (targetLift - a.lift) * Math.min(1, dt * 16);
+      [a.lift, a.liftVel] = stepHarmonicSpring(a.lift, a.liftVel, targetLift, 576, 26.88, dt, 1e-3, 1e-2);
+      [a.scaleX, a.scaleXVel] = stepHarmonicSpring(a.scaleX, a.scaleXVel, 1, 484, 19.8, dt, 1e-4, 1e-3);
+      [a.scaleY, a.scaleYVel] = stepHarmonicSpring(a.scaleY, a.scaleYVel, 1, 484, 19.8, dt, 1e-4, 1e-3);
 
-      a.scaleX += (1 - a.scaleX) * Math.min(1, dt * 14);
-      a.scaleY += (1 - a.scaleY) * Math.min(1, dt * 14);
       a.shake = Math.max(0, a.shake - dt * 3.8);
       a.waveAmp = Math.max(0, a.waveAmp - dt * 1.6);
       a.wavePhase += dt * 7.5;
       a.glow = Math.max(0, a.glow - dt * 0.7);
-      a.charmVel += (-42 * a.charmSwing - 6.5 * a.charmVel) * dt;
-      a.charmSwing = Math.max(-0.85, Math.min(0.85, a.charmSwing + a.charmVel * dt));
+      [a.charmSwing, a.charmVel] = stepHarmonicSpring(a.charmSwing, a.charmVel, 0, 42, 6.5, dt, 1e-4, 1e-3);
+      a.charmSwing = Math.max(-0.85, Math.min(0.85, a.charmSwing));
 
       if (a.corkProgress > 0 && a.corkProgress < 1) {
         a.corkProgress = Math.min(1, a.corkProgress + dt * 2.8);
@@ -411,6 +447,12 @@ export class WaterSortEngine {
     for (let i = s.activePours.length - 1; i >= 0; i--) {
       const p = s.activePours[i];
       p.progress = Math.min(1, p.progress + dt / p.duration);
+
+      const srcAnim = s.bottleAnim[p.from];
+      if (srcAnim) {
+        const pourSlosh = p.progress < 0.78 ? 0.65 + 0.25 * Math.sin(p.progress * Math.PI) : 0.45;
+        srcAnim.waveAmp = Math.max(srcAnim.waveAmp, pourSlosh);
+      }
 
       if (p.progress >= 0.24 && p.progress <= 0.76) {
         const dstAnim = s.bottleAnim[p.to];

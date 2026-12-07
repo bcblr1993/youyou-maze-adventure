@@ -81,58 +81,101 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch { /* ignore */ }
   };
 
+  const restUiCache = {
+    pillVariant: null,
+    pillStr: null,
+    isResting: null,
+    countdownStr: null,
+    restPct: null,
+    tipStr: null,
+    statusStr: null,
+    hideUnlock: null
+  };
+
   const renderRestUI = (snap) => {
     const pill = document.getElementById('btn-rest-guard-pill');
     const pillText = document.getElementById('rest-pill-text');
     if (pill && pillText) {
-      pill.classList.remove('rest-guard-pill--warning', 'rest-guard-pill--off');
+      let pillVariant = 'normal';
+      let pillStr = '';
       if (!snap.enabled) {
-        pill.classList.add('rest-guard-pill--off');
-        pillText.textContent = '🌙 护眼定时已关闭 · 点击设置';
+        pillVariant = 'off';
+        pillStr = '🌙 护眼定时已关闭 · 点击设置';
       } else if (snap.status === 'resting') {
-        pill.classList.add('rest-guard-pill--warning');
-        pillText.textContent = `🌙 休息中 · 还剩 ${RestGuard.formatTime(snap.restRemainingSec)}`;
+        pillVariant = 'warning';
+        pillStr = `🌙 休息中 · 还剩 ${RestGuard.formatTime(snap.restRemainingSec)}`;
       } else {
-        if (snap.remainingSec <= 120) pill.classList.add('rest-guard-pill--warning');
-        pillText.textContent = `🛡️ 护眼中 · 剩余 ${RestGuard.formatTime(snap.remainingSec)}`;
+        if (snap.remainingSec <= 120) pillVariant = 'warning';
+        pillStr = `🛡️ 护眼中 · 剩余 ${RestGuard.formatTime(snap.remainingSec)}`;
+      }
+      if (restUiCache.pillVariant !== pillVariant) {
+        pill.classList.toggle('rest-guard-pill--warning', pillVariant === 'warning');
+        pill.classList.toggle('rest-guard-pill--off', pillVariant === 'off');
+        restUiCache.pillVariant = pillVariant;
+      }
+      if (restUiCache.pillStr !== pillStr) {
+        pillText.textContent = pillStr;
+        restUiCache.pillStr = pillStr;
       }
     }
 
     const lockModal = document.getElementById('modal-rest-lock');
     if (lockModal) {
-      if (snap.status === 'resting') {
-        lockModal.classList.remove('hidden');
+      const isResting = snap.status === 'resting';
+      if (restUiCache.isResting !== isResting) {
+        lockModal.classList.toggle('hidden', !isResting);
+        restUiCache.isResting = isResting;
+      }
+      if (isResting) {
         const countdownEl = document.getElementById('rest-lock-countdown');
-        if (countdownEl) countdownEl.textContent = RestGuard.formatTime(snap.restRemainingSec);
+        const countdownStr = RestGuard.formatTime(snap.restRemainingSec);
+        if (countdownEl && restUiCache.countdownStr !== countdownStr) {
+          countdownEl.textContent = countdownStr;
+          restUiCache.countdownStr = countdownStr;
+        }
         const barEl = document.getElementById('rest-lock-progress-bar');
         if (barEl && snap.restTotalSec > 0) {
           const pct = Math.max(0, Math.min(100, Math.round((snap.restRemainingSec / snap.restTotalSec) * 100)));
-          barEl.style.width = `${pct}%`;
+          if (restUiCache.restPct !== pct) {
+            barEl.style.transform = `scaleX(${(pct / 100).toFixed(2)})`;
+            restUiCache.restPct = pct;
+          }
         }
         const tipEl = document.getElementById('rest-lock-tip');
         if (tipEl) {
           const idx = Math.floor(snap.restRemainingSec / 12) % REST_TIPS.length;
-          tipEl.textContent = REST_TIPS[idx];
+          const tipStr = REST_TIPS[idx];
+          if (restUiCache.tipStr !== tipStr) {
+            tipEl.textContent = tipStr;
+            restUiCache.tipStr = tipStr;
+          }
         }
-      } else {
-        lockModal.classList.add('hidden');
       }
     }
 
     const statusBanner = document.getElementById('rest-settings-status');
     if (statusBanner) {
+      let statusStr = '';
       if (!snap.enabled) {
-        statusBanner.textContent = '当前状态：护眼防沉迷已关闭';
+        statusStr = '当前状态：护眼防沉迷已关闭';
       } else if (snap.status === 'resting') {
-        statusBanner.textContent = `当前状态：强制护眼休息中 · 还剩 ${RestGuard.formatTime(snap.restRemainingSec)}`;
+        statusStr = `当前状态：强制护眼休息中 · 还剩 ${RestGuard.formatTime(snap.restRemainingSec)}`;
       } else {
-        statusBanner.textContent = `当前状态：游玩守护中 · 距离下次休息还有 ${RestGuard.formatTime(snap.remainingSec)}`;
+        statusStr = `当前状态：游玩守护中 · 距离下次休息还有 ${RestGuard.formatTime(snap.remainingSec)}`;
+      }
+      if (restUiCache.statusStr !== statusStr) {
+        statusBanner.textContent = statusStr;
+        restUiCache.statusStr = statusStr;
       }
     }
 
     const unlockNowBtn = document.getElementById('btn-rest-unlock-now');
     if (unlockNowBtn) {
-      unlockNowBtn.classList.toggle('hidden', snap.status !== 'resting');
+      const hideUnlock = snap.status !== 'resting';
+      if (restUiCache.hideUnlock !== hideUnlock) {
+        unlockNowBtn.classList.toggle('hidden', hideUnlock);
+        restUiCache.hideUnlock = hideUnlock;
+      }
     }
   };
 

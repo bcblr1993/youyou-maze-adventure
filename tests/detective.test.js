@@ -8,6 +8,7 @@ import {
   DETECTIVE_CHAPTERS
 } from '../src/detective/detectiveConfig.js';
 import { DetectiveEngine, getDetectiveRank } from '../src/detective/detectiveEngine.js';
+import { DetectiveController } from '../src/detective/detectiveController.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -135,4 +136,245 @@ test('DetectiveEngine handles clue discovery, hint escalation, elimination, vict
   assert.equal(getDetectiveRank(8).current.title, '观察小能手');
   assert.equal(getDetectiveRank(12).current.title, '小镇智多星');
   assert.equal(getDetectiveRank(17).current.title, '超级大侦探');
+});
+
+function createMockElement(tagName = 'div', id = '') {
+  const listeners = new Map();
+  const classSet = new Set();
+  const el = {
+    tagName: tagName.toUpperCase(),
+    id,
+    children: [],
+    parentNode: null,
+    dataset: {},
+    style: {},
+    textContent: '',
+    src: '',
+    alt: '',
+    decoding: '',
+    draggable: false,
+    offsetWidth: 110,
+    _innerHTML: '',
+    classList: {
+      add(...cls) {
+        cls.forEach((c) => c && classSet.add(c));
+      },
+      remove(...cls) {
+        cls.forEach((c) => classSet.delete(c));
+      },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classSet.has(c)) classSet.delete(c);
+          else classSet.add(c);
+        } else if (force) {
+          classSet.add(c);
+        } else {
+          classSet.delete(c);
+        }
+      },
+      contains(c) {
+        return classSet.has(c);
+      }
+    },
+    get className() {
+      return [...classSet].join(' ');
+    },
+    set className(val) {
+      classSet.clear();
+      String(val || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classSet.add(c));
+    },
+    get innerHTML() {
+      return this._innerHTML;
+    },
+    set innerHTML(val) {
+      this._innerHTML = String(val || '');
+      if (this._innerHTML === '') {
+        this.children.forEach((c) => {
+          c.parentNode = null;
+        });
+        this.children = [];
+      }
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatch(type, evt = {}) {
+      for (const fn of listeners.get(type) || []) {
+        fn(evt);
+      }
+    },
+    setPointerCapture() {},
+    getBoundingClientRect() {
+      return { left: 100, top: 50, width: 640, height: 360 };
+    },
+    querySelector() {
+      return null;
+    }
+  };
+  return el;
+}
+
+test('DetectiveController coalesces loupe moves with rAF, uses translate3d, preloads next case, and updates pins/suspects in place', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCaf = globalThis.cancelAnimationFrame;
+  const prevImage = globalThis.Image;
+
+  const elements = new Map();
+  const ids = [
+    'detective-scene-box',
+    'detective-scene-img',
+    'detective-loupe',
+    'detective-loupe-tip',
+    'detective-clue-pins',
+    'detective-clue-strip',
+    'detective-suspects-grid',
+    'detective-solved-stamp',
+    'detective-hud-level',
+    'detective-question-text',
+    'detective-voice-caption',
+    'screen-detective-home',
+    'screen-detective-game'
+  ];
+  for (const id of ids) {
+    elements.set(id, createMockElement('div', id));
+  }
+  const sceneImg = elements.get('detective-scene-img');
+  let rectCalls = 0;
+  sceneImg.getBoundingClientRect = () => {
+    rectCalls += 1;
+    return { left: 100, top: 50, width: 640, height: 360 };
+  };
+
+  const rafQueue = [];
+  const createdImages = [];
+
+  globalThis.window = {
+    addEventListener() {}
+  };
+  globalThis.document = {
+    getElementById: (id) => elements.get(id) || null,
+    querySelectorAll: () => [],
+    createElement: (tag) => createMockElement(tag)
+  };
+  globalThis.localStorage = {
+    getItem: () => null,
+    setItem: () => {}
+  };
+  globalThis.requestAnimationFrame = (cb) => {
+    rafQueue.push(cb);
+    return rafQueue.length;
+  };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.Image = class MockImage {
+    constructor() {
+      this.decoding = '';
+      this.src = '';
+      createdImages.push(this);
+    }
+  };
+
+  try {
+    const ctrl = new DetectiveController();
+    ctrl.activate();
+    ctrl.startCase(0);
+
+    assert.equal(sceneImg.decoding, 'async');
+    assert.ok(createdImages.some((im) => im.src === DETECTIVE_CASES[1].sceneImage));
+
+    const grid = elements.get('detective-suspects-grid');
+    assert.equal(grid.children.length, 4);
+    const initialPortraitImgs = grid.children.map((card) => card.children[0].children[0]);
+
+    // Trigger pointerdown + rapid pointermoves on stage
+    const stage = elements.get('detective-scene-box');
+    const loupe = elements.get('detective-loupe');
+    const clue0 = DETECTIVE_CASES[0].clues[0];
+    const clue1 = DETECTIVE_CASES[0].clues[1];
+
+    stage.dispatch('pointerdown', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 100 + 640 * 0.05,
+      clientY: 50 + 360 * 0.05
+    });
+    assert.equal(rectCalls, 1);
+    assert.equal(loupe.style.left, undefined);
+    assert.equal(loupe.style.top, undefined);
+    assert.match(loupe.style.transform, /^translate3d\(/);
+
+    // Two rapid pointermoves queue only ONE rAF callback
+    stage.dispatch('pointermove', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 100 + 640 * 0.2,
+      clientY: 50 + 360 * 0.2
+    });
+    stage.dispatch('pointermove', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 100 + 640 * clue0.x,
+      clientY: 50 + 360 * clue0.y
+    });
+    assert.equal(rafQueue.length, 1);
+
+    // Flush rAF -> hits clue0 without extra getBoundingClientRect()
+    ctrl.lastInspectAt = -100;
+    rafQueue.shift()();
+    assert.equal(rectCalls, 1);
+
+    const pinsLayer = elements.get('detective-clue-pins');
+    assert.equal(pinsLayer.children.length, 1);
+    const firstPinNode = pinsLayer.children[0];
+
+    // Discover second clue directly -> firstPinNode and suspect <img> nodes are preserved in place
+    ctrl.lastInspectAt = -100;
+    stage.dispatch('pointermove', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 100 + 640 * clue1.x,
+      clientY: 50 + 360 * clue1.y
+    });
+    rafQueue.shift()();
+
+    assert.equal(pinsLayer.children.length, 2);
+    assert.equal(pinsLayer.children[0], firstPinNode);
+
+    const afterClueImgs = grid.children.map((card) => card.children[0].children[0]);
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal(afterClueImgs[i], initialPortraitImgs[i]);
+    }
+
+    // Wrong suspect click adds speech bubble & badge in place without replacing portrait <img>
+    const wrongSuspect = DETECTIVE_CASES[0].suspects.find((s) => !s.isCulprit);
+    ctrl._handleSuspectClick(wrongSuspect.id);
+    const wrongIdx = DETECTIVE_CASES[0].suspects.findIndex((s) => s.id === wrongSuspect.id);
+    assert.equal(grid.children[wrongIdx].children[0].children[0], initialPortraitImgs[wrongIdx]);
+    assert.ok(grid.children[wrongIdx].classList.contains('detective-suspect--eliminated'));
+    assert.ok(grid.children[wrongIdx].children.some((c) => c.classList.contains('detective-speech-bubble')));
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.localStorage = prevLocalStorage;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCaf;
+    globalThis.Image = prevImage;
+  }
 });

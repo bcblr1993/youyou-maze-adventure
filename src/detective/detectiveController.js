@@ -27,10 +27,31 @@ export class DetectiveController {
 
     this.pointerActive = false;
     this.activePointerId = null;
-    this.lastInspectAt = 0;
+    this.lastInspectAt = -100;
     this.hasUsedLoupe = false;
     this.victoryTimer = null;
     this.activeSpeech = null; // { suspectId, text, tone: 'alibi' | 'confess' }
+
+    this._loupeRafId = null;
+    this._pendingLoupeEvent = null;
+    this._loupeCache = {
+      rect: null,
+      loupeSize: 110,
+      bgSrc: '',
+      bgSize: '',
+      dirty: true
+    };
+    this._preloadedUrls = new Set();
+    this._renderedSuspectCaseId = null;
+    this._renderedStripCaseId = null;
+    this._renderedPinsCaseId = null;
+
+    if (typeof window !== 'undefined') {
+      this._onResize = () => {
+        this._loupeCache.dirty = true;
+      };
+      window.addEventListener('resize', this._onResize, { passive: true });
+    }
 
     this._syncSettings();
     this._bindUI();
@@ -236,34 +257,56 @@ export class DetectiveController {
     const stage = document.getElementById('detective-scene-box');
     if (!stage) return;
 
-    const updateFromEvent = (e) => {
+    const zoom = 1.7;
+
+    const refreshCache = (img, loupe) => {
+      const rect = img.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const loupeSize = loupe.offsetWidth || this._loupeCache.loupeSize || 110;
+      const bgSrc = img.src;
+      const bgSize = `${rect.width * zoom}px ${rect.height * zoom}px`;
+
+      if (this._loupeCache.bgSrc !== bgSrc) {
+        loupe.style.backgroundImage = `url("${bgSrc}")`;
+        this._loupeCache.bgSrc = bgSrc;
+      }
+      if (this._loupeCache.bgSize !== bgSize) {
+        loupe.style.backgroundSize = bgSize;
+        this._loupeCache.bgSize = bgSize;
+      }
+      this._loupeCache.rect = rect;
+      this._loupeCache.loupeSize = loupeSize;
+      this._loupeCache.dirty = false;
+      return this._loupeCache;
+    };
+
+    const applyLoupeFrame = (evt) => {
       const img = document.getElementById('detective-scene-img');
       const loupe = document.getElementById('detective-loupe');
       if (!img || !loupe) return;
 
-      const rect = img.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      const cache =
+        this._loupeCache.dirty || !this._loupeCache.rect || this._loupeCache.bgSrc !== img.src
+          ? refreshCache(img, loupe)
+          : this._loupeCache;
+      if (!cache || !cache.rect || cache.rect.width <= 0 || cache.rect.height <= 0) return;
 
-      const isTouch = e.pointerType === 'touch';
+      const { rect, loupeSize } = cache;
+      const isTouch = evt.pointerType === 'touch';
       // Lift inspection point slightly above finger on touchscreens so thumb doesn't block view
       const liftY = isTouch ? 42 : 0;
-      const rawX = e.clientX - rect.left;
-      const rawY = e.clientY - rect.top - liftY;
+      const rawX = evt.clientX - rect.left;
+      const rawY = evt.clientY - rect.top - liftY;
       const clampedX = Math.max(0, Math.min(rect.width, rawX));
       const clampedY = Math.max(0, Math.min(rect.height, rawY));
       const nx = clampedX / rect.width;
       const ny = clampedY / rect.height;
 
-      const zoom = 1.7;
-      const loupeSize = loupe.offsetWidth || 104;
       const half = loupeSize / 2;
 
       loupe.classList.remove('hidden');
-      loupe.style.left = `${clampedX}px`;
-      loupe.style.top = `${clampedY}px`;
-      loupe.style.backgroundImage = `url("${img.src}")`;
-      loupe.style.backgroundSize = `${rect.width * zoom}px ${rect.height * zoom}px`;
-      loupe.style.backgroundPosition = `${half - clampedX * zoom}px ${half - clampedY * zoom}px`;
+      loupe.style.transform = `translate3d(${(clampedX - half).toFixed(1)}px, ${(clampedY - half).toFixed(1)}px, 0)`;
+      loupe.style.backgroundPosition = `${(half - clampedX * zoom).toFixed(1)}px ${(half - clampedY * zoom).toFixed(1)}px`;
 
       if (!this.hasUsedLoupe) {
         this.hasUsedLoupe = true;
@@ -271,7 +314,7 @@ export class DetectiveController {
       }
 
       const now = performance.now();
-      if (now - this.lastInspectAt >= 45 || e.type === 'pointerdown') {
+      if (now - this.lastInspectAt >= 45 || evt.isDown) {
         this.lastInspectAt = now;
         const result = this.engine.inspectPoint(nx, ny);
         if (result.hit && result.newlyFound) {
@@ -287,17 +330,39 @@ export class DetectiveController {
       this.audio.unlock();
       this.pointerActive = true;
       this.activePointerId = e.pointerId;
+      this._loupeCache.dirty = true;
       try {
         stage.setPointerCapture(e.pointerId);
       } catch {
         // ignore if unsupported
       }
-      updateFromEvent(e);
+      applyLoupeFrame({
+        clientX: e.clientX,
+        clientY: e.clientY,
+        pointerType: e.pointerType,
+        isDown: true
+      });
     });
 
     stage.addEventListener('pointermove', (e) => {
       if (!this.pointerActive || e.pointerId !== this.activePointerId) return;
-      updateFromEvent(e);
+      this._pendingLoupeEvent = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        pointerType: e.pointerType,
+        isDown: false
+      };
+      if (!this._loupeRafId) {
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+        this._loupeRafId = raf(() => {
+          this._loupeRafId = null;
+          const pending = this._pendingLoupeEvent;
+          this._pendingLoupeEvent = null;
+          if (pending && this.pointerActive) {
+            applyLoupeFrame(pending);
+          }
+        });
+      }
     });
 
     const endPointer = (e) => {
@@ -317,6 +382,12 @@ export class DetectiveController {
   _cancelLoupe() {
     this.pointerActive = false;
     this.activePointerId = null;
+    this._pendingLoupeEvent = null;
+    if (this._loupeRafId) {
+      const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
+      caf(this._loupeRafId);
+      this._loupeRafId = null;
+    }
     document.getElementById('detective-loupe')?.classList.add('hidden');
   }
 
@@ -430,9 +501,12 @@ export class DetectiveController {
 
     const img = document.getElementById('detective-scene-img');
     if (img) {
+      img.decoding = 'async';
       img.src = c.sceneImage;
       img.alt = c.title;
     }
+    this._loupeCache.dirty = true;
+    this._preloadNextCase(snap.caseIdx);
 
     const tipEl = document.getElementById('detective-loupe-tip');
     if (tipEl) {
@@ -441,6 +515,21 @@ export class DetectiveController {
 
     this._setSubtitle(c.questionSpeech);
     this._renderCaseState();
+  }
+
+  _preloadNextCase(caseIdx) {
+    if (typeof Image === 'undefined') return;
+    const nextIdx = caseIdx + 1;
+    if (nextIdx < 0 || nextIdx >= DETECTIVE_CASES.length) return;
+    const nextCase = DETECTIVE_CASES[nextIdx];
+    const urls = [nextCase.sceneImage, ...(nextCase.suspects || []).map((s) => s.image)];
+    for (const url of urls) {
+      if (!url || this._preloadedUrls.has(url)) continue;
+      this._preloadedUrls.add(url);
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.src = url;
+    }
   }
 
   _renderCaseState() {
@@ -456,32 +545,80 @@ export class DetectiveController {
 
     const pinsLayer = document.getElementById('detective-clue-pins');
     if (pinsLayer) {
-      pinsLayer.innerHTML = '';
+      if (this._renderedPinsCaseId !== c.id) {
+        pinsLayer.innerHTML = '';
+        this._renderedPinsCaseId = c.id;
+      }
+
+      const existingPins = new Map();
+      for (const child of Array.from(pinsLayer.children)) {
+        if (child.dataset?.clueId) {
+          existingPins.set(child.dataset.clueId, child);
+        }
+      }
+
+      const visibleIds = new Set();
       for (const clue of c.clues) {
         const found = snap.discoveredClueIds.includes(clue.id);
         const hinted = snap.activeHintClueId === clue.id;
         if (!found && !hinted) continue;
 
-        const pin = document.createElement('div');
-        pin.className = found ? 'detective-clue-pin detective-clue-pin--found' : 'detective-clue-pin detective-clue-pin--hint';
-        pin.style.left = `${clue.x * 100}%`;
-        pin.style.top = `${clue.y * 100}%`;
-        pin.innerHTML = `<span class="detective-pin-icon">${clue.icon}</span><span class="detective-pin-label">${clue.label}</span>`;
-        pinsLayer.appendChild(pin);
+        visibleIds.add(clue.id);
+        const targetState = found ? 'found' : 'hint';
+        let pin = existingPins.get(clue.id);
+        if (!pin) {
+          pin = document.createElement('div');
+          pin.dataset.clueId = clue.id;
+          pin.dataset.state = targetState;
+          pin.className = found
+            ? 'detective-clue-pin detective-clue-pin--found'
+            : 'detective-clue-pin detective-clue-pin--hint';
+          pin.style.left = `${clue.x * 100}%`;
+          pin.style.top = `${clue.y * 100}%`;
+          pin.innerHTML = `<span class="detective-pin-icon">${clue.icon}</span><span class="detective-pin-label">${clue.label}</span>`;
+          pinsLayer.appendChild(pin);
+        } else if (pin.dataset.state !== targetState) {
+          pin.dataset.state = targetState;
+          pin.className = found
+            ? 'detective-clue-pin detective-clue-pin--found'
+            : 'detective-clue-pin detective-clue-pin--hint';
+        }
+      }
+
+      for (const [clueId, pin] of existingPins.entries()) {
+        if (!visibleIds.has(clueId)) {
+          pin.remove();
+        }
       }
     }
 
     const strip = document.getElementById('detective-clue-strip');
     if (strip) {
-      strip.innerHTML = '';
-      for (const clue of c.clues) {
+      if (this._renderedStripCaseId !== c.id || strip.children.length !== c.clues.length) {
+        strip.innerHTML = '';
+        this._renderedStripCaseId = c.id;
+        for (const clue of c.clues) {
+          const pill = document.createElement('div');
+          pill.className = 'detective-clue-pill';
+          pill.dataset.clueId = clue.id;
+          pill.dataset.found = '';
+          strip.appendChild(pill);
+        }
+      }
+
+      for (let i = 0; i < c.clues.length; i += 1) {
+        const clue = c.clues[i];
+        const pill = strip.children[i];
+        if (!pill) continue;
         const found = snap.discoveredClueIds.includes(clue.id);
-        const pill = document.createElement('div');
-        pill.className = found ? 'detective-clue-pill detective-clue-pill--found' : 'detective-clue-pill';
-        pill.innerHTML = found
-          ? `<span>${clue.icon}</span><span>${clue.label}</span><span class="detective-clue-check">✓</span>`
-          : `<span>🔎</span><span>待发现线索</span>`;
-        strip.appendChild(pill);
+        const foundStr = found ? '1' : '0';
+        if (pill.dataset.found !== foundStr) {
+          pill.dataset.found = foundStr;
+          pill.className = found ? 'detective-clue-pill detective-clue-pill--found' : 'detective-clue-pill';
+          pill.innerHTML = found
+            ? `<span>${clue.icon}</span><span>${clue.label}</span><span class="detective-clue-check">✓</span>`
+            : `<span>🔎</span><span>待发现线索</span>`;
+        }
       }
     }
   }
@@ -493,64 +630,116 @@ export class DetectiveController {
     stampEl.classList.toggle('hidden', !snap.solved);
   }
 
+  _findChildByClass(parent, cls) {
+    if (!parent || !parent.children) return null;
+    for (let i = 0; i < parent.children.length; i += 1) {
+      const child = parent.children[i];
+      if (child.classList?.contains?.(cls) || String(child.className || '').split(/\s+/).includes(cls)) {
+        return child;
+      }
+    }
+    return null;
+  }
+
   _renderSuspects(shakeSuspectId = null) {
     const snap = this.engine.getSnapshot();
     if (!snap) return;
     const grid = document.getElementById('detective-suspects-grid');
     if (!grid) return;
+    const c = snap.currentCase;
 
-    grid.innerHTML = '';
-    for (const suspect of snap.currentCase.suspects) {
+    if (this._renderedSuspectCaseId !== c.id || grid.children.length !== c.suspects.length) {
+      grid.innerHTML = '';
+      this._renderedSuspectCaseId = c.id;
+      for (const suspect of c.suspects) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'detective-suspect-card';
+        card.dataset.suspectId = suspect.id;
+
+        const portrait = document.createElement('div');
+        portrait.className = 'detective-suspect-portrait';
+        const img = document.createElement('img');
+        img.decoding = 'async';
+        img.src = suspect.image;
+        img.alt = suspect.name;
+        img.draggable = false;
+        portrait.appendChild(img);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'detective-suspect-name';
+        nameEl.textContent = suspect.name;
+
+        card.appendChild(portrait);
+        card.appendChild(nameEl);
+        card.addEventListener('click', () => this._handleSuspectClick(suspect.id));
+        grid.appendChild(card);
+      }
+    }
+
+    for (let i = 0; i < c.suspects.length; i += 1) {
+      const suspect = c.suspects[i];
+      const card = grid.children[i];
+      if (!card) continue;
+
       const eliminated = snap.eliminatedSuspectIds.includes(suspect.id);
       const isWinner = snap.solved && suspect.isCulprit;
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'detective-suspect-card';
-      card.dataset.suspectId = suspect.id;
-      if (eliminated) card.classList.add('detective-suspect--eliminated');
-      if (isWinner) card.classList.add('detective-suspect--culprit');
-      if (shakeSuspectId === suspect.id) card.classList.add('detective-suspect--shake');
+      card.classList.toggle('detective-suspect--eliminated', eliminated);
+      card.classList.toggle('detective-suspect--culprit', isWinner);
 
-      const portrait = document.createElement('div');
-      portrait.className = 'detective-suspect-portrait';
-      const img = document.createElement('img');
-      img.src = suspect.image;
-      img.alt = suspect.name;
-      img.draggable = false;
-      portrait.appendChild(img);
-
-      if (eliminated) {
-        const badge = document.createElement('span');
-        badge.className = 'detective-suspect-tag';
-        badge.textContent = '不是我';
-        portrait.appendChild(badge);
-      } else if (isWinner) {
-        const badge = document.createElement('span');
-        badge.className = 'detective-suspect-tag detective-suspect-tag--culprit';
-        badge.textContent = '就是我！';
-        portrait.appendChild(badge);
+      if (shakeSuspectId === suspect.id) {
+        card.classList.remove('detective-suspect--shake');
+        void card.offsetWidth;
+        card.classList.add('detective-suspect--shake');
+      } else {
+        card.classList.remove('detective-suspect--shake');
       }
 
-      const nameEl = document.createElement('div');
-      nameEl.className = 'detective-suspect-name';
-      nameEl.textContent = suspect.name;
+      const portrait = this._findChildByClass(card, 'detective-suspect-portrait');
+      if (portrait) {
+        let tag = this._findChildByClass(portrait, 'detective-suspect-tag');
+        if (eliminated) {
+          if (!tag) {
+            tag = document.createElement('span');
+            portrait.appendChild(tag);
+          }
+          tag.className = 'detective-suspect-tag';
+          tag.textContent = '不是我';
+        } else if (isWinner) {
+          if (!tag) {
+            tag = document.createElement('span');
+            portrait.appendChild(tag);
+          }
+          tag.className = 'detective-suspect-tag detective-suspect-tag--culprit';
+          tag.textContent = '就是我！';
+        } else if (tag) {
+          tag.remove();
+        }
+      }
 
-      card.appendChild(portrait);
-      card.appendChild(nameEl);
-
-      if (this.activeSpeech && this.activeSpeech.suspectId === suspect.id) {
-        const bubble = document.createElement('div');
-        bubble.className =
-          this.activeSpeech.tone === 'confess'
+      const speech =
+        this.activeSpeech && this.activeSpeech.suspectId === suspect.id ? this.activeSpeech : null;
+      const existingBubble = this._findChildByClass(card, 'detective-speech-bubble');
+      if (speech) {
+        const expectedClass =
+          speech.tone === 'confess'
             ? 'detective-speech-bubble detective-speech-bubble--confess'
             : 'detective-speech-bubble';
-        bubble.textContent = this.activeSpeech.text;
-        card.appendChild(bubble);
+        if (
+          !existingBubble ||
+          existingBubble.textContent !== speech.text ||
+          existingBubble.className !== expectedClass
+        ) {
+          if (existingBubble) existingBubble.remove();
+          const bubble = document.createElement('div');
+          bubble.className = expectedClass;
+          bubble.textContent = speech.text;
+          card.appendChild(bubble);
+        }
+      } else if (existingBubble) {
+        existingBubble.remove();
       }
-
-      card.addEventListener('click', () => this._handleSuspectClick(suspect.id));
-      grid.appendChild(card);
     }
   }
 
@@ -620,7 +809,7 @@ export class DetectiveController {
 
         btn.innerHTML = `
           <div class="detective-case-thumb">
-            <img src="${c.sceneImage}" alt="${c.title}" loading="lazy" />
+            <img src="${c.sceneImage}" alt="${c.title}" loading="lazy" decoding="async" />
             ${stars > 0 ? '<span class="detective-case-mini-stamp">已破案</span>' : ''}
             ${!unlocked ? '<span class="detective-case-lock">🔒</span>' : ''}
           </div>

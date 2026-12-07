@@ -147,3 +147,53 @@ test('HERO_SKINS progression, solver helpers, directional nudge, helicopter airl
   assert.equal(eng.state.won, true);
   assert.equal(eng.getLiveStarRating(), 3);
 });
+
+test('draggingCarId prevents update(dt) from pulling vx/vy back toward old cell during active drag', async () => {
+  const eng = new ParkingEngine();
+  eng.loadLevel(PARKING_LEVELS[0]);
+  assert.equal(eng.state.draggingCarId, null);
+
+  // Horizontal car ('hero' at r=2, c=3) dragged left to vx=1.45
+  assert.equal(eng.startDrag('hero'), true);
+  assert.equal(eng.state.draggingCarId, 'hero');
+  eng.setDragVisualPos('hero', 1.45, 0);
+
+  const hero = eng.state.cars.find((c) => c.id === 'hero');
+  assert.equal(hero.c, 3);
+  assert.equal(hero.vx, 1.45);
+
+  // Another car not being dragged should still lerp toward its integer cell
+  const c2 = eng.state.cars.find((c) => c.id === 'c2');
+  const origC2Row = c2.r;
+  c2.vy = origC2Row - 0.5;
+
+  for (let i = 0; i < 10; i++) eng.update(0.05);
+  assert.equal(hero.vx, 1.45, 'Actively dragged horizontal car vx must not snap back during update(dt)');
+  assert.ok(Math.abs(c2.vy - origC2Row) < 0.05, 'Non-dragged car vy should still lerp toward car.r');
+
+  // Releasing drag clears draggingCarId and lets update(dt) lerp hero.vx back toward hero.c
+  eng.endDrag();
+  assert.equal(eng.state.draggingCarId, null);
+  for (let i = 0; i < 5; i++) eng.update(0.05);
+  assert.ok(hero.vx > 2.8, `Released car vx should lerp back toward hero.c (3), got ${hero.vx}`);
+
+  // Vertical car ('c2') with rubber-band offset also holds steady during active drag, and loadLevel resets it
+  assert.equal(eng.startDrag('c2'), true);
+  eng.setDragVisualPos('c2', origC2Row, -0.14);
+  for (let i = 0; i < 8; i++) eng.update(0.05);
+  assert.equal(c2.vy, origC2Row - 0.14, 'Actively dragged vertical car vy must preserve drag + rubber offset');
+
+  // Committing a move clears draggingCarId and evaluates optimalLeft off the immediate move frame
+  const prevMoves = eng.state.moves;
+  assert.equal(eng.moveCarTo('c2', origC2Row - 1), true);
+  assert.equal(eng.state.draggingCarId, null);
+  assert.equal(eng.state.moves, prevMoves + 1);
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(eng.state.optimalLeft, 1);
+
+  // Resetting level clears any active drag state
+  eng.startDrag('hero');
+  assert.equal(eng.state.draggingCarId, 'hero');
+  eng.loadLevel(PARKING_LEVELS[0]);
+  assert.equal(eng.state.draggingCarId, null);
+});
