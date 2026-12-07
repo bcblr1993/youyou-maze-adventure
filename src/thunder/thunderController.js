@@ -31,12 +31,14 @@ export class ThunderController {
     this.dragPointerId = null;
     this.lastClientX = 0;
     this.lastClientY = 0;
+    this._lastMoveTime = 0;
     this.lastTime = 0;
+    this._rafId = null;
+    this._hudBarReset = false;
 
     this._syncAudioSettings();
     this._bindUI();
     this._bindInput();
-    this._startLoop();
   }
 
   _loadSave() {
@@ -73,10 +75,12 @@ export class ThunderController {
   activate() {
     this.active = true;
     this.showScreen('thunder-home');
+    this._startLoop();
   }
 
   deactivate() {
     this.active = false;
+    this._stopLoop();
     this.dragPointerId = null;
     this.audio.stopBgm();
     if (this.engine.state && !this.engine.state.gameOver) {
@@ -307,25 +311,44 @@ export class ThunderController {
   }
 
   _bindInput() {
-    this.canvas?.addEventListener('pointerdown', (e) => {
-      if (!this.active || this.screen !== 'thunder-game') return;
-      this.audio.unlock();
-      if (!this.saveData.muted) this.audio.startBgm();
-      this.dragPointerId = e.pointerId;
-      this.lastClientX = e.clientX;
-      this.lastClientY = e.clientY;
-      this.canvas.setPointerCapture?.(e.pointerId);
-    });
+    this.canvas?.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!this.active || this.screen !== 'thunder-game') return;
+        e.preventDefault();
+        this.audio.unlock();
+        if (!this.saveData.muted) this.audio.startBgm();
+        this.dragPointerId = e.pointerId;
+        this.lastClientX = e.clientX;
+        this.lastClientY = e.clientY;
+        this._lastMoveTime = performance.now();
+        this.canvas.setPointerCapture?.(e.pointerId);
+      },
+      { passive: false }
+    );
+
+    this.canvas?.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.active && this.screen === 'thunder-game') {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
 
     this.canvas?.addEventListener('pointermove', (e) => {
       if (this.dragPointerId !== e.pointerId || !this.active || this.screen !== 'thunder-game') return;
       const rect = this.canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const now = performance.now();
+      const dtHint = (now - (this._lastMoveTime || now)) / 1000;
+      this._lastMoveTime = now;
       const dx = ((e.clientX - this.lastClientX) * THUNDER_W) / rect.width;
       const dy = ((e.clientY - this.lastClientY) * THUNDER_H) / rect.height;
       this.lastClientX = e.clientX;
       this.lastClientY = e.clientY;
-      this.engine.moveBy(dx, dy);
+      this.engine.moveBy(dx, dy, dtHint);
     });
 
     const release = (e) => {
@@ -410,17 +433,30 @@ export class ThunderController {
     if (bombBtn) bombBtn.disabled = snap.bombs <= 0;
 
     const hpBar = document.getElementById('thunder-hp-fill');
-    if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, (snap.hp / snap.maxHp) * 100))}%`;
-
     const odBar = document.getElementById('thunder-od-fill');
+    const bf = document.getElementById('thunder-boss-fill');
+    if (!this._hudBarReset) {
+      this._hudBarReset = true;
+      if (hpBar) hpBar.style.width = '100%';
+      if (odBar) odBar.style.width = '100%';
+      if (bf) bf.style.width = '100%';
+    }
+
+    if (hpBar) {
+      const hpRatio = Math.max(0, Math.min(1, snap.hp / snap.maxHp));
+      hpBar.style.transform = `scaleX(${hpRatio.toFixed(4)})`;
+    }
+
     const odLabel = document.getElementById('thunder-od-label');
     if (odBar && odLabel) {
       if (snap.overdriveTimer > 0) {
-        odBar.style.width = `${Math.min(100, (snap.overdriveTimer / 7.5) * 100)}%`;
+        const odRatio = Math.max(0, Math.min(1, snap.overdriveTimer / 7.5));
+        odBar.style.transform = `scaleX(${odRatio.toFixed(4)})`;
         odBar.classList.add('thunder-od-fill--active');
         odLabel.textContent = `⚡ 暴走 ${snap.overdriveTimer.toFixed(1)}s`;
       } else {
-        odBar.style.width = `${Math.min(100, snap.overdriveGauge)}%`;
+        const gaugeRatio = Math.max(0, Math.min(1, snap.overdriveGauge / 100));
+        odBar.style.transform = `scaleX(${gaugeRatio.toFixed(4)})`;
         odBar.classList.remove('thunder-od-fill--active');
         odLabel.textContent = `Lv.${snap.weaponLevel} · 充能 ${Math.floor(snap.overdriveGauge)}%`;
       }
@@ -431,33 +467,46 @@ export class ThunderController {
       if (snap.boss) {
         bossBox.classList.remove('hidden');
         set('thunder-boss-name', `${snap.boss.name} (${snap.boss.phase}/${snap.boss.phases})`);
-        const bf = document.getElementById('thunder-boss-fill');
-        if (bf) bf.style.width = `${Math.max(0, Math.min(100, (snap.boss.hp / snap.boss.maxHp) * 100))}%`;
+        if (bf) {
+          const bossRatio = Math.max(0, Math.min(1, snap.boss.hp / snap.boss.maxHp));
+          bf.style.transform = `scaleX(${bossRatio.toFixed(4)})`;
+        }
       } else {
         bossBox.classList.add('hidden');
       }
     }
   }
 
+  _stopLoop() {
+    if (this._rafId != null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+
   _startLoop() {
+    if (this._rafId != null || !this.active) return;
+    this.lastTime = 0;
     const tick = (now) => {
+      if (!this.active) {
+        this._rafId = null;
+        return;
+      }
       const dt = Math.min(0.05, (now - (this.lastTime || now)) / 1000);
       this.lastTime = now;
-      if (this.active) {
-        if (this.screen === 'thunder-home' && this.previewCanvas) {
-          drawFighterPreview(
-            this.previewCanvas,
-            this.saveData.loadout.fighter,
-            this.saveData.loadout.wingman,
-            now / 1000
-          );
-        } else if (this.screen === 'thunder-game' && this.engine.state) {
-          this.engine.update(dt);
-          this.renderer?.render(this.engine.state, dt);
-        }
+      if (this.screen === 'thunder-home' && this.previewCanvas) {
+        drawFighterPreview(
+          this.previewCanvas,
+          this.saveData.loadout.fighter,
+          this.saveData.loadout.wingman,
+          now / 1000
+        );
+      } else if (this.screen === 'thunder-game' && this.engine.state) {
+        this.engine.update(dt);
+        this.renderer?.render(this.engine.state);
       }
-      requestAnimationFrame(tick);
+      this._rafId = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
   }
 }

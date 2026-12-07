@@ -61,7 +61,11 @@ export class ThunderEngine {
         subCd: 0,
         wingCd: 0,
         hitFlash: 0,
-        bankAngle: 0
+        bankAngle: 0,
+        targetBank: 0,
+        bankHoldTimer: 0,
+        trailPoints: [],
+        _trailAcc: 0
       },
 
       // Endless Director
@@ -82,10 +86,15 @@ export class ThunderEngine {
       popups: [],
       bombAnim: null,
 
-      // Camera FX
+      // Camera FX & Scroll State
       shakeTimer: 0,
       shakeMag: 0,
-      scrollSpeed: fireStart ? 640 : 140
+      hitStopTimer: 0,
+      chromaticFlash: null,
+      scrollSpeed: fireStart ? 640 : 140,
+      bgScroll: 0,
+      cloudScroll: 0,
+      starScroll: 0
     };
 
     if (fireStart) {
@@ -137,15 +146,20 @@ export class ThunderEngine {
     else this.heldDirs.delete(dir);
   }
 
-  moveBy(dx, dy) {
+  moveBy(dx, dy, dtHint = null) {
     const s = this.state;
     if (!s || s.paused || s.gameOver) return;
     const p = s.player;
     const prevX = p.x;
     p.x = clamp(p.x + dx, 24, THUNDER_W - 24);
     p.y = clamp(p.y + dy, 66, THUNDER_H - 36);
-    const velX = p.x - prevX;
-    p.bankAngle = clamp(p.bankAngle * 0.72 + velX * 0.032, -0.34, 0.34);
+    const actualDx = p.x - prevX;
+    if (Math.abs(actualDx) > 0.01) {
+      const effDt = clamp(dtHint || 0.016, 0.004, 0.05);
+      const vx = actualDx / effDt;
+      p.targetBank = clamp(vx * 0.00105, -0.36, 0.36);
+      p.bankHoldTimer = 0.045;
+    }
   }
 
   triggerOverdrive(duration = 7.5) {
@@ -205,6 +219,17 @@ export class ThunderEngine {
     const s = this.state;
     if (!s || s.paused || s.gameOver) return;
     const stepDt = Math.min(0.05, Math.max(0.001, dt));
+
+    if (s.hitStopTimer > 0) {
+      s.hitStopTimer = Math.max(0, s.hitStopTimer - stepDt);
+      if (s.shakeTimer > 0) s.shakeTimer = Math.max(0, s.shakeTimer - stepDt);
+      if (s.chromaticFlash) {
+        s.chromaticFlash.timer = Math.max(0, s.chromaticFlash.timer - stepDt);
+        if (s.chromaticFlash.timer <= 0) s.chromaticFlash = null;
+      }
+      return;
+    }
+
     s.time += stepDt;
 
     const p = s.player;
@@ -218,9 +243,19 @@ export class ThunderEngine {
     if (this.heldDirs.has('down')) ky += 1;
     if (kx !== 0 || ky !== 0) {
       const norm = Math.hypot(kx, ky);
-      this.moveBy((kx / norm) * kSpeed * stepDt, (ky / norm) * kSpeed * stepDt);
+      this.moveBy((kx / norm) * kSpeed * stepDt, (ky / norm) * kSpeed * stepDt, stepDt);
+    }
+
+    // dt-invariant exponential smoothing for wing banking
+    if (p.bankHoldTimer > 0) {
+      p.bankHoldTimer = Math.max(0, p.bankHoldTimer - stepDt);
+      const bankAlpha = 1 - Math.exp(-15 * stepDt);
+      p.bankAngle += (p.targetBank - p.bankAngle) * bankAlpha;
     } else {
-      p.bankAngle *= 0.86;
+      p.targetBank = 0;
+      const returnAlpha = 1 - Math.exp(-10 * stepDt);
+      p.bankAngle += (0 - p.bankAngle) * returnAlpha;
+      if (Math.abs(p.bankAngle) < 0.0005) p.bankAngle = 0;
     }
 
     // Timers & passives
@@ -228,6 +263,10 @@ export class ThunderEngine {
     if (p.goldenCooldown > 0) p.goldenCooldown = Math.max(0, p.goldenCooldown - stepDt);
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - stepDt);
     if (s.shakeTimer > 0) s.shakeTimer = Math.max(0, s.shakeTimer - stepDt);
+    if (s.chromaticFlash) {
+      s.chromaticFlash.timer = Math.max(0, s.chromaticFlash.timer - stepDt);
+      if (s.chromaticFlash.timer <= 0) s.chromaticFlash = null;
+    }
     if (s.comboTimer > 0) {
       s.comboTimer -= stepDt;
       if (s.comboTimer <= 0) s.combo = 0;
@@ -235,9 +274,34 @@ export class ThunderEngine {
 
     if (p.overdriveTimer > 0) {
       p.overdriveTimer = Math.max(0, p.overdriveTimer - stepDt);
-      s.scrollSpeed += ((p.overdriveTimer > 0 ? 440 : 140) - s.scrollSpeed) * 0.08;
-    } else {
-      s.scrollSpeed += (140 - s.scrollSpeed) * 0.08;
+    }
+    const targetScroll = s.phase === 'warp' ? 680 : (p.overdriveTimer > 0 ? 440 : 140);
+    const scrollAlpha = 1 - Math.exp(-5.2 * stepDt);
+    s.scrollSpeed += (targetScroll - s.scrollSpeed) * scrollAlpha;
+
+    // Advance background scroll deterministically inside update() so pausing freezes scroll
+    s.bgScroll += s.scrollSpeed * 0.44 * stepDt;
+    s.cloudScroll += s.scrollSpeed * stepDt;
+    s.starScroll += s.scrollSpeed * stepDt;
+
+    // Emit fighter wingtip trails at a dt-invariant cadence
+    p._trailAcc += stepDt;
+    while (p._trailAcc >= 0.016) {
+      p._trailAcc -= 0.016;
+      const cosB = Math.cos(p.bankAngle);
+      const sinB = Math.sin(p.bankAngle);
+      const wingSpan = 30;
+      const wingRear = 14;
+      p.trailPoints.push({
+        lx: p.x - wingSpan * cosB - wingRear * sinB,
+        ly: p.y - wingSpan * sinB + wingRear * cosB,
+        rx: p.x + wingSpan * cosB - wingRear * sinB,
+        ry: p.y + wingSpan * sinB + wingRear * cosB,
+        life: 0.22,
+        maxLife: 0.22,
+        isOD: p.overdriveTimer > 0
+      });
+      if (p.trailPoints.length > 18) p.trailPoints.shift();
     }
 
     if (s.bombAnim) {
@@ -728,7 +792,13 @@ export class ThunderEngine {
     const nextPhase = pct > 0.66 ? 1 : pct > 0.33 ? 2 : 3;
     if (nextPhase > boss.phase) {
       boss.phase = nextPhase;
-      this._addShockwave(boss.x, boss.y, boss.secondary, 220);
+      s.hitStopTimer = 0.065;
+      s.shakeTimer = 0.38;
+      s.shakeMag = 10;
+      s.chromaticFlash = { timer: 0.44, max: 0.44, x: boss.x, y: boss.y, color: boss.secondary };
+      this._addShockwave(boss.x, boss.y, boss.secondary, 260);
+      this._addShockwave(boss.x, boss.y, '#ffffff', 175);
+      this._spawnParticles(boss.x, boss.y, boss.secondary, 24, 220);
       this._spawnPopup(boss.x, boss.y + 40, `⚠️ 狂暴阶段 ${boss.phase}/3!`, '#fda4af', 1.25);
       // Clear brief bullets & reward phase gems
       for (const eb of s.enemyBullets) {
@@ -751,6 +821,7 @@ export class ThunderEngine {
     s.score += 3500 * s.stage;
     s.shakeTimer = 0.85;
     s.shakeMag = 14;
+    s.chromaticFlash = { timer: 0.55, max: 0.55, x: boss.x, y: boss.y, color: '#fde047' };
     this.onEvent('sfx', { name: 'thunderBossBoom' });
 
     // Convert bullets to gems + burst loot fountain
@@ -1032,12 +1103,19 @@ export class ThunderEngine {
       if (dist <= magnetR) pk.magnetized = true;
 
       if (pk.magnetized) {
+        if (!pk.trail) pk.trail = [];
+        pk.trail.push({ x: pk.x, y: pk.y });
+        if (pk.trail.length > 6) pk.trail.shift();
+
         const ang = Math.atan2(p.y - pk.y, p.x - pk.x);
-        const pull = 680;
-        pk.vx = Math.cos(ang) * pull;
-        pk.vy = Math.sin(ang) * pull;
+        pk.magnetSpeed = Math.min(760, (pk.magnetSpeed || 420) + 1450 * dt);
+        const steer = 1 - Math.exp(-16 * dt);
+        const tvx = Math.cos(ang) * pk.magnetSpeed;
+        const tvy = Math.sin(ang) * pk.magnetSpeed;
+        pk.vx += (tvx - pk.vx) * steer;
+        pk.vy += (tvy - pk.vy) * steer;
       } else {
-        pk.vx *= 0.96;
+        pk.vx *= Math.exp(-2.4 * dt);
         pk.vy = Math.min(135, pk.vy + 220 * dt);
         // Gentle screen boundary bounce
         if (pk.x < 18 || pk.x > THUNDER_W - 18) pk.vx *= -0.8;
@@ -1142,6 +1220,15 @@ export class ThunderEngine {
 
   _updateEffects(dt) {
     const s = this.state;
+    const trailDrift = s.scrollSpeed * 0.55 * dt;
+    const trails = s.player.trailPoints;
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const tp = trails[i];
+      tp.ly += trailDrift;
+      tp.ry += trailDrift;
+      tp.life -= dt;
+      if (tp.life <= 0) trails.splice(i, 1);
+    }
     for (let i = s.particles.length - 1; i >= 0; i--) {
       const pt = s.particles[i];
       pt.x += pt.vx * dt;

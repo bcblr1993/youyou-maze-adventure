@@ -1,4 +1,5 @@
 import { THUNDER_W, THUNDER_H, FIGHTERS, WINGMEN } from './thunderConfig.js';
+import { roundRect } from '../render/canvasUtils.js';
 
 const ASSET_FILES = {
   'fighter-alien': './assets/thunder/fighter-alien.png',
@@ -18,6 +19,8 @@ const ASSET_FILES = {
 };
 
 const SPRITE_CACHE = new Map();
+const ATLAS_CACHE = new Map();
+const STAGE_BG_KEYS = ['bg-orbit', 'bg-nebula', 'bg-volcano'];
 
 function ensureSpritesLoaded() {
   if (typeof Image === 'undefined' || SPRITE_CACHE.size > 0) return;
@@ -35,52 +38,339 @@ function getReadySprite(key) {
   return null;
 }
 
-const STAGE_BG_KEYS = ['bg-orbit', 'bg-nebula', 'bg-volcano'];
-
-function drawThrusterPlume(ctx, x, y, len, width, coreCol, outerCol) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const grad = ctx.createRadialGradient(x, y + len * 0.25, 1, x, y + len * 0.35, len);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.28, coreCol);
-  grad.addColorStop(0.7, outerCol);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(x - width, y);
-  ctx.quadraticCurveTo(x, y + len * 1.25, x + width, y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+function createOffscreen(w, h) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return { canvas: c, ctx: c.getContext('2d') };
 }
 
-function drawOverdriveLightWings(ctx, x, y, time, color) {
-  ctx.save();
-  ctx.translate(x, y + 4);
-  ctx.globalCompositeOperation = 'lighter';
-  const pulse = 0.85 + Math.sin(time * 24) * 0.15;
+function getCachedAtlas(key, width, height, builder) {
+  const cached = ATLAS_CACHE.get(key);
+  if (cached) return cached;
+  const surface = createOffscreen(width, height);
+  if (!surface) return null;
+  builder(surface.ctx, width, height);
+  ATLAS_CACHE.set(key, surface.canvas);
+  return surface.canvas;
+}
 
-  for (const side of [-1, 1]) {
+function getShadowSprite() {
+  return getCachedAtlas('drop-shadow', 128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.48);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.56)');
+    g.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getHitFlashSprite() {
+  return getCachedAtlas('hit-flash', 128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 2, w * 0.5, h * 0.5, w * 0.5);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    g.addColorStop(0.45, 'rgba(255, 255, 255, 0.42)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getNebulaPuffSprite() {
+  return getCachedAtlas('nebula-puff', 256, 144, (ctx, w, h) => {
     ctx.save();
-    ctx.scale(side, 1);
-    for (let feather = 0; feather < 3; feather++) {
-      const span = (92 - feather * 18) * pulse;
-      const drop = 14 + feather * 14;
-      const g = ctx.createLinearGradient(10, -8, span, drop);
-      g.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-      g.addColorStop(0.35, color);
-      g.addColorStop(0.75, 'rgba(244, 63, 94, 0.42)');
-      g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.scale(1, h / w);
+    const g = ctx.createRadialGradient(0, 0, 6, 0, 0, w * 0.48);
+    g.addColorStop(0, 'rgba(148, 163, 184, 1)');
+    g.addColorStop(0.5, 'rgba(148, 163, 184, 0.42)');
+    g.addColorStop(1, 'rgba(148, 163, 184, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function getFallbackBackdropSprite() {
+  return getCachedAtlas('fallback-bg', THUNDER_W, THUNDER_H, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#040714');
+    grad.addColorStop(1, '#131d3b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getOverdriveEdgeSprite() {
+  return getCachedAtlas('od-edge', THUNDER_W, 16, (ctx, w, h) => {
+    const edgeGrad = ctx.createLinearGradient(0, 0, w, 0);
+    edgeGrad.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
+    edgeGrad.addColorStop(0.14, 'rgba(253, 224, 71, 0)');
+    edgeGrad.addColorStop(0.86, 'rgba(244, 63, 94, 0)');
+    edgeGrad.addColorStop(1, 'rgba(244, 63, 94, 0.85)');
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getOverdriveAuraSprite() {
+  return getCachedAtlas('od-aura', 160, 160, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.48);
+    g.addColorStop(0, 'rgba(253, 224, 71, 0.42)');
+    g.addColorStop(0.55, 'rgba(244, 63, 94, 0.2)');
+    g.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getOverdriveWingsSprite(color = '#fde047') {
+  return getCachedAtlas(`od-wings:${color}`, 240, 112, (ctx, w, h) => {
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.52);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      for (let feather = 0; feather < 3; feather++) {
+        const span = 98 - feather * 18;
+        const drop = 14 + feather * 14;
+        const g = ctx.createLinearGradient(10, -8, span, drop);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+        g.addColorStop(0.35, color);
+        g.addColorStop(0.75, 'rgba(244, 63, 94, 0.44)');
+        g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(12, -10 + feather * 4);
+        ctx.quadraticCurveTo(span * 0.55, -24 + feather * 11, span, drop);
+        ctx.quadraticCurveTo(span * 0.48, 8 + feather * 9, 10, 14 + feather * 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  });
+}
+
+function getShieldSprite() {
+  return getCachedAtlas('shield-dome', 144, 144, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const sr = w * 0.44;
+    const sg = ctx.createRadialGradient(cx, cy, sr * 0.42, cx, cy, sr);
+    sg.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+    sg.addColorStop(0.82, 'rgba(56, 189, 248, 0.32)');
+    sg.addColorStop(1, 'rgba(125, 211, 252, 0.85)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Subtle hexagonal inner energy lattice
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const hx = cx + Math.cos(a) * sr * 0.84;
+      const hy = cy + Math.sin(a) * sr * 0.84;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  });
+}
+
+function getGlowOrbSprite(color) {
+  return getCachedAtlas(`glow-orb:${color}`, 64, 64, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, cx - 2);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.32, color);
+    g.addColorStop(0.7, color);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function getEnemyBulletSprite(color) {
+  return getCachedAtlas(`ebullet:${color}`, 64, 64, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const r = cx - 2;
+    const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.38, '#ffffff');
+    grad.addColorStop(0.64, color);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function getThrusterSprite(coreCol, outerCol) {
+  return getCachedAtlas(`thruster:${coreCol}:${outerCol}`, 48, 96, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const grad = ctx.createRadialGradient(cx, h * 0.24, 1, cx, h * 0.36, h * 0.62);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.28, coreCol);
+    grad.addColorStop(0.7, outerCol);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.36, 4);
+    ctx.quadraticCurveTo(cx, h * 0.96, cx + w * 0.36, 4);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+function getBeamStripSprite(key, leftCol, midCol, rightCol) {
+  return getCachedAtlas(`strip:${key}`, 96, 16, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    g.addColorStop(0.26, leftCol);
+    g.addColorStop(0.5, midCol);
+    g.addColorStop(0.74, rightCol);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getPlayerBulletSprite(kind, color) {
+  const normKind = kind === 'guard' ? 'crescent' : kind === 'rail' ? 'beam' : kind;
+  return getCachedAtlas(`pbullet:${normKind}:${color}`, 96, 96, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+
+    if (normKind === 'crescent') {
+      // Sleek razor-sharp plasma crescent arc with swept wingtip wake
+      const rad = 28;
+      const halo = ctx.createRadialGradient(cx, cy - 2, rad * 0.25, cx, cy, rad * 1.45);
+      halo.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+      halo.addColorStop(0.42, color);
+      halo.addColorStop(0.85, color);
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 6, rad * 1.24, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.quadraticCurveTo(cx, cy - rad * 0.36, cx - rad * 1.1, cy - rad * 0.08);
+      ctx.closePath();
+      ctx.fill();
+
+      // Razor bright leading edge
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 6, rad * 1.16, Math.PI * 1.22, Math.PI * 1.78);
+      ctx.stroke();
+
+      // Tapered wingtip afterglow wisps
+      const tipGrad = ctx.createLinearGradient(0, cy - 4, 0, cy + 28);
+      tipGrad.addColorStop(0, color);
+      tipGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = tipGrad;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * rad * 0.96, cy - 3);
+        ctx.lineTo(cx + dir * rad * 0.62, cy + 22);
+        ctx.lineTo(cx + dir * rad * 0.72, cy + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (normKind === 'beam') {
+      const grad = ctx.createLinearGradient(cx - 18, 0, cx + 18, 0);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0.28, color);
+      grad.addColorStop(0.5, '#ffffff');
+      grad.addColorStop(0.72, color);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - 18, 8, 36, h - 16);
+
+      // Tapered top tip flare
+      const cap = ctx.createRadialGradient(cx, 12, 1, cx, 12, 14);
+      cap.addColorStop(0, '#ffffff');
+      cap.addColorStop(0.5, color);
+      cap.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cap;
+      ctx.fillRect(cx - 14, 0, 28, 24);
+    } else if (normKind === 'homing') {
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 24);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.45, color);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(12, -10 + feather * 4);
-      ctx.quadraticCurveTo(span * 0.55, -24 + feather * 11, span, drop);
-      ctx.quadraticCurveTo(span * 0.48, 8 + feather * 9, 10, 14 + feather * 4);
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (normKind === 'missile') {
+      const g = ctx.createRadialGradient(cx, cy + 4, 2, cx, cy + 4, 24);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.5, '#fb923c');
+      g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 4, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(cx - 3.5, cy - 16, 7, 28);
+    } else {
+      // Flame / Vulcan lance
+      const g = ctx.createLinearGradient(0, 10, 0, h - 10);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.45, color);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(cx, 10);
+      ctx.lineTo(cx + 10, cy + 8);
+      ctx.lineTo(cx + 5, h - 10);
+      ctx.lineTo(cx - 5, h - 10);
+      ctx.lineTo(cx - 10, cy + 8);
       ctx.closePath();
       ctx.fill();
     }
-    ctx.restore();
-  }
+  });
+}
+
+function getPreviewBackdrop(w, h) {
+  return getCachedAtlas(`preview-bg:${w}x${h}`, w, h, (ctx) => {
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.5, w * 0.72);
+    bg.addColorStop(0, '#172554');
+    bg.addColorStop(0.6, '#0b132b');
+    bg.addColorStop(1, '#040711');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function drawThrusterPlume(ctx, x, y, len, width, coreCol, outerCol) {
+  const sprite = getThrusterSprite(coreCol, outerCol);
+  if (!sprite) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const drawW = width * 2.8;
+  const drawH = len * 1.38;
+  ctx.drawImage(sprite, x - drawW * 0.5, y - 3, drawW, drawH);
   ctx.restore();
 }
 
@@ -90,17 +380,20 @@ function drawFighterVisual(ctx, x, y, fighter, isOD, time, size = 86, bank = 0) 
   ctx.rotate(bank);
 
   if (isOD) {
-    drawOverdriveLightWings(ctx, 0, 0, time, '#fde047');
-    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, size * 0.85);
-    aura.addColorStop(0, 'rgba(253, 224, 71, 0.36)');
-    aura.addColorStop(0.55, 'rgba(244, 63, 94, 0.18)');
-    aura.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    const wings = getOverdriveWingsSprite('#fde047');
+    const aura = getOverdriveAuraSprite();
+    const pulse = 0.88 + Math.sin(time * 24) * 0.12;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 0.85, 0, Math.PI * 2);
-    ctx.fill();
+    if (wings) {
+      const ww = 240 * pulse;
+      const wh = 112 * pulse;
+      ctx.drawImage(wings, -ww * 0.5, -wh * 0.52 + 4, ww, wh);
+    }
+    if (aura) {
+      const asz = size * 1.7;
+      ctx.drawImage(aura, -asz * 0.5, -asz * 0.5, asz, asz);
+    }
     ctx.restore();
   }
 
@@ -113,14 +406,12 @@ function drawFighterVisual(ctx, x, y, fighter, isOD, time, size = 86, bank = 0) 
 
   const img = getReadySprite(`fighter-${fighter.id}`);
   if (img) {
-    // Soft shadow behind aircraft for airborne elevation feel
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetX = 4;
-    ctx.shadowOffsetY = 12;
+    const shadow = getShadowSprite();
+    if (shadow) {
+      const ssz = size * 0.96;
+      ctx.drawImage(shadow, 4 - ssz * 0.5, 12 - ssz * 0.5, ssz, ssz);
+    }
     ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
-    ctx.restore();
   } else {
     ctx.fillStyle = fighter.color;
     ctx.beginPath();
@@ -136,17 +427,29 @@ function drawFighterVisual(ctx, x, y, fighter, isOD, time, size = 86, bank = 0) 
 
 export function drawFighterPreview(canvas, fighterId = 'alien', wingmanId = 'guardian', time = 0) {
   if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Number(canvas.dataset.logicalW) || Number(canvas.getAttribute('width')) || 240;
+  const h = Number(canvas.dataset.logicalH) || Number(canvas.getAttribute('height')) || 160;
+  if (!canvas.dataset.logicalW) {
+    canvas.dataset.logicalW = String(w);
+    canvas.dataset.logicalH = String(h);
+  }
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+  }
+
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
+  ctx.save();
+  ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.5, w * 0.72);
-  bg.addColorStop(0, '#172554');
-  bg.addColorStop(0.6, '#0b132b');
-  bg.addColorStop(1, '#040711');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  const bg = getPreviewBackdrop(w, h);
+  if (bg) ctx.drawImage(bg, 0, 0, w, h);
 
   // Perspective sci-fi hangar holographic ring platform
   ctx.save();
@@ -166,24 +469,21 @@ export function drawFighterPreview(canvas, fighterId = 'alien', wingmanId = 'gua
   const wingman = WINGMEN[wingmanId] || WINGMEN.guardian;
   const hoverY = h * 0.5 + Math.sin(time * 3.0) * 4;
 
-  // Orbiting wingman pods
-  for (const dir of [-1, 1]) {
-    const wx = w * 0.5 + dir * 68;
-    const wy = hoverY + 12 + Math.cos(time * 4 + dir) * 3;
+  // Orbiting wingman pods stamped from pre-baked glow orb atlas
+  const podOrb = getGlowOrbSprite(wingman.color);
+  if (podOrb) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(wx, wy, 1, wx, wy, 14);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.4, wingman.color);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(wx, wy, 14, 0, Math.PI * 2);
-    ctx.fill();
+    for (const dir of [-1, 1]) {
+      const wx = w * 0.5 + dir * 68;
+      const wy = hoverY + 12 + Math.cos(time * 4 + dir) * 3;
+      ctx.drawImage(podOrb, wx - 14, wy - 14, 28, 28);
+    }
     ctx.restore();
   }
 
   drawFighterVisual(ctx, w * 0.5, hoverY, fighter, false, time, 112, Math.sin(time * 1.7) * 0.05);
+  ctx.restore();
 }
 
 export class ThunderRenderer {
@@ -191,22 +491,21 @@ export class ThunderRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.dpr = 1;
-    this.bgScroll = 0;
     ensureSpritesLoaded();
-    this.stars = Array.from({ length: 68 }, (_, i) => ({
+    this.stars = Array.from({ length: 76 }, (_, i) => ({
       x: (i * 73) % THUNDER_W,
-      y: (i * 137) % THUNDER_H,
+      baseY: (i * 137) % THUNDER_H,
       size: i % 4 === 0 ? 2.2 : i % 2 === 0 ? 1.5 : 1.0,
-      speed: i % 4 === 0 ? 2.1 : i % 2 === 0 ? 1.25 : 0.7,
+      speed: i % 4 === 0 ? 2.15 : i % 2 === 0 ? 1.25 : 0.7,
       alpha: 0.35 + (i % 5) * 0.12
     }));
     this.clouds = Array.from({ length: 7 }, (_, i) => ({
-      x: ((i * 119) % THUNDER_W),
-      y: ((i * 165) % (THUNDER_H + 220)) - 110,
-      rx: 95 + (i % 3) * 45,
-      ry: 48 + (i % 2) * 24,
+      x: (i * 119) % THUNDER_W,
+      baseY: ((i * 165) % (THUNDER_H + 220)) - 110,
+      rx: 105 + (i % 3) * 45,
+      ry: 58 + (i % 2) * 24,
       speed: 0.72 + (i % 3) * 0.22,
-      alpha: 0.05 + (i % 3) * 0.025
+      alpha: 0.06 + (i % 3) * 0.025
     }));
   }
 
@@ -232,7 +531,7 @@ export class ThunderRenderer {
     this.canvas.height = Math.round(THUNDER_H * this.dpr);
   }
 
-  render(state, dt = 0.016) {
+  render(state) {
     if (!state || !this.ctx) return;
     const ctx = this.ctx;
     ctx.save();
@@ -243,7 +542,7 @@ export class ThunderRenderer {
       ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
     }
 
-    this._drawBackdrop(ctx, state, dt);
+    this._drawBackdrop(ctx, state);
     this._drawPickups(ctx, state);
     this._drawPlayerBullets(ctx, state);
     this._drawEnemies(ctx, state);
@@ -252,36 +551,32 @@ export class ThunderRenderer {
     this._drawEnemyBullets(ctx, state);
     this._drawShockwavesAndParticles(ctx, state);
     if (state.bombAnim) this._drawBombStrike(ctx, state.bombAnim);
+    if (state.chromaticFlash) this._drawChromaticFlash(ctx, state.chromaticFlash);
     if (state.phase === 'warning') this._drawWarningBanner(ctx, state);
     this._drawPopups(ctx, state);
 
-    // Overdrive intense edge energy pulse
+    // Overdrive intense edge energy pulse (pre-baked strip)
     if (state.player.overdriveTimer > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const pulse = 0.28 + Math.sin(state.time * 18) * 0.14;
-      const edgeGrad = ctx.createLinearGradient(0, 0, THUNDER_W, 0);
-      edgeGrad.addColorStop(0, `rgba(253, 224, 71, ${pulse})`);
-      edgeGrad.addColorStop(0.12, 'rgba(253, 224, 71, 0)');
-      edgeGrad.addColorStop(0.88, 'rgba(244, 63, 94, 0)');
-      edgeGrad.addColorStop(1, `rgba(244, 63, 94, ${pulse})`);
-      ctx.fillStyle = edgeGrad;
-      ctx.fillRect(0, 0, THUNDER_W, THUNDER_H);
-      ctx.restore();
+      const edgeStrip = getOverdriveEdgeSprite();
+      if (edgeStrip) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.34 + Math.sin(state.time * 18) * 0.16;
+        ctx.drawImage(edgeStrip, 0, 0, THUNDER_W, THUNDER_H);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
   }
 
-  _drawBackdrop(ctx, state, dt) {
+  _drawBackdrop(ctx, state) {
     const bgKey = STAGE_BG_KEYS[(state.stage - 1) % STAGE_BG_KEYS.length];
     const bgImg = getReadySprite(bgKey);
-    const scrollDelta = state.scrollSpeed * 0.44 * dt;
 
     if (bgImg) {
       const tileH = Math.max(THUNDER_H, Math.round((bgImg.naturalHeight / bgImg.naturalWidth) * THUNDER_W));
-      this.bgScroll = (this.bgScroll + scrollDelta) % (tileH * 2);
-      const yBase = this.bgScroll;
+      const yBase = (state.bgScroll || 0) % (tileH * 2);
 
       // Mirror-tile vertical seamless scroll (top meets top, bottom meets bottom -> zero seam!)
       for (let rep = -1; rep <= 1; rep++) {
@@ -302,37 +597,39 @@ export class ThunderRenderer {
       ctx.fillStyle = 'rgba(4, 9, 22, 0.34)';
       ctx.fillRect(0, 0, THUNDER_W, THUNDER_H);
     } else {
-      const grad = ctx.createLinearGradient(0, 0, 0, THUNDER_H);
-      grad.addColorStop(0, '#040714');
-      grad.addColorStop(1, '#131d3b');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, THUNDER_W, THUNDER_H);
+      const fallback = getFallbackBackdropSprite();
+      if (fallback) ctx.drawImage(fallback, 0, 0, THUNDER_W, THUNDER_H);
     }
 
-    // Parallax drifting atmospheric haze wisps
-    for (const cl of this.clouds) {
-      cl.y += state.scrollSpeed * cl.speed * dt;
-      if (cl.y - cl.ry > THUNDER_H) cl.y = -cl.ry;
-      const g = ctx.createRadialGradient(cl.x, cl.y, 4, cl.x, cl.y, cl.rx);
-      g.addColorStop(0, `rgba(148, 163, 184, ${cl.alpha})`);
-      g.addColorStop(1, 'rgba(148, 163, 184, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(cl.x, cl.y, cl.rx, cl.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // Parallax drifting atmospheric haze wisps (pre-baked soft puff, no per-frame gradient)
+    const puff = getNebulaPuffSprite();
+    if (puff) {
+      const cloudScroll = state.cloudScroll || 0;
+      ctx.save();
+      for (const cl of this.clouds) {
+        const span = THUNDER_H + cl.ry * 2;
+        const cy = (((cl.baseY + cl.ry + cloudScroll * cl.speed) % span) + span) % span - cl.ry;
+        ctx.globalAlpha = cl.alpha;
+        ctx.drawImage(puff, cl.x - cl.rx, cy - cl.ry, cl.rx * 2, cl.ry * 2);
+      }
+      ctx.restore();
     }
 
-    // High-speed cosmic dust / Overdrive warp streaks
+    // High-speed cosmic dust / Hyperspace Overdrive warp streaks
     const isFast = state.player.overdriveTimer > 0 || state.phase === 'warp';
+    const starScroll = state.starScroll || 0;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const st of this.stars) {
-      st.y = (st.y + state.scrollSpeed * st.speed * dt) % THUNDER_H;
-      ctx.fillStyle = isFast ? `rgba(125, 211, 252, ${st.alpha * 1.2})` : `rgba(224, 242, 254, ${st.alpha})`;
+    for (let i = 0; i < this.stars.length; i++) {
+      const st = this.stars[i];
+      const sy = (st.baseY + starScroll * st.speed) % THUNDER_H;
       if (isFast) {
-        ctx.fillRect(st.x, st.y - st.speed * 22, st.size, st.speed * 28);
+        const streakLen = st.speed * (state.phase === 'warp' ? 42 : 30);
+        ctx.fillStyle = i % 3 === 0 ? `rgba(253, 224, 71, ${st.alpha * 1.15})` : `rgba(125, 211, 252, ${st.alpha * 1.25})`;
+        ctx.fillRect(st.x, sy - streakLen, st.size * 1.1, streakLen);
       } else {
-        ctx.fillRect(st.x, st.y, st.size, st.size);
+        ctx.fillStyle = `rgba(224, 242, 254, ${st.alpha})`;
+        ctx.fillRect(st.x, sy, st.size, st.size);
       }
     }
     ctx.restore();
@@ -342,6 +639,29 @@ export class ThunderRenderer {
     const p = state.player;
     const isOD = p.overdriveTimer > 0;
     const blink = p.invulnTimer > 0 && Math.floor(state.time * 24) % 2 === 0;
+
+    // Wingtip aerodynamic motion trails (rendered beneath aircraft)
+    if (p.trailPoints && p.trailPoints.length > 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 1; i < p.trailPoints.length; i++) {
+        const prev = p.trailPoints[i - 1];
+        const curr = p.trailPoints[i];
+        const ratio = Math.max(0, curr.life / curr.maxLife);
+        ctx.globalAlpha = ratio * (curr.isOD ? 0.65 : 0.42) * (blink ? 0.5 : 1);
+        ctx.strokeStyle = curr.isOD ? '#fde047' : state.stats.fighter.glow || '#7dd3fc';
+        ctx.lineWidth = 1.2 + ratio * (curr.isOD ? 3.2 : 2.0);
+        ctx.beginPath();
+        ctx.moveTo(prev.lx, prev.ly);
+        ctx.lineTo(curr.lx, curr.ly);
+        ctx.moveTo(prev.rx, prev.ry);
+        ctx.lineTo(curr.rx, curr.ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (blink) ctx.globalAlpha = 0.5;
 
     // Mechanical Twin Wingman Pods
@@ -382,14 +702,10 @@ export class ThunderRenderer {
     ctx.stroke();
 
     ctx.globalCompositeOperation = 'lighter';
-    const coreGlow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 10);
-    coreGlow.addColorStop(0, '#ffffff');
-    coreGlow.addColorStop(0.45, isOD ? '#fde047' : '#38bdf8');
-    coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = coreGlow;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
-    ctx.fill();
+    const coreOrb = getGlowOrbSprite(isOD ? '#fde047' : '#38bdf8');
+    if (coreOrb) {
+      ctx.drawImage(coreOrb, p.x - 11, p.y - 11, 22, 22);
+    }
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -397,23 +713,16 @@ export class ThunderRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Hexagonal translucent energy shield dome
+    // Hexagonal translucent energy shield dome (pre-baked sprite)
     if (p.shield) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const sr = 42 + Math.sin(state.time * 8) * 1.5;
-      const sg = ctx.createRadialGradient(p.x, p.y, sr * 0.45, p.x, p.y, sr);
-      sg.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
-      sg.addColorStop(0.85, 'rgba(56, 189, 248, 0.34)');
-      sg.addColorStop(1, 'rgba(125, 211, 252, 0.85)');
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
+      const shieldSprite = getShieldSprite();
+      if (shieldSprite) {
+        const sr = 44 + Math.sin(state.time * 8) * 1.5;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(shieldSprite, p.x - sr, p.y - sr, sr * 2, sr * 2);
+        ctx.restore();
+      }
     }
 
     ctx.globalAlpha = 1;
@@ -424,55 +733,24 @@ export class ThunderRenderer {
     ctx.globalCompositeOperation = 'lighter';
 
     for (const b of state.playerBullets) {
+      const sprite = getPlayerBulletSprite(b.kind, b.color);
+      if (!sprite) continue;
+
       ctx.save();
       ctx.translate(b.x, b.y);
       const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
-      ctx.rotate(ang);
+      if (ang !== 0) ctx.rotate(ang);
 
       if (b.kind === 'crescent' || b.kind === 'guard') {
-        // Razor-sharp curved plasma crescent blade with feathered gradient wake (zero hard box!)
-        const rad = b.r * 1.65;
-        const grad = ctx.createRadialGradient(0, 3, rad * 0.35, 0, -3, rad * 1.35);
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-        grad.addColorStop(0.42, b.color);
-        grad.addColorStop(0.78, b.color);
-        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 4, rad * 1.25, Math.PI * 1.14, Math.PI * 1.86);
-        ctx.quadraticCurveTo(0, -rad * 0.48, -rad * 1.12, -rad * 0.12);
-        ctx.closePath();
-        ctx.fill();
-
-        // Sleek tapered afterglow fins behind wingtips
-        const finGrad = ctx.createLinearGradient(0, -2, 0, 18);
-        finGrad.addColorStop(0, b.color);
-        finGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = finGrad;
-        ctx.globalAlpha *= 0.55;
-        ctx.beginPath();
-        ctx.ellipse(0, 4, rad * 0.72, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
+        const drawSz = b.r * 4.4;
+        ctx.drawImage(sprite, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
       } else if (b.kind === 'beam' || b.kind === 'rail') {
-        const bw = b.r * 2.1;
-        const grad = ctx.createLinearGradient(-bw, 0, bw, 0);
-        grad.addColorStop(0, 'rgba(0,0,0,0)');
-        grad.addColorStop(0.3, b.color);
-        grad.addColorStop(0.5, '#ffffff');
-        grad.addColorStop(0.7, b.color);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-bw, -24, bw * 2, 48);
+        const bw = b.r * 5.2;
+        ctx.drawImage(sprite, -bw * 0.5, -26, bw, 52);
       } else if (b.kind === 'homing') {
-        // Crackling lightning orb + jagged mini arc!
-        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, b.r * 1.9);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.45, b.color);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, b.r * 1.9, 0, Math.PI * 2);
-        ctx.fill();
+        const sz = b.r * 4.4;
+        ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5, sz, sz);
+        // Quick crackling energy tail
         ctx.strokeStyle = '#e9d5ff';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -481,24 +759,11 @@ export class ThunderRenderer {
         ctx.lineTo((Math.random() - 0.5) * 12, 22);
         ctx.stroke();
       } else if (b.kind === 'missile') {
-        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, b.r * 1.6);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.5, '#fb923c');
-        g.addColorStop(1, 'rgba(249,115,22,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, -2, b.r * 1.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(-2.5, -10, 5, 20);
+        const sz = b.r * 4.2;
+        ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5, sz, sz);
       } else {
-        // Flame / Vulcan lance
-        const g = ctx.createLinearGradient(0, -16, 0, 16);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.45, b.color);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-b.r * 0.7, -16, b.r * 1.4, 32);
+        const bw = b.r * 3.2;
+        ctx.drawImage(sprite, -bw * 0.5, -20, bw, 40);
       }
       ctx.restore();
     }
@@ -514,6 +779,8 @@ export class ThunderRenderer {
       gunship: { key: 'enemy-gunship', sz: 86 },
       carrier: { key: 'enemy-carrier', sz: 84 }
     };
+    const shadow = getShadowSprite();
+    const hitFlashSprite = getHitFlashSprite();
 
     for (const en of state.enemies) {
       const cfg = spriteByKind[en.kind] || spriteByKind.scout;
@@ -546,23 +813,18 @@ export class ThunderRenderer {
       }
 
       if (img) {
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 8;
+        if (shadow) {
+          const ssz = cfg.sz * 0.92;
+          ctx.drawImage(shadow, -ssz * 0.5, 8 - ssz * 0.5, ssz, ssz);
+        }
         ctx.drawImage(img, -cfg.sz * 0.5, -cfg.sz * 0.5, cfg.sz, cfg.sz);
-        ctx.restore();
 
-        if (en.hitFlash > 0) {
+        if (en.hitFlash > 0 && hitFlashSprite) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, cfg.sz * 0.45);
-          hg.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-          hg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = hg;
-          ctx.beginPath();
-          ctx.arc(0, 0, cfg.sz * 0.45, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha = 0.85;
+          const fsz = cfg.sz * 0.9;
+          ctx.drawImage(hitFlashSprite, -fsz * 0.5, -fsz * 0.5, fsz, fsz);
           ctx.restore();
         }
       } else {
@@ -574,10 +836,18 @@ export class ThunderRenderer {
 
       if (en.hp < en.maxHp) {
         const bw = cfg.sz * 0.65;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(-bw * 0.5, -cfg.sz * 0.48 - 7, bw, 4);
-        ctx.fillStyle = en.kind === 'carrier' ? '#fde047' : '#4ade80';
-        ctx.fillRect(-bw * 0.5, -cfg.sz * 0.48 - 7, bw * Math.max(0, en.hp / en.maxHp), 4);
+        const bx = -bw * 0.5;
+        const by = -cfg.sz * 0.48 - 8;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        roundRect(ctx, bx, by, bw, 5, 2.5);
+        ctx.fill();
+
+        const fillW = Math.max(0, (en.hp / en.maxHp) * bw);
+        if (fillW > 0.5) {
+          ctx.fillStyle = en.kind === 'carrier' ? '#fde047' : '#4ade80';
+          roundRect(ctx, bx, by, fillW, 5, 2.5);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -598,14 +868,10 @@ export class ThunderRenderer {
         ctx.lineTo(boss.laserX, THUNDER_H);
         ctx.stroke();
       } else {
-        const lg = ctx.createLinearGradient(boss.laserX - 28, 0, boss.laserX + 28, 0);
-        lg.addColorStop(0, 'rgba(244, 63, 94, 0)');
-        lg.addColorStop(0.28, 'rgba(244, 63, 94, 0.88)');
-        lg.addColorStop(0.5, '#ffffff');
-        lg.addColorStop(0.72, 'rgba(244, 63, 94, 0.88)');
-        lg.addColorStop(1, 'rgba(244, 63, 94, 0)');
-        ctx.fillStyle = lg;
-        ctx.fillRect(boss.laserX - 28, boss.y + 24, 56, THUNDER_H - boss.y);
+        const beamStrip = getBeamStripSprite('boss-laser', 'rgba(244, 63, 94, 0.88)', '#ffffff', 'rgba(244, 63, 94, 0.88)');
+        if (beamStrip) {
+          ctx.drawImage(beamStrip, boss.laserX - 30, boss.y + 24, 60, THUNDER_H - boss.y);
+        }
       }
       ctx.restore();
     }
@@ -617,79 +883,95 @@ export class ThunderRenderer {
     const drawH = 194;
 
     if (bossImg) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 16;
+      const shadow = getShadowSprite();
+      if (shadow) {
+        ctx.drawImage(shadow, -drawW * 0.46, 16 - drawH * 0.44, drawW * 0.92, drawH * 0.92);
+      }
       ctx.drawImage(bossImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
-      ctx.restore();
 
-      // Pulsing additive energy core overlay
+      // Pulsing additive energy core overlay from atlas
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const cg = ctx.createRadialGradient(0, 2, 2, 0, 2, 34 + Math.sin(state.time * 12) * 5);
-      cg.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-      cg.addColorStop(0.45, boss.core);
-      cg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(0, 2, 38, 0, Math.PI * 2);
-      ctx.fill();
+      const coreOrb = getGlowOrbSprite(boss.core);
+      if (coreOrb) {
+        const cr = 36 + Math.sin(state.time * 12) * 5;
+        ctx.globalAlpha = 0.82;
+        ctx.drawImage(coreOrb, -cr, 2 - cr, cr * 2, cr * 2);
+      }
 
       if (boss.hitFlash > 0) {
-        const fg = ctx.createRadialGradient(0, 0, 8, 0, 0, 110);
-        fg.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
-        fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.arc(0, 0, 110, 0, Math.PI * 2);
-        ctx.fill();
+        const flashSprite = getHitFlashSprite();
+        if (flashSprite) {
+          ctx.globalAlpha = 0.55;
+          ctx.drawImage(flashSprite, -110, -110, 220, 220);
+        }
       }
       ctx.restore();
     } else {
       ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : boss.primary;
-      ctx.fillRect(-90, -45, 180, 90);
+      roundRect(ctx, -90, -45, 180, 90, 14);
+      ctx.fill();
     }
 
     ctx.restore();
   }
 
   _drawEnemyBullets(ctx, state) {
+    if (state.enemyBullets.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const b of state.enemyBullets) {
-      const grad = ctx.createRadialGradient(b.x, b.y, 0.5, b.x, b.y, b.r * 1.7);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.42, '#ffffff');
-      grad.addColorStop(0.68, b.color);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 1.7, 0, Math.PI * 2);
-      ctx.fill();
+      const sprite = getEnemyBulletSprite(b.color || '#fb7185');
+      if (!sprite) continue;
+      const drawR = b.r * 1.75;
+      ctx.drawImage(sprite, b.x - drawR, b.y - drawR, drawR * 2, drawR * 2);
     }
     ctx.restore();
   }
 
   _drawPickups(ctx, state) {
+    const powerOrb = getGlowOrbSprite('#f59e0b');
     for (const pk of state.pickups) {
+      // Crystal magnet arc trail when gems fly toward the ship
+      if (pk.magnetized && pk.trail && pk.trail.length > 1) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        const trailCol = pk.kind === 'gem_l' ? '#38bdf8' : pk.kind === 'power' ? '#fb923c' : '#fde047';
+        ctx.strokeStyle = trailCol;
+        for (let i = 1; i < pk.trail.length; i++) {
+          const prev = pk.trail[i - 1];
+          const curr = pk.trail[i];
+          const t = i / pk.trail.length;
+          ctx.globalAlpha = t * 0.65;
+          ctx.lineWidth = 1.5 + t * 3.0;
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.8;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        const last = pk.trail[pk.trail.length - 1];
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(pk.x, pk.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(pk.x, pk.y);
       const pulse = 1 + Math.sin(pk.age * 11) * 0.08;
       ctx.scale(pulse, pulse);
 
       if (pk.kind === 'power') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 24);
-        aura.addColorStop(0, '#ffffff');
-        aura.addColorStop(0.45, '#f59e0b');
-        aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, 0, 24, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        if (powerOrb) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.drawImage(powerOrb, -24, -24, 48, 48);
+          ctx.restore();
+        }
 
         ctx.fillStyle = '#d97706';
         ctx.strokeStyle = '#fef08a';
@@ -750,34 +1032,54 @@ export class ThunderRenderer {
       ctx.stroke();
     }
     for (const pt of state.particles) {
+      const sprite = getGlowOrbSprite(pt.color || '#fde047');
+      if (!sprite) continue;
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      const pg = ctx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, pt.r * 2);
-      pg.addColorStop(0, '#ffffff');
-      pg.addColorStop(0.5, pt.color);
-      pg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.r * 2, 0, Math.PI * 2);
-      ctx.fill();
+      const drawR = pt.r * 2.1;
+      ctx.drawImage(sprite, pt.x - drawR, pt.y - drawR, drawR * 2, drawR * 2);
     }
     ctx.restore();
   }
 
   _drawBombStrike(ctx, anim) {
     const t = 1 - anim.timer / anim.max;
+    const strip = getBeamStripSprite('bomb-strike', 'rgba(56, 189, 248, 0.84)', '#ffffff', 'rgba(192, 132, 252, 0.84)');
+    if (!strip) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.max(0, 1 - t);
-    const beamW = 94 * (1 - t * 0.45);
+    const beamW = 98 * (1 - t * 0.45);
     for (const bx of [THUNDER_W * 0.25, THUNDER_W * 0.75]) {
-      const grad = ctx.createLinearGradient(bx - beamW * 0.5, 0, bx + beamW * 0.5, 0);
-      grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      grad.addColorStop(0.25, 'rgba(56, 189, 248, 0.8)');
-      grad.addColorStop(0.5, '#ffffff');
-      grad.addColorStop(0.75, 'rgba(192, 132, 252, 0.8)');
-      grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(bx - beamW * 0.5, 0, beamW, THUNDER_H);
+      ctx.drawImage(strip, bx - beamW * 0.5, 0, beamW, THUNDER_H);
+    }
+    ctx.restore();
+  }
+
+  _drawChromaticFlash(ctx, cf) {
+    const p = 1 - cf.timer / cf.max;
+    const alpha = Math.max(0, 1 - p);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Chromatic split expanding rings (cyan + rose)
+    const r = 36 + p * 340;
+    ctx.globalAlpha = alpha * 0.78;
+    ctx.lineWidth = 6 * (1 - p * 0.65);
+
+    ctx.strokeStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(cf.x - 6 * alpha, cf.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(cf.x + 6 * alpha, cf.y, r * 0.96, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const flashSprite = getHitFlashSprite();
+    if (flashSprite && p < 0.45) {
+      ctx.globalAlpha = (1 - p / 0.45) * 0.45;
+      ctx.drawImage(flashSprite, cf.x - 180, cf.y - 180, 360, 360);
     }
     ctx.restore();
   }
@@ -786,14 +1088,11 @@ export class ThunderRenderer {
     const flash = 0.55 + Math.sin(state.time * 18) * 0.35;
     ctx.save();
     ctx.fillStyle = `rgba(220, 38, 38, ${flash * 0.42})`;
-    ctx.fillRect(0, 295, THUNDER_W, 132);
+    roundRect(ctx, 12, 295, THUNDER_W - 24, 132, 16);
+    ctx.fill();
     ctx.strokeStyle = '#f87171';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 295);
-    ctx.lineTo(THUNDER_W, 295);
-    ctx.moveTo(0, 427);
-    ctx.lineTo(THUNDER_W, 427);
+    roundRect(ctx, 12, 295, THUNDER_W - 24, 132, 16);
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
