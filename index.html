@@ -491,17 +491,43 @@
         <canvas id="tank-canvas"></canvas>
       </div>
 
-      <div class="tank-touch-bar" aria-label="坦克操控区">
-        <div class="tank-dpad">
-          <button class="tank-pad-btn tank-up" data-tank-dir="up" type="button" aria-label="向上">⬆️</button>
-          <button class="tank-pad-btn tank-left" data-tank-dir="left" type="button" aria-label="向左">⬅️</button>
-          <button class="tank-pad-btn tank-down" data-tank-dir="down" type="button" aria-label="向下">⬇️</button>
-          <button class="tank-pad-btn tank-right" data-tank-dir="right" type="button" aria-label="向右">➡️</button>
+      <div class="tank-touch-bar" aria-label="坦克虚拟手柄操控区">
+        <div id="tank-joystick" class="tank-joystick" role="application" aria-label="坦克虚拟摇杆">
+          <div class="tank-joy-ring">
+            <div id="tank-joy-sector" class="tank-joy-sector" data-dir=""></div>
+            <span class="tank-joy-arrow tank-joy-arrow--up" data-tank-dir="up" aria-hidden="true"></span>
+            <span class="tank-joy-arrow tank-joy-arrow--right" data-tank-dir="right" aria-hidden="true"></span>
+            <span class="tank-joy-arrow tank-joy-arrow--down" data-tank-dir="down" aria-hidden="true"></span>
+            <span class="tank-joy-arrow tank-joy-arrow--left" data-tank-dir="left" aria-hidden="true"></span>
+          </div>
+          <div id="tank-joy-knob" class="tank-joy-knob">
+            <div class="tank-joy-knob-cap"></div>
+          </div>
+        </div>
+
+        <div class="tank-touch-center">
+          <button id="btn-tank-touch-actor" class="btn btn-chip hidden" type="button">1P 佑佑(点切换)</button>
+          <div class="tank-pad-badge" aria-hidden="true">
+            <span class="tank-pad-led"></span>
+            <span>TANK PAD</span>
+          </div>
         </div>
 
         <div class="tank-touch-right">
-          <button id="btn-tank-touch-actor" class="btn btn-chip hidden" type="button">1P 佑佑(点切换)</button>
-          <button id="btn-tank-fire-btn" class="btn tank-fire-btn" type="button">💥 开炮</button>
+          <button id="btn-tank-fire-btn" class="btn tank-fire-btn" type="button" aria-label="开炮">
+            <span class="tank-fire-ring" aria-hidden="true"></span>
+            <span class="tank-fire-core">
+              <svg class="tank-fire-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+                <line x1="12" y1="2" x2="12" y2="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <line x1="12" y1="17" x2="12" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <line x1="2" y1="12" x2="7" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <line x1="17" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+              </svg>
+              <span class="tank-fire-label">开炮</span>
+            </span>
+          </button>
         </div>
       </div>
     </section>

@@ -6,6 +6,7 @@ import { TankRenderer } from './tankRenderer.js';
 import { SoundFX } from '../audio/soundFx.js';
 import { VoiceGuide } from '../audio/voiceGuide.js';
 import { LanClient } from '../net/lanClient.js';
+import { resolveVirtualJoystick, getDirectionKnobOffset } from './tankInput.js';
 
 function defaultTankSave() {
   return {
@@ -84,10 +85,15 @@ export class TankController {
     this.touchDir = null;
     this.dpadPointerId = null;
     this.firePointerId = null;
+    this.holdFireAccum = 0;
     this.autoFireAccum = 0;
     this.lastTime = 0;
     this._rafId = null;
     this.canvasSwipe = null;
+    this.joyEl = null;
+    this.joyKnobEl = null;
+    this.joySectorEl = null;
+    this._lastVisualDir = undefined;
 
     this._bindUI();
     this._bindInput();
@@ -142,8 +148,11 @@ export class TankController {
     this.touchDir = null;
     this.dpadPointerId = null;
     this.firePointerId = null;
+    this.holdFireAccum = 0;
     this.canvasSwipe = null;
-    this._syncDpadActiveUI(null);
+    this.joyEl?.classList.remove('tank-joystick--active');
+    document.getElementById('btn-tank-fire-btn')?.classList.remove('tank-fire-btn--active');
+    this._syncJoystickUI(null, 0, 0);
     this.heldKeys.clear();
     if (this.lanActive || this.lan.roomCode) {
       this.lan.leaveRoom();
@@ -151,10 +160,27 @@ export class TankController {
     }
   }
 
-  _syncDpadActiveUI(activeDir) {
-    document.querySelectorAll('[data-tank-dir]').forEach((btn) => {
-      btn.classList.toggle('tank-pad-btn--active', !!activeDir && btn.dataset.tankDir === activeDir);
+  _syncJoystickUI(activeDir, knobX = null, knobY = null) {
+    document.querySelectorAll('.tank-joy-arrow[data-tank-dir]').forEach((btn) => {
+      btn.classList.toggle('tank-joy-arrow--active', !!activeDir && btn.dataset.tankDir === activeDir);
     });
+    if (this.joySectorEl) {
+      this.joySectorEl.classList.toggle('tank-joy-sector--active', !!activeDir);
+      this.joySectorEl.dataset.dir = activeDir || '';
+    }
+    if (this.joyKnobEl) {
+      let kx = knobX;
+      let ky = knobY;
+      if (kx === null || ky === null) {
+        const rect = this.joyEl?.getBoundingClientRect?.();
+        const visualRadius = rect && rect.width > 0 ? Math.round(rect.width * 0.2) : 22;
+        const off = getDirectionKnobOffset(activeDir, visualRadius);
+        kx = off.x;
+        ky = off.y;
+      }
+      this.joyKnobEl.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+    }
+    this._lastVisualDir = activeDir || null;
   }
 
   showScreen(id) {
@@ -165,8 +191,12 @@ export class TankController {
       this._stopLoop();
       this.touchDir = null;
       this.dpadPointerId = null;
+      this.firePointerId = null;
+      this.holdFireAccum = 0;
       this.canvasSwipe = null;
-      this._syncDpadActiveUI(null);
+      this.joyEl?.classList.remove('tank-joystick--active');
+      document.getElementById('btn-tank-fire-btn')?.classList.remove('tank-fire-btn--active');
+      this._syncJoystickUI(null, 0, 0);
       const startBtn = document.getElementById('btn-tank-start-1p');
       if (startBtn) {
         const nextStage = Math.min(TANK_STAGES.length, Math.max(1, this.saveData.unlockedStage || 1));
@@ -362,54 +392,52 @@ export class TankController {
       this.heldKeys.delete(e.key);
     });
 
-    // 底部触控方向键（setPointerCapture + 顺滑拇指滑动切向）与开炮按钮
-    const dpad = document.querySelector('.tank-dpad');
-    const resolveDpadDir = (clientX, clientY, targetEl = null) => {
-      const btn = targetEl?.closest?.('[data-tank-dir]');
-      if (btn?.dataset?.tankDir) return btn.dataset.tankDir;
-      if (!dpad) return null;
-      const rect = dpad.getBoundingClientRect();
+    // 底部虚拟摇杆（setPointerCapture + 死区/防抖动顺滑控向）与街机开炮按键
+    const joyEl = document.getElementById('tank-joystick');
+    this.joyEl = joyEl;
+    this.joyKnobEl = document.getElementById('tank-joy-knob');
+    this.joySectorEl = document.getElementById('tank-joy-sector');
+
+    const updateJoystickFromPointer = (clientX, clientY) => {
+      if (!joyEl) return;
+      const rect = joyEl.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      if (Math.hypot(dx, dy) < 10) return null;
-      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      const maxRadius = Math.max(24, rect.width * 0.3);
+      const res = resolveVirtualJoystick(clientX - cx, clientY - cy, maxRadius, this.touchDir);
+      this.touchDir = res.dir;
+      this._syncJoystickUI(res.dir, res.knobX, res.knobY);
     };
-    const setDpadDir = (dir) => {
-      if (this.touchDir !== dir) {
-        this.touchDir = dir;
-        this._syncDpadActiveUI(dir);
-      }
-    };
-    if (dpad) {
-      dpad.addEventListener('pointerdown', (e) => {
+
+    if (joyEl) {
+      joyEl.addEventListener('pointerdown', (e) => {
         if (!this.active || this.screen !== 'tank-game') return;
         e.preventDefault();
         this.sfx.unlock();
         this.voice.unlock();
         this.dpadPointerId = e.pointerId;
-        try { dpad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        const dir = resolveDpadDir(e.clientX, e.clientY, e.target);
-        if (dir) setDpadDir(dir);
+        joyEl.classList.add('tank-joystick--active');
+        try { joyEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        updateJoystickFromPointer(e.clientX, e.clientY);
       });
-      dpad.addEventListener('pointermove', (e) => {
+      joyEl.addEventListener('pointermove', (e) => {
         if (this.dpadPointerId !== e.pointerId) return;
         e.preventDefault();
-        const dir = resolveDpadDir(e.clientX, e.clientY, null);
-        if (dir) setDpadDir(dir);
+        updateJoystickFromPointer(e.clientX, e.clientY);
       });
-      const stopDpad = (e) => {
+      const stopJoy = (e) => {
         if (this.dpadPointerId !== e.pointerId) return;
         this.dpadPointerId = null;
+        joyEl.classList.remove('tank-joystick--active');
         try {
-          if (dpad.hasPointerCapture?.(e.pointerId)) dpad.releasePointerCapture(e.pointerId);
+          if (joyEl.hasPointerCapture?.(e.pointerId)) joyEl.releasePointerCapture(e.pointerId);
         } catch { /* ignore */ }
-        setDpadDir(null);
+        this.touchDir = null;
+        this._syncJoystickUI(null, 0, 0);
       };
-      dpad.addEventListener('pointerup', stopDpad);
-      dpad.addEventListener('pointercancel', stopDpad);
-      dpad.addEventListener('lostpointercapture', stopDpad);
+      joyEl.addEventListener('pointerup', stopJoy);
+      joyEl.addEventListener('pointercancel', stopJoy);
+      joyEl.addEventListener('lostpointercapture', stopJoy);
     }
 
     const fireBtn = document.getElementById('btn-tank-fire-btn');
@@ -420,6 +448,7 @@ export class TankController {
         this.sfx.unlock();
         this.voice.unlock();
         this.firePointerId = e.pointerId;
+        this.holdFireAccum = 0;
         try { fireBtn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         fireBtn.classList.add('tank-fire-btn--active');
         this._triggerFireInput();
@@ -427,6 +456,7 @@ export class TankController {
       const stopFire = (e) => {
         if (this.firePointerId !== e.pointerId) return;
         this.firePointerId = null;
+        this.holdFireAccum = 0;
         fireBtn.classList.remove('tank-fire-btn--active');
         try {
           if (fireBtn.hasPointerCapture?.(e.pointerId)) fireBtn.releasePointerCapture(e.pointerId);
@@ -858,26 +888,32 @@ export class TankController {
       return null;
     };
 
+    let visualDir = null;
     if (this.lanActive) {
       const dir = this.touchDir || readArrowDir() || readWasdDir();
+      visualDir = dir;
       if (this.lan.isHost) {
         this.engine.setPlayerInput(this.lan.myRole || 'youyou', dir, false);
       } else if (dir !== this._lastSentGuestDir) {
         this._lastSentGuestDir = dir;
         this.lan.relay({ kind: 'tank_input', dir, fire: false });
       }
-      return;
-    }
-
-    if (s.mode === '2p') {
+    } else if (s.mode === '2p') {
       const kbY = readArrowDir();
       const kbB = readWasdDir();
       const yDir = kbY || (this.localActor === 'youyou' ? this.touchDir : null);
       const bDir = kbB || (this.localActor === 'baba' ? this.touchDir : null);
+      visualDir = this.localActor === 'youyou' ? yDir : bDir;
       this.engine.setPlayerInput('youyou', yDir, false);
       this.engine.setPlayerInput('baba', bDir, false);
     } else {
-      this.engine.setPlayerInput('youyou', this.touchDir || readArrowDir() || readWasdDir(), false);
+      const dir = this.touchDir || readArrowDir() || readWasdDir();
+      visualDir = dir;
+      this.engine.setPlayerInput('youyou', dir, false);
+    }
+
+    if (this.dpadPointerId === null && (visualDir || null) !== this._lastVisualDir) {
+      this._syncJoystickUI(visualDir || null);
     }
   }
 
@@ -896,6 +932,13 @@ export class TankController {
         const s = this.engine.state;
         if (!s.won && !s.lost) {
           this._readKeyboardInput();
+          if (this.firePointerId !== null) {
+            this.holdFireAccum += dt;
+            if (this.holdFireAccum >= 0.22) {
+              this.holdFireAccum = 0;
+              this._triggerFireInput();
+            }
+          }
           if (this.saveData.autoFire && ('ontouchstart' in window || navigator.maxTouchPoints > 0 || this.touchDir)) {
             this.autoFireAccum += dt;
             if (this.autoFireAccum >= 0.42) {

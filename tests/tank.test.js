@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { TankEngine } from '../src/tank/tankEngine.js';
 import { TankRenderer } from '../src/tank/tankRenderer.js';
 import { TANK_STAGES } from '../src/tank/tankLevels.js';
+import { resolveVirtualJoystick, getDirectionKnobOffset } from '../src/tank/tankInput.js';
 
 function createMockCtx() {
   return {
@@ -211,4 +212,35 @@ test('TankRenderer caches 26x26 static terrain, pre-indexes W/G lists, and inval
   s.base.alive = false;
   renderer.render(s, 700);
   assert.equal(renderer._terrainBuildCount, 4);
+});
+
+test('resolveVirtualJoystick handles deadzone, circular clamp, cardinals, and diagonal hysteresis', () => {
+  // Deadzone keeps dir null while allowing smooth micro knob motion
+  const inner = resolveVirtualJoystick(4, -6, 36, null);
+  assert.equal(inner.dir, null);
+  assert.equal(inner.knobX, 4);
+  assert.equal(inner.knobY, -6);
+
+  // Cardinal directions + circular clamp at radius 36
+  const up = resolveVirtualJoystick(0, -80, 36, null);
+  assert.equal(up.dir, 'up');
+  assert.ok(Math.hypot(up.knobX, up.knobY) <= 36 + 1e-6);
+  assert.equal(resolveVirtualJoystick(0, 40, 36, null).dir, 'down');
+  assert.equal(resolveVirtualJoystick(-40, 0, 36, null).dir, 'left');
+  assert.equal(resolveVirtualJoystick(50, 0, 36, null).dir, 'right');
+
+  // Diagonal hysteresis: moving right with slight vertical drift stays right
+  const stayRight = resolveVirtualJoystick(24, 26, 36, 'right');
+  assert.equal(stayRight.dir, 'right');
+
+  // Steep vertical move past hysteresis switches cleanly to down
+  const switchDown = resolveVirtualJoystick(20, 30, 36, 'right');
+  assert.equal(switchDown.dir, 'down');
+
+  // Fixed visual offset helper for keyboard & swipe feedback
+  assert.deepEqual(getDirectionKnobOffset('up', 22), { x: 0, y: -22 });
+  assert.deepEqual(getDirectionKnobOffset('down', 22), { x: 0, y: 22 });
+  assert.deepEqual(getDirectionKnobOffset('left', 22), { x: -22, y: 0 });
+  assert.deepEqual(getDirectionKnobOffset('right', 22), { x: 22, y: 0 });
+  assert.deepEqual(getDirectionKnobOffset(null, 22), { x: 0, y: 0 });
 });
