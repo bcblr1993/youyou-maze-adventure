@@ -3578,6 +3578,54 @@ body {
   border-color: #f59e0b;
 }
 
+.detective-diff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1.5px solid transparent;
+}
+
+.detective-diff-badge--1 {
+  background: #ecfdf5;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.detective-diff-badge--2 {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+.detective-diff-badge--3 {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.detective-voice-btn--on {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.detective-voice-btn--off {
+  background: #f5f0e6;
+  border-color: #d6c8ad;
+  color: #786652;
+}
+
+.detective-home-toggles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
 .detective-book-spread {
   flex: 1 1 auto;
   min-height: 0;
@@ -3690,65 +3738,6 @@ body {
   pointer-events: none;
 }
 
-.detective-clue-pins {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.detective-clue-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  z-index: 4;
-  animation: detectivePinPopIn 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) both;
-}
-
-.detective-clue-pin::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  transform: translate(-50%, -62%);
-  border: 3px solid #f59e0b;
-  background: rgba(254, 243, 199, 0.25);
-  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.26);
-  animation: detectivePulse 1.5s infinite ease-in-out;
-}
-
-.detective-clue-pin--hint::before {
-  border-style: dashed;
-  border-color: #ef4444;
-  background: rgba(254, 226, 226, 0.25);
-}
-
-.detective-pin-icon {
-  position: relative;
-  font-size: 18px;
-  line-height: 1;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
-}
-
-.detective-pin-label {
-  position: relative;
-  margin-top: 2px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  background: rgba(255, 251, 235, 0.95);
-  color: #92400e;
-  border: 1px solid #f59e0b;
-  white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-}
-
 .detective-loupe {
   position: absolute;
   left: 0;
@@ -3818,40 +3807,6 @@ body {
   pointer-events: none;
   z-index: 9;
   animation: detectiveStampIn 0.35s cubic-bezier(0.22, 1.35, 0.36, 1);
-}
-
-.detective-clue-strip {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.detective-clue-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(255, 253, 247, 0.9);
-  border: 1.5px dashed #d6bc8b;
-  color: #8b6d4b;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.detective-clue-pill--found {
-  border-style: solid;
-  border-color: #f59e0b;
-  background: #fef3c7;
-  color: #92400e;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.16);
-}
-
-.detective-clue-check {
-  color: #16a34a;
-  font-weight: 900;
 }
 
 .detective-suspects-grid {
@@ -4077,6 +4032,36 @@ body {
   font-weight: 900;
 }
 
+.detective-case-diff {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  border: 1px solid transparent;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.detective-diff--1 {
+  background: rgba(236, 253, 245, 0.94);
+  color: #166534;
+  border-color: #86efac;
+}
+
+.detective-diff--2 {
+  background: rgba(255, 251, 235, 0.94);
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+.detective-diff--3 {
+  background: rgba(254, 242, 242, 0.94);
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
 .detective-case-lock {
   position: absolute;
   inset: 0;
@@ -4141,17 +4126,6 @@ body {
   box-shadow: 0 3px 10px rgba(220, 38, 38, 0.35);
 }
 
-@keyframes detectivePulse {
-  0%, 100% {
-    transform: translate(-50%, -62%) scale(0.95);
-    opacity: 0.95;
-  }
-  50% {
-    transform: translate(-50%, -62%) scale(1.1);
-    opacity: 0.6;
-  }
-}
-
 @keyframes detectiveStampIn {
   0% {
     transform: scale(1.9) rotate(-22deg);
@@ -4168,21 +4142,6 @@ body {
   25% { transform: translateX(-6px); }
   50% { transform: translateX(6px); }
   75% { transform: translateX(-4px); }
-}
-
-@keyframes detectivePinPopIn {
-  0% {
-    transform: translate(-50%, -50%) scale(0.45);
-    opacity: 0;
-  }
-  70% {
-    transform: translate(-50%, -50%) scale(1.12);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
 }
 
 @keyframes detectiveBubblePopIn {
@@ -4229,5 +4188,26 @@ body {
   }
   .detective-cases-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .detective-topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .detective-topbar .topbar-left,
+  .detective-topbar .topbar-controls {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .detective-diff-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  .detective-topbar .btn-sm {
+    padding: 4px 8px;
+    font-size: 12px;
   }
 }

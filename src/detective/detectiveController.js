@@ -1,6 +1,7 @@
 import {
   DETECTIVE_CASES,
   DETECTIVE_CHAPTERS,
+  DETECTIVE_DIFFICULTY_LABELS,
   DETECTIVE_STORAGE_KEY
 } from './detectiveConfig.js';
 import { DetectiveEngine, getDetectiveRank } from './detectiveEngine.js';
@@ -11,7 +12,8 @@ function defaultDetectiveSave() {
     unlockedLevel: 1,
     starsByCase: {},
     parentUnlock: false,
-    muted: false
+    muted: false,
+    autoReadQuestion: true
   };
 }
 
@@ -27,7 +29,6 @@ export class DetectiveController {
 
     this.pointerActive = false;
     this.activePointerId = null;
-    this.lastInspectAt = -100;
     this.hasUsedLoupe = false;
     this.victoryTimer = null;
     this.activeSpeech = null; // { suspectId, text, tone: 'alibi' | 'confess' }
@@ -43,8 +44,6 @@ export class DetectiveController {
     };
     this._preloadedUrls = new Set();
     this._renderedSuspectCaseId = null;
-    this._renderedStripCaseId = null;
-    this._renderedPinsCaseId = null;
 
     if (typeof window !== 'undefined') {
       this._onResize = () => {
@@ -121,6 +120,18 @@ export class DetectiveController {
     const muteBtn = document.getElementById('btn-detective-mute');
     if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔊';
 
+    const autoRead = this.saveData.autoReadQuestion !== false;
+    const autoReadEl = document.getElementById('toggle-detective-auto-read');
+    if (autoReadEl) autoReadEl.checked = autoRead;
+
+    const voiceToggleBtn = document.getElementById('btn-detective-voice-toggle');
+    if (voiceToggleBtn) {
+      voiceToggleBtn.textContent = autoRead ? '🗣️ 读题开' : '🗣️ 读题关';
+      voiceToggleBtn.setAttribute('aria-pressed', autoRead ? 'true' : 'false');
+      voiceToggleBtn.classList.toggle('detective-voice-btn--on', autoRead);
+      voiceToggleBtn.classList.toggle('detective-voice-btn--off', !autoRead);
+    }
+
     const unlockEl = document.getElementById('toggle-detective-unlock');
     if (unlockEl) unlockEl.checked = !!this.saveData.parentUnlock;
 
@@ -147,8 +158,13 @@ export class DetectiveController {
             : `开始绘本探案（${DETECTIVE_CASES.length} 关趣味推理）`;
       }
       if (smallEl) {
-        smallEl.textContent = `三大绘本章节 · ${DETECTIVE_CASES.length} 关水彩推理 · 放大镜找线索`;
+        smallEl.textContent = `四大绘本章节 · ${DETECTIVE_CASES.length} 关水彩推理 · 难度层层升级`;
       }
+    }
+
+    const levelsBtn = document.getElementById('btn-detective-open-levels');
+    if (levelsBtn) {
+      levelsBtn.textContent = `📖 ${DETECTIVE_CASES.length}案绘本档案册`;
     }
   }
 
@@ -179,6 +195,15 @@ export class DetectiveController {
       document.getElementById('modal-detective-levels')?.classList.add('hidden');
     });
 
+    document.getElementById('toggle-detective-auto-read')?.addEventListener('change', (e) => {
+      this.saveData.autoReadQuestion = !!e.target.checked;
+      this._save();
+      this._syncSettings();
+      if (!this.saveData.autoReadQuestion) {
+        this.audio.stopVoice();
+      }
+    });
+
     document.getElementById('toggle-detective-unlock')?.addEventListener('change', (e) => {
       this.saveData.parentUnlock = !!e.target.checked;
       this._save();
@@ -190,11 +215,24 @@ export class DetectiveController {
       this.showScreen('detective-home');
     });
 
+    document.getElementById('btn-detective-voice-toggle')?.addEventListener('click', () => {
+      this.saveData.autoReadQuestion = !(this.saveData.autoReadQuestion !== false);
+      this._save();
+      this._syncSettings();
+      if (!this.saveData.autoReadQuestion) {
+        this.audio.stopVoice();
+      } else if (this.screen === 'detective-game' && !this.saveData.muted) {
+        this.audio.unlock();
+        const snap = this.engine.getSnapshot();
+        if (snap) this.audio.speak(snap.currentCase.questionSpeech, { priority: true });
+      }
+    });
+
     document.getElementById('btn-detective-mute')?.addEventListener('click', () => {
       this.saveData.muted = !this.saveData.muted;
       this._save();
       this._syncSettings();
-      if (!this.saveData.muted) {
+      if (!this.saveData.muted && this.saveData.autoReadQuestion !== false) {
         this.audio.unlock();
         const snap = this.engine.getSnapshot();
         if (snap) this.audio.speak(snap.currentCase.questionSpeech, { priority: true });
@@ -301,6 +339,8 @@ export class DetectiveController {
       const clampedY = Math.max(0, Math.min(rect.height, rawY));
       const nx = clampedX / rect.width;
       const ny = clampedY / rect.height;
+      void nx;
+      void ny;
 
       const half = loupeSize / 2;
 
@@ -311,17 +351,6 @@ export class DetectiveController {
       if (!this.hasUsedLoupe) {
         this.hasUsedLoupe = true;
         document.getElementById('detective-loupe-tip')?.classList.add('detective-loupe-tip--faded');
-      }
-
-      const now = performance.now();
-      if (now - this.lastInspectAt >= 45 || evt.isDown) {
-        this.lastInspectAt = now;
-        const result = this.engine.inspectPoint(nx, ny);
-        if (result.hit && result.newlyFound) {
-          this.audio.playClueFound();
-          this.audio.speak(result.clue.discoverySpeech, { priority: true });
-          this._renderCaseState();
-        }
       }
     };
 
@@ -405,7 +434,12 @@ export class DetectiveController {
     const snap = this.engine.getSnapshot();
     if (snap) {
       this.audio.playPageFlip();
-      this.audio.speak(snap.currentCase.questionSpeech, { priority: true });
+      if (this.saveData.autoReadQuestion !== false) {
+        this.audio.speak(snap.currentCase.questionSpeech, { priority: true });
+      } else {
+        this.audio.stopVoice();
+        this._setSubtitle('观察画面细节，直接点击下方小调皮破案');
+      }
     }
   }
 
@@ -487,6 +521,13 @@ export class DetectiveController {
     const hudLevel = document.getElementById('detective-hud-level');
     if (hudLevel) hudLevel.textContent = `第 ${c.caseNumber}/${DETECTIVE_CASES.length} 案`;
 
+    const diff = c.difficulty || 1;
+    const hudDiff = document.getElementById('detective-hud-diff');
+    if (hudDiff) {
+      hudDiff.textContent = DETECTIVE_DIFFICULTY_LABELS[diff] || DETECTIVE_DIFFICULTY_LABELS[1];
+      hudDiff.className = `detective-diff-badge detective-diff-badge--${diff}`;
+    }
+
     const qEl = document.getElementById('detective-question-text');
     if (qEl) {
       qEl.innerHTML = '';
@@ -513,7 +554,11 @@ export class DetectiveController {
       tipEl.classList.toggle('detective-loupe-tip--faded', this.hasUsedLoupe);
     }
 
-    this._setSubtitle(c.questionSpeech);
+    this._setSubtitle(
+      this.saveData.autoReadQuestion !== false
+        ? c.questionSpeech
+        : '观察画面细节，直接点击下方小调皮破案'
+    );
     this._renderCaseState();
   }
 
@@ -533,94 +578,8 @@ export class DetectiveController {
   }
 
   _renderCaseState() {
-    this._renderCluePinsAndStrip();
     this._renderStamp();
     this._renderSuspects();
-  }
-
-  _renderCluePinsAndStrip() {
-    const snap = this.engine.getSnapshot();
-    if (!snap) return;
-    const c = snap.currentCase;
-
-    const pinsLayer = document.getElementById('detective-clue-pins');
-    if (pinsLayer) {
-      if (this._renderedPinsCaseId !== c.id) {
-        pinsLayer.innerHTML = '';
-        this._renderedPinsCaseId = c.id;
-      }
-
-      const existingPins = new Map();
-      for (const child of Array.from(pinsLayer.children)) {
-        if (child.dataset?.clueId) {
-          existingPins.set(child.dataset.clueId, child);
-        }
-      }
-
-      const visibleIds = new Set();
-      for (const clue of c.clues) {
-        const found = snap.discoveredClueIds.includes(clue.id);
-        const hinted = snap.activeHintClueId === clue.id;
-        if (!found && !hinted) continue;
-
-        visibleIds.add(clue.id);
-        const targetState = found ? 'found' : 'hint';
-        let pin = existingPins.get(clue.id);
-        if (!pin) {
-          pin = document.createElement('div');
-          pin.dataset.clueId = clue.id;
-          pin.dataset.state = targetState;
-          pin.className = found
-            ? 'detective-clue-pin detective-clue-pin--found'
-            : 'detective-clue-pin detective-clue-pin--hint';
-          pin.style.left = `${clue.x * 100}%`;
-          pin.style.top = `${clue.y * 100}%`;
-          pin.innerHTML = `<span class="detective-pin-icon">${clue.icon}</span><span class="detective-pin-label">${clue.label}</span>`;
-          pinsLayer.appendChild(pin);
-        } else if (pin.dataset.state !== targetState) {
-          pin.dataset.state = targetState;
-          pin.className = found
-            ? 'detective-clue-pin detective-clue-pin--found'
-            : 'detective-clue-pin detective-clue-pin--hint';
-        }
-      }
-
-      for (const [clueId, pin] of existingPins.entries()) {
-        if (!visibleIds.has(clueId)) {
-          pin.remove();
-        }
-      }
-    }
-
-    const strip = document.getElementById('detective-clue-strip');
-    if (strip) {
-      if (this._renderedStripCaseId !== c.id || strip.children.length !== c.clues.length) {
-        strip.innerHTML = '';
-        this._renderedStripCaseId = c.id;
-        for (const clue of c.clues) {
-          const pill = document.createElement('div');
-          pill.className = 'detective-clue-pill';
-          pill.dataset.clueId = clue.id;
-          pill.dataset.found = '';
-          strip.appendChild(pill);
-        }
-      }
-
-      for (let i = 0; i < c.clues.length; i += 1) {
-        const clue = c.clues[i];
-        const pill = strip.children[i];
-        if (!pill) continue;
-        const found = snap.discoveredClueIds.includes(clue.id);
-        const foundStr = found ? '1' : '0';
-        if (pill.dataset.found !== foundStr) {
-          pill.dataset.found = foundStr;
-          pill.className = found ? 'detective-clue-pill detective-clue-pill--found' : 'detective-clue-pill';
-          pill.innerHTML = found
-            ? `<span>${clue.icon}</span><span>${clue.label}</span><span class="detective-clue-check">✓</span>`
-            : `<span>🔎</span><span>待发现线索</span>`;
-        }
-      }
-    }
   }
 
   _renderStamp() {
@@ -778,6 +737,10 @@ export class DetectiveController {
   }
 
   openLevelsModal() {
+    const titleEl = document.getElementById('detective-levels-title');
+    if (titleEl) {
+      titleEl.textContent = `佑佑侦探档案册（${DETECTIVE_CASES.length} 案）`;
+    }
     const container = document.getElementById('detective-levels-chapters');
     if (!container) return;
     container.innerHTML = '';
@@ -799,6 +762,8 @@ export class DetectiveController {
         const unlocked =
           this.saveData.parentUnlock || c.caseNumber <= (this.saveData.unlockedLevel || 1);
         const stars = Number(this.saveData.starsByCase[c.id] || 0);
+        const diff = c.difficulty || 1;
+        const diffLabel = DETECTIVE_DIFFICULTY_LABELS[diff] || DETECTIVE_DIFFICULTY_LABELS[1];
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -810,6 +775,7 @@ export class DetectiveController {
         btn.innerHTML = `
           <div class="detective-case-thumb">
             <img src="${c.sceneImage}" alt="${c.title}" loading="lazy" decoding="async" />
+            <span class="detective-case-diff detective-diff--${diff}">${diffLabel}</span>
             ${stars > 0 ? '<span class="detective-case-mini-stamp">已破案</span>' : ''}
             ${!unlocked ? '<span class="detective-case-lock">🔒</span>' : ''}
           </div>

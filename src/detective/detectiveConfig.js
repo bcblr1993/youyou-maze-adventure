@@ -1,32 +1,44 @@
 export const DETECTIVE_STORAGE_KEY = 'youyou_detective_v1';
 
+export const DETECTIVE_DIFFICULTY_LABELS = {
+  1: '⭐ 入门',
+  2: '⭐⭐ 进阶',
+  3: '⭐⭐⭐ 烧脑'
+};
+
 export const DETECTIVE_CHAPTERS = [
   {
     id: 'home',
     title: '第一章：温馨家里的小秘密',
-    subtitle: '第 1–6 案 · 痕迹、剪影与躲猫猫',
+    subtitle: '第 1–6 案 · ⭐ 入门观察',
     badge: '🏡 家里篇'
   },
   {
     id: 'outdoor',
     title: '第二章：奇趣户外大探险',
-    subtitle: '第 7–12 案 · 逻辑推理与双线索排除',
+    subtitle: '第 7–12 案 · ⭐⭐ 进阶推理',
     badge: '🌳 户外篇'
   },
   {
     id: 'town',
     title: '第三章：梦幻小镇奇遇记',
-    subtitle: '第 13–17 案 · 花店、音乐、冰品与邮局推理',
+    subtitle: '第 13–18 案 · ⭐⭐ 进阶推理',
     badge: '🎡 小镇篇'
+  },
+  {
+    id: 'master',
+    title: '第四章：神探高阶大挑战',
+    subtitle: '第 19–24 案 · ⭐⭐⭐ 烧脑双特征排除',
+    badge: '👑 烧脑篇'
   }
 ];
 
 export const DETECTIVE_RANKS = [
   { minSolved: 0, icon: '🔎', title: '见习小侦探' },
-  { minSolved: 4, icon: '🐾', title: '放大镜达人' },
-  { minSolved: 8, icon: '✨', title: '观察小能手' },
-  { minSolved: 12, icon: '🏅', title: '小镇智多星' },
-  { minSolved: 17, icon: '👑', title: '超级大侦探' }
+  { minSolved: 6, icon: '🐾', title: '放大镜达人' },
+  { minSolved: 12, icon: '✨', title: '观察小能手' },
+  { minSolved: 18, icon: '🏅', title: '小镇智多星' },
+  { minSolved: 24, icon: '👑', title: '超级大神探' }
 ];
 
 export const DETECTIVE_CASES = [
@@ -34,6 +46,7 @@ export const DETECTIVE_CASES = [
     id: 'c01',
     caseNumber: 1,
     chapterId: 'home',
+    difficulty: 1,
     title: '客厅打翻的蓝颜料',
     sceneImage: './assets/detective/c01-scene.jpg',
     questionParts: [
@@ -42,7 +55,7 @@ export const DETECTIVE_CASES = [
       { text: '打翻', tone: 'action' },
       { text: '了蓝色颜料？' }
     ],
-    questionSpeech: '第一案！客厅里，是谁打翻了蓝色颜料？用放大镜找找地板上的线索吧！',
+    questionSpeech: '第一案！客厅里，是谁打翻了蓝色颜料？仔细观察地板上的细节，找出小调皮吧！',
     clues: [
       {
         id: 'c01-jar',
@@ -103,6 +116,7 @@ export const DETECTIVE_CASES = [
     id: 'c02',
     caseNumber: 2,
     chapterId: 'home',
+    difficulty: 1,
     title: '高台上的草莓蛋糕',
     sceneImage: './assets/detective/c02-scene.jpg',
     questionParts: [
@@ -111,7 +125,7 @@ export const DETECTIVE_CASES = [
       { text: '偷吃', tone: 'action' },
       { text: '了草莓蛋糕？' }
     ],
-    questionSpeech: '第二案！厨房里，是谁偷吃了高台上的草莓蛋糕？看看桌下和蛋糕旁有什么线索！',
+    questionSpeech: '第二案！厨房里，是谁偷吃了高台上的草莓蛋糕？看看桌下和蛋糕旁藏着什么细节！',
     clues: [
       {
         id: 'c02-cake',
@@ -172,6 +186,7 @@ export const DETECTIVE_CASES = [
     id: 'c03',
     caseNumber: 3,
     chapterId: 'home',
+    difficulty: 1,
     title: '满地泡泡与单只拖鞋',
     sceneImage: './assets/detective/c03-scene.jpg',
     questionParts: [
@@ -241,6 +256,7 @@ export const DETECTIVE_CASES = [
     id: 'c04',
     caseNumber: 4,
     chapterId: 'home',
+    difficulty: 1,
     title: '浴帘后面的影子',
     sceneImage: './assets/detective/c04-scene.jpg',
     questionParts: [
@@ -301,6 +317,7 @@ export const DETECTIVE_CASES = [
     id: 'c05',
     caseNumber: 5,
     chapterId: 'home',
+    difficulty: 1,
     title: '窗帘后的蓬松大尾巴',
     sceneImage: './assets/detective/c05-scene.jpg',
     questionParts: [
@@ -361,6 +378,7 @@ export const DETECTIVE_CASES = [
     id: 'c06',
     caseNumber: 6,
     chapterId: 'home',
+    difficulty: 1,
     title: '衣柜里的躲猫猫',
     sceneImage: './assets/detective/c06-scene.jpg',
     questionParts: [
@@ -430,6 +448,7 @@ export const DETECTIVE_CASES = [
     id: 'c07',
     caseNumber: 7,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '阳台上的碎花盆',
     sceneImage: './assets/detective/c07-scene.jpg',
     questionParts: [
@@ -499,6 +518,7 @@ export const DETECTIVE_CASES = [
     id: 'c08',
     caseNumber: 8,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '贴在最高处的金星星',
     sceneImage: './assets/detective/c08-scene.jpg',
     questionParts: [
@@ -568,6 +588,7 @@ export const DETECTIVE_CASES = [
     id: 'c09',
     caseNumber: 9,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '面包店的紫蓝莓甜甜圈',
     sceneImage: './assets/detective/c09-scene.jpg',
     questionParts: [
@@ -637,6 +658,7 @@ export const DETECTIVE_CASES = [
     id: 'c10',
     caseNumber: 10,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '游乐园的“小幽灵”',
     sceneImage: './assets/detective/c10-scene.jpg',
     questionParts: [
@@ -706,6 +728,7 @@ export const DETECTIVE_CASES = [
     id: 'c11',
     caseNumber: 11,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '露营帐篷里的看书影子',
     sceneImage: './assets/detective/c11-scene.jpg',
     questionParts: [
@@ -766,6 +789,7 @@ export const DETECTIVE_CASES = [
     id: 'c12',
     caseNumber: 12,
     chapterId: 'outdoor',
+    difficulty: 2,
     title: '雪地里的胡萝卜大雪人',
     sceneImage: './assets/detective/c12-scene.jpg',
     questionParts: [
@@ -774,7 +798,7 @@ export const DETECTIVE_CASES = [
       { text: '堆好了', tone: 'action' },
       { text: '胡萝卜大雪人？' }
     ],
-    questionSpeech: '第十二案终极挑战！雪地里是谁悄悄堆好了大雪人？找出雪人脖子上的围巾和雪地上的手套两条线索！',
+    questionSpeech: '第十二案！雪地里是谁悄悄堆好了大雪人？仔细比对雪人脖子上的围巾和雪地上的手套吧！',
     clues: [
       {
         id: 'c12-scarf',
@@ -835,6 +859,7 @@ export const DETECTIVE_CASES = [
     id: 'c13',
     caseNumber: 13,
     chapterId: 'town',
+    difficulty: 2,
     title: '花店踩扁的郁金香',
     sceneImage: './assets/detective/c13-scene.jpg',
     questionParts: [
@@ -904,6 +929,7 @@ export const DETECTIVE_CASES = [
     id: 'c14',
     caseNumber: 14,
     chapterId: 'town',
+    difficulty: 2,
     title: '音乐教室偷偷弹钢琴',
     sceneImage: './assets/detective/c14-scene.jpg',
     questionParts: [
@@ -912,7 +938,7 @@ export const DETECTIVE_CASES = [
       { text: '弹了', tone: 'action' },
       { text: '钢琴？' }
     ],
-    questionSpeech: '第十四案！音乐教室里，是谁偷偷在钢琴上跳着弹琴？看看琴键和琴凳上遗留的线索！',
+    questionSpeech: '第十四案！音乐教室里，是谁偷偷在钢琴上跳着弹琴？仔细观察琴键和琴凳上遗留的小物品！',
     clues: [
       {
         id: 'c14-feathers',
@@ -973,6 +999,7 @@ export const DETECTIVE_CASES = [
     id: 'c15',
     caseNumber: 15,
     chapterId: 'town',
+    difficulty: 2,
     title: '冰淇淋车抹茶甜筒案',
     sceneImage: './assets/detective/c15-scene.jpg',
     questionParts: [
@@ -1042,6 +1069,7 @@ export const DETECTIVE_CASES = [
     id: 'c16',
     caseNumber: 16,
     chapterId: 'town',
+    difficulty: 2,
     title: '图书馆书架后的小读者',
     sceneImage: './assets/detective/c16-scene.jpg',
     questionParts: [
@@ -1111,6 +1139,7 @@ export const DETECTIVE_CASES = [
     id: 'c17',
     caseNumber: 17,
     chapterId: 'town',
+    difficulty: 2,
     title: '邮局被拆开的礼物盒',
     sceneImage: './assets/detective/c17-scene.jpg',
     questionParts: [
@@ -1175,5 +1204,355 @@ export const DETECTIVE_CASES = [
       }
     ],
     revealSummary: '鼓着腮帮子、手里攥着金色丝带、脚边一地碎花生壳的小松鼠就是小调皮！'
+  },
+  {
+    id: 'c18',
+    caseNumber: 18,
+    chapterId: 'town',
+    difficulty: 2,
+    title: '海滩野餐垫的啃西瓜案',
+    sceneImage: './assets/detective/c18-scene.jpg',
+    questionParts: [
+      { text: '沙滩', tone: 'place' },
+      { text: '野餐垫上，是谁' },
+      { text: '偷啃', tone: 'action' },
+      { text: '了大红西瓜？' }
+    ],
+    questionSpeech: '第十八案！阳光海滩上，是谁偷啃了野餐垫上的大红西瓜？看看沙地上的小脚印形状吧！',
+    suspects: [
+      {
+        id: 'c18-s1',
+        name: '小青蛙',
+        image: './assets/detective/c18-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '呱呱……大西瓜又甜又凉快，我嘴角还粘着红西瓜汁和黑瓜籽，沙地上的绿蹼脚印也是我留下的！'
+      },
+      {
+        id: 'c18-s2',
+        name: '小黄鸭',
+        image: './assets/detective/c18-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我一直在捧着椰子喝菠萝椰汁呢，嘴巴上一点红西瓜汁都没有哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c18-s3',
+        name: '小白兔',
+        image: './assets/detective/c18-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我喝完牛奶嘴边一圈白胡子呢，而且我的兔脚印不是绿色的三趾蹼印！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c18-s4',
+        name: '小刺猬',
+        image: './assets/detective/c18-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我抱着自己的大青苹果还没咬呢，西瓜可不是我啃的！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '沙滩上的绿色青蛙蹼脚印，正好对应嘴角粘着红西瓜汁和黑瓜籽的小青蛙！'
+  },
+  {
+    id: 'c19',
+    caseNumber: 19,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '甜品屋的紫马卡龙与绿袜子',
+    sceneImage: './assets/detective/c19-scene.jpg',
+    questionParts: [
+      { text: '甜品屋', tone: 'place' },
+      { text: '里，是谁' },
+      { text: '偷吃', tone: 'action' },
+      { text: '了紫马卡龙并掉了袜子？' }
+    ],
+    questionSpeech: '第十九案烧脑挑战！甜品屋里，谁同时偷吃了紫色马卡龙，又在木地板上掉了一只绿波点袜子？',
+    suspects: [
+      {
+        id: 'c19-s1',
+        name: '小白兔',
+        image: './assets/detective/c19-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我穿好了一双绿波点袜子一只都没少，而且我在啃胡萝卜，嘴角干干净净！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c19-s2',
+        name: '小橘猫',
+        image: './assets/detective/c19-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我只剩一只绿袜子，但我嘴边是黄色柠檬酱，可不是紫色马卡龙碎屑哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c19-s3',
+        name: '小柴犬',
+        image: './assets/detective/c19-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '汪呜……光顾着吃紫马卡龙粘了满嘴紫碎屑，急着逃跑还弄丢了一只绿波点袜子！'
+      },
+      {
+        id: 'c19-s4',
+        name: '小棕熊',
+        image: './assets/detective/c19-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我脚上穿着一双好好的棕色小皮靴呢，没穿过绿波点袜子哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小柴犬同时满足「嘴角沾着紫色碎屑」和「脚上少了一只绿波点袜子」两个条件，双特征锁定真凶！'
+  },
+  {
+    id: 'c20',
+    caseNumber: 20,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '天文馆的金星闪粉与破格子布',
+    sceneImage: './assets/detective/c20-scene.jpg',
+    questionParts: [
+      { text: '天文馆', tone: 'place' },
+      { text: '里，是谁' },
+      { text: '打翻', tone: 'action' },
+      { text: '金闪粉还挂破了衣服？' }
+    ],
+    questionSpeech: '第二十案烧脑挑战！天文馆里，是谁打翻了金色闪粉，逃走时又在三脚架上勾破了红白格子布？',
+    suspects: [
+      {
+        id: 'c20-s1',
+        name: '小熊猫',
+        image: './assets/detective/c20-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我虽然穿红白格子马甲，但我的马甲完整极了没破洞，小爪子也干干净净！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c20-s2',
+        name: '小狐狸',
+        image: './assets/detective/c20-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我戴的是蓝色条纹围巾，爪子上沾的是银色闪粉，不是红白格子和金闪粉哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c20-s3',
+        name: '小企鹅',
+        image: './assets/detective/c20-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '哎呀我的红白马甲确实勾破了个三角缺口，但我翅膀光洁，一粒金闪粉都没沾上！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c20-s4',
+        name: '小浣熊',
+        image: './assets/detective/c20-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '嘻嘻……我想用金闪粉做星星望远镜，结果红白格子马甲被三脚架挂破了一角，爪子全亮晶晶啦！'
+      }
+    ],
+    revealSummary: '小浣熊的红白格子马甲下摆有明显三角破洞，并且双爪闪耀着金色星星闪粉，完美吻合现场！'
+  },
+  {
+    id: 'c21',
+    caseNumber: 21,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '温室花房的粉花瓣与单只红雨靴',
+    sceneImage: './assets/detective/c21-scene.jpg',
+    questionParts: [
+      { text: '温室花房', tone: 'place' },
+      { text: '里，是谁' },
+      { text: '踩翻', tone: 'action' },
+      { text: '花盆又陷丢了红雨靴？' }
+    ],
+    questionSpeech: '第二十一案烧脑挑战！温室花房里，谁同时带着满身粉色花瓣，又在泥坑里陷丢了一只红雨靴？',
+    suspects: [
+      {
+        id: 'c21-s1',
+        name: '小刺猬',
+        image: './assets/detective/c21-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '对不起……花瓣掉在我小刺上，我一紧张跑开把一只红雨靴忘在黑泥巴里了！'
+      },
+      {
+        id: 'c21-s2',
+        name: '小白羊',
+        image: './assets/detective/c21-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我虽然掉了一只红雨靴，但身上粘的是黄菊花瓣，不是现场的粉色花瓣呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c21-s3',
+        name: '小棕猴',
+        image: './assets/detective/c21-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我头上沾了粉花瓣，可你低头看，我的两只红雨靴都整整齐齐穿着呢！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c21-s4',
+        name: '小黄鸭',
+        image: './assets/detective/c21-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我穿的是黄色小雨靴，身上干干净净一片花瓣也没有！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小刺猬既沾满粉色花瓣、脚上又刚好少了一只红雨靴（另一只脚光脚踩泥），双条件完全匹配！'
+  },
+  {
+    id: 'c22',
+    caseNumber: 22,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '红砖墙上的蓝鲸粉笔涂鸦',
+    sceneImage: './assets/detective/c22-scene.jpg',
+    questionParts: [
+      { text: '公园砖墙', tone: 'place' },
+      { text: '上，是谁用' },
+      { text: '两种粉笔', tone: 'action' },
+      { text: '画了小鲸鱼？' }
+    ],
+    questionSpeech: '第二十二案烧脑挑战！红砖墙上的画只用了哪两种颜色的粉笔？仔细看看四位小朋友手上的粉笔灰！',
+    suspects: [
+      {
+        id: 'c22-s1',
+        name: '小白猫',
+        image: './assets/detective/c22-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我手上沾的是蓝粉笔和粉红色粉笔，可砖墙上根本没有用到粉红色哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c22-s2',
+        name: '小考拉',
+        image: './assets/detective/c22-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '嘿嘿！我觉得红砖墙空空的，就用蓝色粉笔画小鲸鱼、黄色粉笔画星星，两只手全沾色啦！'
+      },
+      {
+        id: 'c22-s3',
+        name: '小棕熊',
+        image: './assets/detective/c22-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我手上是黄粉笔和绿粉笔，我画的是绿草地，不是蓝色小鲸鱼！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c22-s4',
+        name: '小狐狸',
+        image: './assets/detective/c22-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我沾的是粉红色和黄色粉笔灰，没碰过蓝色粉笔呀！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '砖墙涂鸦严格只用了蓝色和黄色两种粉笔，只有小考拉双手同时沾着蓝粉和黄粉！'
+  },
+  {
+    id: 'c23',
+    caseNumber: 23,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '丰收苹果园的掉扣红苹果',
+    sceneImage: './assets/detective/c23-scene.jpg',
+    questionParts: [
+      { text: '苹果园', tone: 'place' },
+      { text: '里，是谁' },
+      { text: '摘红苹果', tone: 'action' },
+      { text: '还掉了金纽扣？' }
+    ],
+    questionSpeech: '第二十三案烧脑挑战！苹果园树下掉了红苹果和一颗金纽扣！仔细看每个小家伙篮子里的水果和外套扣子！',
+    suspects: [
+      {
+        id: 'c23-s1',
+        name: '小棕熊',
+        image: './assets/detective/c23-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我提了一篮红苹果，但你数数我蓝外套上的三颗金纽扣，一颗也没掉！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c23-s2',
+        name: '小白羊',
+        image: './assets/detective/c23-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的蓝外套确实少了一颗扣子，但我篮子里装的是黄梨，可不是红苹果哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c23-s3',
+        name: '小狐狸',
+        image: './assets/detective/c23-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '呜……我爬梯子摘红苹果时，外套最下面那颗金纽扣刮掉在石头旁边啦！'
+      },
+      {
+        id: 'c23-s4',
+        name: '小灰兔',
+        image: './assets/detective/c23-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我穿的是绿毛衣没有金纽扣，采的也是清脆绿苹果呀！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小狐狸篮子里装着红苹果，同时蓝色外套最下方刚好少了一颗金纽扣（露出线头），两项证据缺一不可！'
+  },
+  {
+    id: 'c24',
+    caseNumber: 24,
+    chapterId: 'master',
+    difficulty: 3,
+    title: '玩具工坊的星星拼图与绿颜料',
+    sceneImage: './assets/detective/c24-scene.jpg',
+    questionParts: [
+      { text: '玩具工坊', tone: 'place' },
+      { text: '里，是谁拿了' },
+      { text: '星星拼图', tone: 'action' },
+      { text: '还打翻了绿颜料？' }
+    ],
+    questionSpeech: '第二十四案终极神探考验！看看城堡拼图中间少了什么形状的拼图块，桌上又打翻了什么颜色的颜料？',
+    suspects: [
+      {
+        id: 'c24-s1',
+        name: '小黄狗',
+        image: './assets/detective/c24-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我爪子上确实沾了绿颜料，但你仔细看我胸口口袋里的拼图块，那是爱心形状的！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c24-s2',
+        name: '小花猫',
+        image: './assets/detective/c24-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我口袋里露出的虽是星星拼图，但我脸蛋和爪子沾的是蓝色颜料，不是绿色呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c24-s3',
+        name: '小棕熊',
+        image: './assets/detective/c24-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我拿的是圆形拼图块，爪子沾的是红颜料，两样都跟工坊桌面不符哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c24-s4',
+        name: '小熊猫',
+        image: './assets/detective/c24-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        confessSpeech: '哈哈终极考验被你破案啦！星星拼图正藏在我背带裤口袋里，手上的绿颜料也不小心碰翻啦！'
+      }
+    ],
+    revealSummary: '城堡拼图缺的是五角星形状，桌上打翻的是翠绿颜料——只有口袋装着黄星星拼图、手和脸沾着绿颜料的小熊猫才是终极小调皮！'
   }
 ];
