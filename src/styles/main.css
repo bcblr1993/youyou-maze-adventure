@@ -4211,3 +4211,447 @@ body {
     font-size: 12px;
   }
 }
+
+
+/* ==================== 神笔小工程师 (物理画线) ==================== */
+.hub-card--sketch {
+  background: #fffdf7;
+  border-color: #e6d7bc;
+  box-shadow: 0 10px 28px rgba(30, 27, 24, 0.08);
+}
+
+.hub-badge--sketch {
+  background: #d95f28;
+}
+
+.hub-cta--sketch {
+  background: #d95f28;
+  box-shadow: 0 4px 0 #9a3412;
+}
+
+#screen-sketch-home {
+  width: 100%;
+  align-items: center;
+  position: relative;
+  overflow-y: auto;
+  background: #fcf8ee;
+}
+
+.sketch-paper-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(#dfd3ba 1.2px, transparent 1.2px);
+  background-size: 26px 26px;
+}
+
+.sketch-title-pill {
+  background: #f4ecdb;
+  color: #1e1b18;
+  border: 1px solid #d9c8a9;
+}
+
+.sketch-home-title {
+  color: #1e1b18;
+}
+
+.sketch-home-main {
+  position: relative;
+  z-index: 1;
+  grid-template-columns: minmax(0, 680px);
+  justify-content: center;
+}
+
+.sketch-home-card {
+  background: #fffdf7;
+  border: 1px solid #e2d3b8;
+  box-shadow: 0 14px 36px rgba(30, 27, 24, 0.08);
+  text-align: center;
+}
+
+.sketch-pen-showcase {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sketch-pen-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: #f4ecdb;
+  border: 1px solid #e2d3b8;
+  color: #1e1b18;
+}
+
+.sketch-pen-pill span {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.sketch-pen-pill strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sketch-pen-pill small {
+  font-size: 11px;
+  color: #5c5346;
+}
+
+.sketch-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #f4ecdb;
+  border: 1px solid #e2d3b8;
+  color: #1e1b18;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sketch-cta-btn {
+  background: #d95f28;
+  color: #fff;
+  box-shadow: 0 5px 0 #9a3412;
+}
+
+#screen-sketch-game {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  display: flex;
+  flex-direction: column;
+  background: #efe6d2;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#screen-sketch-game:not(.screen--active) {
+  display: none;
+}
+
+.sketch-topbar {
+  flex: 0 0 auto;
+  background: #fffdf7;
+  border-bottom: 1px solid #e2d3b8;
+  gap: 8px;
+}
+
+.sketch-level-badge {
+  background: #f4ecdb;
+  color: #1e1b18;
+  border: 1px solid #d9c8a9;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sketch-hud-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sketch-hud-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #1e1b18;
+}
+
+.sketch-ink-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f4ecdb;
+  border: 1px solid #e2d3b8;
+  font-size: 12px;
+}
+
+.sketch-ink-track {
+  width: 72px;
+  height: 8px;
+  border-radius: 999px;
+  background: #dfd3ba;
+  overflow: hidden;
+}
+
+.sketch-ink-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #d95f28;
+  transform-origin: left center;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sketch-tip-strip {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  background: #fcf8ee;
+  border-bottom: 1px solid #e5dcc8;
+  color: #443c32;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sketch-sandbox-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #f4ecdb;
+  border-bottom: 1px solid #dfd3ba;
+  overflow-x: auto;
+}
+
+.sketch-sandbox-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sketch-sb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #fffdf7;
+  border: 1px solid #d9c8a9;
+  color: #1e1b18;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sketch-sb-btn--active {
+  background: #d95f28;
+  border-color: #9a3412;
+  color: #fff;
+}
+
+.sketch-sandbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sketch-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sketch-canvas {
+  position: absolute;
+  inset: 6px 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 12px);
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.sketch-oops-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #1e1b18;
+  color: #fffdf7;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sketch-dock {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: #fffdf7;
+  border-top: 1px solid #e2d3b8;
+}
+
+.sketch-tools-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.sketch-tool-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  height: 52px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #f4ecdb;
+  border: 1.5px solid #dfd3ba;
+  color: #1e1b18;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.sketch-tool-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.sketch-tool-btn--active {
+  background: #fff3eb;
+  border-color: #d95f28;
+  transform: translateY(-2px);
+}
+
+.sketch-tool-btn--locked {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.sketch-tool-emoji {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.sketch-tool-name {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sketch-go-btn {
+  flex-shrink: 0;
+  min-width: 124px;
+  height: 52px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 16px;
+  background: #d95f28;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #9a3412;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sketch-go-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #9a3412;
+}
+
+.sketch-go-btn--retry {
+  background: #1e1b18;
+  box-shadow: 0 4px 0 #000000;
+}
+
+.sketch-go-btn--pulse {
+  box-shadow: 0 4px 0 #000000, 0 0 0 3px #d95f28;
+}
+
+.sketch-hint--pulse {
+  background: #fff3eb;
+  border-color: #d95f28;
+  color: #9a3412;
+}
+
+.sketch-levels-modal {
+  max-width: 680px;
+}
+
+.sketch-levels-chapters {
+  max-height: 62vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  padding-right: 4px;
+}
+
+.sketch-chapter-block {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fcf8ee;
+  border: 1px solid #e2d3b8;
+}
+
+.sketch-chapter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: #1e1b18;
+}
+
+.sketch-chapter-head span {
+  font-size: 12px;
+  color: #5c5346;
+}
+
+@media (max-width: 680px) {
+  .sketch-pen-showcase {
+    grid-template-columns: 1fr;
+  }
+  .sketch-topbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+  }
+  .sketch-ink-track {
+    width: 48px;
+  }
+  .sketch-tip-strip {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .sketch-dock {
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .sketch-tool-btn {
+    min-width: 48px;
+    height: 46px;
+    padding: 3px 6px;
+  }
+  .sketch-tool-emoji {
+    font-size: 17px;
+  }
+  .sketch-go-btn {
+    min-width: 96px;
+    height: 46px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+}

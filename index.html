@@ -23,7 +23,7 @@
 
       <header class="home-header">
         <div class="hub-top-bar">
-          <div class="title-pill">iPad / 手机全屏纯触屏 · 七大精品齐聚乐园</div>
+          <div class="title-pill">iPad / 手机全屏纯触屏 · 八大精品齐聚乐园</div>
           <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
             <span class="rest-pill-dot"></span>
             <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
@@ -31,10 +31,23 @@
           </button>
         </div>
         <h1 class="game-title">佑佑和爸爸<span class="title-sub">经典全明星游戏乐园</span></h1>
-        <p class="game-tagline">重磅新上线水彩绘本推理《佑佑小侦探 · 谁是小调皮？》，还有恐龙机甲守卫战、雷霆战机、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
+        <p class="game-tagline">重磅新上线 6–8 岁物理画线闯关《神笔小工程师》！还有水彩绘本推理、恐龙机甲守卫战、雷霆战机、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
       </header>
 
       <main class="hub-grid">
+        <button id="btn-hub-sketch" class="hub-card hub-card--sketch" type="button">
+          <div class="hub-badge hub-badge--sketch">✏️ 6–8岁物理画线</div>
+          <div class="hub-emoji">✏️⚙️</div>
+          <h2 class="hub-card-title">神笔小工程师 · 画出来的都能动</h2>
+          <p class="hub-card-desc">手指在草稿本上画桥、画果冻蹦床、画浮空云朵，松手瞬间物理实体化！30 关奇幻机关与自由造关工坊等你脑洞大开！</p>
+          <div class="hub-tags">
+            <span>🪵 木头/果冻/气球三神笔</span>
+            <span>⚙️ 30关脑洞机关+团圆赛</span>
+            <span>🎨 自由造关给爸爸玩</span>
+          </div>
+          <span class="hub-cta hub-cta--sketch">✏️ 开启神笔闯关</span>
+        </button>
+
         <button id="btn-hub-detective" class="hub-card hub-card--detective" type="button">
           <div class="hub-badge hub-badge--detective">🔍 3–6岁绘本推理</div>
           <div class="hub-emoji">🔍🐾</div>
@@ -1336,6 +1349,152 @@
           <button id="btn-detective-result-replay" class="btn btn-secondary" type="button">🔄 再看一遍</button>
           <button id="btn-detective-result-levels" class="btn btn-secondary" type="button">📖 档案册</button>
           <button id="btn-detective-result-next" class="btn btn-hero detective-cta-btn modal-ok-btn" type="button">🔍 侦探下一案</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 神笔小工程师：首页 ================= -->
+    <section id="screen-sketch-home" class="screen" aria-label="神笔小工程师首页">
+      <div class="sketch-paper-bg" aria-hidden="true"></div>
+
+      <header class="home-header">
+        <div class="title-pill sketch-title-pill">6–8岁 iPad 物理画线 · 脑洞工程师</div>
+        <h1 class="game-title sketch-home-title">神笔小工程师<span class="title-sub">画出来的都能动！</span></h1>
+        <p class="game-tagline">在魔法草稿本上画桥、画果冻蹦床与浮空云朵，松手瞬间物理实体化，护送球球集齐星星冲向终点！</p>
+      </header>
+
+      <main class="home-main sketch-home-main">
+        <div class="card sketch-home-card">
+          <div class="sketch-pen-showcase">
+            <div class="sketch-pen-pill"><span>🪵</span><strong>木头笔</strong><small>落重力搭桥砸开关</small></div>
+            <div class="sketch-pen-pill"><span>🍓</span><strong>果冻笔</strong><small>悬空高弹蹦蹦床</small></div>
+            <div class="sketch-pen-pill"><span>☁️</span><strong>气球笔</strong><small>浮空云朵托球升空</small></div>
+          </div>
+
+          <div id="sketch-home-progress" class="sketch-progress-pill">✏️ 已通关 0/30 · ⭐ 0/90</div>
+
+          <div class="mode-buttons">
+            <button id="btn-sketch-start" class="btn btn-hero sketch-cta-btn" type="button">
+              <span class="btn-icon">✏️</span>
+              <span class="btn-text">
+                <strong>开始神笔闯关（30 关五大章节）</strong>
+                <small>积木花园 · 弹跳马戏团 · 云端气球城 · 奇幻机关堡 · 亲子团圆赛</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="home-actions-row">
+            <button id="btn-sketch-open-levels" class="btn btn-secondary" type="button">🗺️ 选择关卡</button>
+            <button id="btn-sketch-sandbox" class="btn btn-secondary" type="button">🎨 自由造关给爸爸玩</button>
+            <button id="btn-sketch-back-hub" class="btn btn-ghost" type="button">🎮 返回游戏乐园</button>
+          </div>
+
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-sketch-unlock">
+              <input type="checkbox" id="toggle-sketch-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部 30 关与三支魔法神笔</span>
+            </label>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 神笔小工程师：工程画板主界面 ================= -->
+    <section id="screen-sketch-game" class="screen" aria-label="神笔小工程师画板">
+      <header class="game-topbar sketch-topbar">
+        <div class="topbar-left">
+          <button id="btn-sketch-home" class="btn btn-icon-pill" type="button" title="返回神笔主页" aria-label="返回神笔主页">🏠</button>
+          <button id="btn-sketch-levels-in-game" class="btn btn-icon-pill" type="button" title="选择关卡" aria-label="选择关卡">🗺️</button>
+          <div class="level-badge sketch-level-badge" id="sketch-hud-level">第 1/30 关</div>
+        </div>
+
+        <div class="sketch-hud-center">
+          <div id="sketch-hud-stars" class="hud-chip sketch-hud-num">⭐ 0/3</div>
+          <div class="sketch-ink-meter" aria-label="墨水余量">
+            <span id="sketch-hud-ink" class="sketch-hud-num">墨水 100%</span>
+            <div class="sketch-ink-track"><div id="sketch-ink-fill" class="sketch-ink-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="btn-sketch-hint" class="btn btn-pill btn-sm" type="button" title="虚线参考">💡 提示</button>
+          <button id="btn-sketch-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔊</button>
+          <button id="btn-sketch-skip" class="btn btn-icon-pill" type="button" title="跳过本关" aria-label="跳过本关">⏭️</button>
+        </div>
+      </header>
+
+      <div class="sketch-tip-strip">
+        <span id="sketch-hud-tip">在草稿本上画线，点「▶ 出发！」启动物理世界！</span>
+      </div>
+
+      <div id="sketch-sandbox-bar" class="sketch-sandbox-bar hidden" aria-label="自由造关工具栏">
+        <div id="sketch-sandbox-items" class="sketch-sandbox-items"></div>
+        <div class="sketch-sandbox-actions">
+          <button id="btn-sketch-sandbox-mode" class="btn btn-pill btn-sm" type="button">✏️ 画线试玩</button>
+          <button id="btn-sketch-sandbox-reset" class="btn btn-pill btn-sm" type="button">🧹 重置画布</button>
+        </div>
+      </div>
+
+      <div class="sketch-stage">
+        <canvas id="sketch-canvas" class="sketch-canvas"></canvas>
+        <div id="sketch-oops-banner" class="sketch-oops-banner hidden"></div>
+      </div>
+
+      <footer class="sketch-dock" aria-label="画笔工具栏">
+        <div id="sketch-draw-tools" class="sketch-tools-group">
+          <button id="btn-sketch-pen-wood" class="sketch-tool-btn sketch-tool-btn--active" type="button" title="木头笔：实心落重力">
+            <span class="sketch-tool-emoji">🪵</span>
+            <span class="sketch-tool-name">木头</span>
+          </button>
+          <button id="btn-sketch-pen-jelly" class="sketch-tool-btn" type="button" title="果冻笔：粘在空中高弹">
+            <span class="sketch-tool-emoji">🍓</span>
+            <span class="sketch-tool-name">果冻</span>
+          </button>
+          <button id="btn-sketch-pen-balloon" class="sketch-tool-btn" type="button" title="气球笔：自动往上飘">
+            <span class="sketch-tool-emoji">☁️</span>
+            <span class="sketch-tool-name">气球</span>
+          </button>
+          <button id="btn-sketch-erase" class="sketch-tool-btn" type="button" title="橡皮擦：点线条消除">
+            <span class="sketch-tool-emoji">🧽</span>
+            <span class="sketch-tool-name">擦除</span>
+          </button>
+          <button id="btn-sketch-undo" class="sketch-tool-btn" type="button" title="撤回上一笔">
+            <span class="sketch-tool-emoji">↩️</span>
+            <span class="sketch-tool-name">撤回</span>
+          </button>
+          <button id="btn-sketch-clear" class="sketch-tool-btn" type="button" title="清空画线">
+            <span class="sketch-tool-emoji">🗑️</span>
+            <span class="sketch-tool-name">清空</span>
+          </button>
+        </div>
+
+        <button id="btn-sketch-go" class="sketch-go-btn" type="button">▶ 出发！</button>
+      </footer>
+    </section>
+
+    <!-- ================= 神笔小工程师：选关弹窗 ================= -->
+    <div id="modal-sketch-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sketch-levels-title">
+      <div class="modal-card modal-card--guide sketch-levels-modal">
+        <div class="modal-emoji">📐</div>
+        <h3 id="sketch-levels-title" class="modal-title">神笔工程草稿册（30 关）</h3>
+        <div id="sketch-levels-chapters" class="sketch-levels-chapters"></div>
+        <div class="modal-actions">
+          <button id="btn-sketch-levels-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 神笔小工程师：过关弹窗 ================= -->
+    <div id="modal-sketch-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sketch-result-title">
+      <div class="modal-card modal-card--victory">
+        <div class="victory-stars" id="sketch-result-stars">⭐⭐⭐</div>
+        <h3 id="sketch-result-title" class="modal-title">机关搭建成功！</h3>
+        <p id="sketch-result-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-sketch-result-replay" class="btn btn-secondary" type="button">🔄 再画一次</button>
+          <button id="btn-sketch-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
+          <button id="btn-sketch-result-next" class="btn btn-hero sketch-cta-btn modal-ok-btn" type="button">✏️ 下一关</button>
         </div>
       </div>
     </div>
