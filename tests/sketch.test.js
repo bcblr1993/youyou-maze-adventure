@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RestGuard } from '../src/core/restGuard.js';
 import {
   WORLD_W,
   WORLD_H,
@@ -342,6 +343,104 @@ test('SketchController suspends rAF when deactivated and restores cleanly', () =
     globalThis.document = origDoc;
     globalThis.requestAnimationFrame = origRaf;
     globalThis.cancelAnimationFrame = origCaf;
+  }
+});
+
+test('Sketch resumes the same board exactly once on every RestGuard exit', (t) => {
+  const originalRequest = globalThis.requestAnimationFrame;
+  const originalCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  let nextId = 1;
+  let wallTime = 1_700_000_000_000;
+  t.mock.method(Date, 'now', () => wallTime);
+  globalThis.requestAnimationFrame = (callback) => {
+    const id = nextId++;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+  const runFrame = (id, now) => {
+    const callback = frames.get(id);
+    assert.ok(callback, 'the requested frame must be pending');
+    frames.delete(id);
+    callback(now);
+  };
+  const exits = {
+    expiry: (guard) => {
+      wallTime += 61_000;
+      assert.equal(guard.tick(1).status, 'rest_ended');
+    },
+    unlock: (guard) => assert.equal(guard.endRestEarly().status, 'playing'),
+    reset: (guard) => assert.equal(guard.resetPlayTimer().status, 'playing'),
+    disable: (guard) => assert.equal(guard.updateSettings({ enabled: false }).status, 'disabled')
+  };
+
+  try {
+    for (const [name, exitRest] of Object.entries(exits)) {
+      const ctrl = new SketchController();
+      const guard = new RestGuard({
+        storage: null,
+        onUpdate: (snap) => ctrl.setRestPaused(snap.status === 'resting')
+      });
+      try {
+        guard.updateSettings({ playLimitMin: 1, restDurationMin: 1 });
+        ctrl.activate();
+        ctrl.startLevel(1);
+        runFrame(ctrl._resizeRafId, ctrl.lastTime);
+        const state = ctrl.engine.state;
+        const stroke = ctrl.engine.addCompleteStroke('wood', SKETCH_LEVELS[0].hintStrokes[0].points);
+        assert.ok(stroke);
+        assert.equal(ctrl.engine.startRun(), true);
+        const inkUsed = state.inkUsed;
+        const y = state.heroes[0].y;
+        assert.equal(frames.size, 1, name);
+
+        assert.equal(guard.tick(60).status, 'resting');
+        assert.equal(ctrl._rafId, null, name);
+        assert.equal(frames.size, 0, name);
+        assert.equal(guard.tick(1).status, 'resting');
+        assert.equal(frames.size, 0, name);
+
+        exitRest(guard);
+        assert.equal(frames.size, 1, name);
+        const resumedFrame = ctrl._rafId;
+        guard.tick(0);
+        assert.equal(ctrl._rafId, resumedFrame, name);
+        assert.equal(frames.size, 1, name);
+        assert.equal(ctrl.engine.state, state, name);
+        assert.equal(state.inkUsed, inkUsed, name);
+        assert.ok(state.strokes.includes(stroke), name);
+        assert.equal(state.heroes[0].y, y, name);
+        runFrame(resumedFrame, ctrl.lastTime + 17);
+        assert.ok(state.heroes[0].y > y, name);
+        assert.equal(frames.size, 1, name);
+      } finally {
+        ctrl.deactivate();
+      }
+    }
+
+    const ctrl = new SketchController();
+    try {
+      ctrl.setRestPaused(true);
+      ctrl.activate();
+      ctrl.startLevel(1);
+      runFrame(ctrl._resizeRafId, 0);
+      assert.equal(frames.size, 0, 'opening a board under a persisted lock must not start the game loop');
+      ctrl.showScreen('sketch-home');
+      ctrl.setRestPaused(false);
+      assert.equal(frames.size, 0, 'rest ending on Sketch home must not start the game loop');
+      ctrl.startLevel(1);
+      runFrame(ctrl._resizeRafId, ctrl.lastTime);
+      ctrl.setRestPaused(true);
+      ctrl.deactivate();
+      ctrl.setRestPaused(false);
+      assert.equal(frames.size, 0, 'rest ending on another game must not restart Sketch');
+    } finally {
+      ctrl.deactivate();
+    }
+  } finally {
+    globalThis.requestAnimationFrame = originalRequest;
+    globalThis.cancelAnimationFrame = originalCancel;
   }
 });
 

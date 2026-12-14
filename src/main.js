@@ -83,9 +83,6 @@ window.addEventListener('DOMContentLoaded', () => {
       if (detectiveApp?.active) {
         detectiveApp.pauseForRest();
       }
-      if (sketchApp?.active) {
-        sketchApp.pauseForRest();
-      }
     } catch { /* ignore */ }
   };
 
@@ -187,8 +184,14 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const syncRestState = (snap) => {
+    // Timer expiry, early unlock, reset, and disable all publish a snapshot.
+    sketchApp.setRestPaused(snap.status === 'resting');
+    renderRestUI(snap);
+  };
+
   const restGuard = new RestGuard({
-    onUpdate: renderRestUI,
+    onUpdate: syncRestState,
     onEarlyWarning: (remainingSec) => {
       const msg = `还有 ${Math.ceil(remainingSec / 60)} 分钟就要休息小眼睛啦，先把这一小关玩完吧！`;
       [mazeApp, tankApp, parkingApp, waterSortApp, detectiveApp, sketchApp].forEach((app) => {
@@ -278,11 +281,10 @@ window.addEventListener('DOMContentLoaded', () => {
     renderRestUI(restGuard.getSnapshot());
   });
 
-  renderRestUI(restGuard.getSnapshot());
+  syncRestState(restGuard.getSnapshot());
   setInterval(() => {
     const visible = typeof document !== 'undefined' ? document.visibilityState === 'visible' : true;
-    const snap = restGuard.tick(1, Date.now(), visible);
-    renderRestUI(snap);
+    restGuard.tick(1, Date.now(), visible);
   }, 1000);
 
   const enterMaze = () => {

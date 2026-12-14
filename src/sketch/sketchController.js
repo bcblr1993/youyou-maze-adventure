@@ -42,6 +42,7 @@ export class SketchController {
 
     this.activePointerId = null;
     this.sandboxPreview = null;
+    this._restPaused = false;
     this._rafId = null;
     this._resizeRafId = null;
     this._resizeTimer = null;
@@ -93,10 +94,16 @@ export class SketchController {
     this.voice.setMuted(true);
   }
 
-  pauseForRest() {
-    this.activePointerId = null;
-    this.engine.cancelActiveStroke();
-    this._stopLoop();
+  setRestPaused(paused) {
+    if (this._restPaused === paused) return;
+    this._restPaused = paused;
+    if (paused) {
+      this.activePointerId = null;
+      this.engine.cancelActiveStroke();
+      this._stopLoop();
+    } else {
+      this._syncLoop();
+    }
   }
 
   _clearTimers() {
@@ -698,11 +705,11 @@ export class SketchController {
   }
 
   _syncLoop() {
-    if (this.active && this.screen === 'sketch-game') {
+    if (this.active && this.screen === 'sketch-game' && !this._restPaused) {
       if (this._rafId == null) {
         this.lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const tick = (now) => {
-          if (!this.active || this.screen !== 'sketch-game') {
+          if (!this.active || this.screen !== 'sketch-game' || this._restPaused) {
             this._rafId = null;
             return;
           }
