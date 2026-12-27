@@ -12,12 +12,14 @@ import { SlingshotEngine } from '../src/slingshot/slingshotEngine.js';
 import { SlingshotRenderer } from '../src/slingshot/slingshotRenderer.js';
 import { SlingshotController } from '../src/slingshot/slingshotController.js';
 
-test('all 48 Slingshot levels span 8 chapters cleanly with valid geometry, 5 birds, pigs, and hintShots', () => {
-  assert.equal(SLINGSHOT_LEVELS.length, 48);
-  assert.equal(SLINGSHOT_CHAPTERS.length, 8);
+test('all 60 Slingshot levels span 10 chapters cleanly with cliff terrain, 5 birds, pigs, and hintShots', () => {
+  assert.equal(SLINGSHOT_LEVELS.length, 60);
+  assert.equal(SLINGSHOT_CHAPTERS.length, 10);
   assert.equal(Object.keys(SLINGSHOT_BIRDS).length, 5);
 
   const chapterCounts = {};
+  let levelsWithPlatforms = 0;
+  let multiShotLevels = 0;
   for (let i = 0; i < SLINGSHOT_LEVELS.length; i += 1) {
     const lvl = SLINGSHOT_LEVELS[i];
     assert.equal(lvl.id, i + 1);
@@ -31,13 +33,17 @@ test('all 48 Slingshot levels span 8 chapters cleanly with valid geometry, 5 bir
     }
     assert.ok(Array.isArray(lvl.hintShots) && lvl.hintShots.length >= 1);
     assert.ok(Array.isArray(lvl.starThresholds) && lvl.starThresholds.length === 3);
+    if ((lvl.platforms || []).length > 0) levelsWithPlatforms += 1;
+    if (lvl.hintShots.length >= 2) multiShotLevels += 1;
   }
   for (const ch of SLINGSHOT_CHAPTERS) {
     assert.equal(chapterCounts[ch.id], 6, `Chapter ${ch.id} should have 6 levels`);
   }
+  assert.ok(levelsWithPlatforms >= 40, `Expected rich cliff/island terrain across levels, got ${levelsWithPlatforms}`);
+  assert.ok(multiShotLevels >= 35, `Expected multi-shot tactical levels, got ${multiShotLevels}`);
 });
 
-test('all 48 Slingshot towers are 100% stable at rest (zero pigs popped without shots)', () => {
+test('all 60 Slingshot towers are 100% stable at rest (zero pigs popped without shots)', () => {
   const eng = new SlingshotEngine();
   for (const lvl of SLINGSHOT_LEVELS) {
     eng.loadLevel(lvl);
@@ -47,7 +53,7 @@ test('all 48 Slingshot towers are 100% stable at rest (zero pigs popped without 
   }
 });
 
-test('all 48 Slingshot levels pass real matter-js physics playthroughs via hintShots', () => {
+test('all 60 Slingshot levels pass real matter-js physics playthroughs via hintShots', () => {
   const eng = new SlingshotEngine();
   for (const lvl of SLINGSHOT_LEVELS) {
     eng.loadLevel(lvl);
@@ -55,7 +61,7 @@ test('all 48 Slingshot levels pass real matter-js physics playthroughs via hintS
     for (const shot of lvl.hintShots) {
       if (eng.state.phase === 'won' || eng.state.phase === 'settling') break;
       assert.equal(eng.launchWithPull(shot.pullDx, shot.pullDy), true, `Failed to launch on level ${lvl.id}`);
-      for (let t = 0; t < 420; t += 1) {
+      for (let t = 0; t < 360; t += 1) {
         if (shot.abilityTick != null && t === shot.abilityTick) eng.triggerAbility();
         eng.step(1 / 60);
         if (eng.state.phase === 'won' || eng.state.phase === 'ready' || eng.state.phase === 'lost') break;
@@ -69,11 +75,18 @@ test('all 48 Slingshot levels pass real matter-js physics playthroughs via hintS
   }
 });
 
-test('all 5 bird abilities work cleanly: dash, split, explode, eggDrop, plus aiming preview and rolling boulders', () => {
+test('all 5 bird abilities, static terrain platforms, and dynamic hintAbilityPoint work cleanly', () => {
   const eng = new SlingshotEngine();
 
-  // Yellow dash
-  eng.loadLevel({ id: 901, chapter: 'beach', title: 'dash', birds: ['yellow', 'red'], blocks: [], pigs: [{ kind: 'normal', x: 960, y: GROUND_Y - 17, r: 17 }], hintShots: [] });
+  // Yellow dash + hintAbilityPoint
+  eng.loadLevel({
+    id: 901, chapter: 'beach', title: 'dash', birds: ['yellow', 'red'],
+    platforms: [{ x: 680, y: 460, w: 60, h: 120, style: 'rock' }],
+    blocks: [], pigs: [{ kind: 'normal', x: 960, y: GROUND_Y - 17, r: 17 }],
+    hintShots: [{ pullDx: -100, pullDy: 24, abilityTick: 24 }]
+  });
+  assert.equal(eng.state.platforms.length, 1);
+  assert.ok(eng.state.hintAbilityPoint, 'Hint shot with abilityTick must expose hintAbilityPoint');
   assert.equal(eng.beginAim(215, 428), true);
   assert.equal(eng.updateAim(125, 452), true);
   assert.ok(eng.state.previewPoints.length > 5);
@@ -115,7 +128,7 @@ test('all 5 bird abilities work cleanly: dash, split, explode, eggDrop, plus aim
   assert.ok(eng.state.activeBirds[0].body.velocity.y < -5, 'Matilda must recoil upward after dropping egg');
 });
 
-test('SlingshotRenderer renders all 8 chapter themes cleanly without raw ctx.roundRect', () => {
+test('SlingshotRenderer renders all 10 chapter themes and static platforms cleanly without raw ctx.roundRect', () => {
   const noop = () => {};
   const grad = { addColorStop: noop };
   const fakeCtx = {
@@ -138,6 +151,7 @@ test('SlingshotRenderer renders all 8 chapter themes cleanly without raw ctx.rou
   for (const ch of SLINGSHOT_CHAPTERS) {
     const sample = SLINGSHOT_LEVELS.find((l) => l.chapter === ch.id);
     eng.loadLevel(sample);
+    eng.state.hintVisible = true;
     assert.doesNotThrow(() => renderer.render(eng.state), `Failed rendering chapter ${ch.id}`);
   }
 

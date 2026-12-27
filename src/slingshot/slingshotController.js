@@ -173,7 +173,7 @@ export class SlingshotController {
       const next = Math.min(SLINGSHOT_LEVELS.length, Math.max(1, this.saveData.unlockedLevel || 1));
       strong.textContent = next > 1 || cleared > 0
         ? `继续第 ${next} 关弹弓闯关（共 ${SLINGSHOT_LEVELS.length} 关）`
-        : `开始弹弓闯关（${SLINGSHOT_LEVELS.length} 关八大主题）`;
+        : `开始弹弓闯关（${SLINGSHOT_LEVELS.length} 关十大主题）`;
     }
   }
 

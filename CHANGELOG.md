@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [6.2.0] - 2026-12-27
+
+### Added & Rebalanced
+- **《弹弓小鸟大冒险》高耐玩进阶重制：10 大主题 60 个多发破阵关卡**：
+  - **新增不可摧毁地形机关（`platforms`）**：草顶悬崖、岩石盾墙、冰川掩体、深壕地堡、黑曜石岩棚与云端浮空岛，彻底告别「一发清屏」（[slingshotEngine.js](src/slingshot/slingshotEngine.js)、[slingshotRenderer.js](src/slingshot/slingshotRenderer.js)）；
+  - **数值与爆破半径重平衡**：适当提高木/石与重甲猪耐久并收紧 TNT / 爆爆黑 / 金蛋爆炸半径，鼓励 2–3 发精准配合拆堡；
+  - **新增 2 大全新章节 12 关**：第 9 章 **`🌋 火山熔岩堡`（49–54 关）** 与第 10 章 **`☁️ 天空浮空城`（55–60 关）**，全部 **60 / 60 静止稳定不自倒且通过真实 `matter-js` 多发通关验证**（[slingshotConfig.js](src/slingshot/slingshotConfig.js)、[slingshot.test.js](tests/slingshot.test.js)）；
+  - **智能提示升级**：`💡 提示` 弧线现在实时跟随当前第 N 鸟，并在建议触发技能的位置显示发光 **`✨` 点击星标**；
+  - 同步更新 iOS / iPadOS 原生离线包版本号至 `6.2.0`（Build `6`）。
+
 ## [6.1.0] - 2026-12-27
 
 ### Added & Redesigned

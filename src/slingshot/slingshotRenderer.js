@@ -96,6 +96,28 @@ const THEMES = {
     pebble: 'rgba(210, 225, 255, 0.11)',
     cloud: ['#cfd9f2', '#9fb0d6', '#697ca8'],
     mote: 'sparkle', fence: '#3b2e3d', stars: true
+  },
+  volcano: {
+    sky: ['#2b0a14', '#6b141a', '#b8321e', '#ff8c38'],
+    sun: '#ffe082', sunGlow: 'rgba(255, 138, 48, 0.45)',
+    far: '#3b0e14', mid: '#4a181c', midRim: '#d9481e',
+    near: '#2e1619', nearRim: '#ff6b2b',
+    turf: '#61271c', turfHi: '#ff7b3b', turfShade: '#36130e',
+    soilTop: '#3d2224', soilMid: '#261416', soilBot: '#170a0b',
+    pebble: 'rgba(255, 120, 60, 0.18)',
+    cloud: ['#7a4540', '#542c2a', '#361a1a'],
+    mote: 'ember', fence: '#4a201c', stars: false
+  },
+  sky: {
+    sky: ['#0ea5e9', '#38bdf8', '#bae6fd', '#f0f9ff'],
+    sun: '#fef9c3', sunGlow: 'rgba(254, 249, 195, 0.56)',
+    far: '#93c5fd', mid: '#e0f2fe', midRim: '#ffffff',
+    near: '#bae6fd', nearRim: '#ffffff',
+    turf: '#22c55e', turfHi: '#86efac', turfShade: '#15803d',
+    soilTop: '#cbd5e1', soilMid: '#94a3b8', soilBot: '#64748b',
+    pebble: 'rgba(255, 255, 255, 0.25)',
+    cloud: ['#ffffff', '#f8fafc', '#cbd5e1'],
+    mote: 'sparkle', fence: '#64748b', stars: false
   }
 };
 
@@ -265,7 +287,23 @@ export class SlingshotRenderer {
     g.stroke();
 
     // Theme landmarks
-    if (key === 'beach') {
+    if (key === 'volcano') {
+      // Dramatic twin volcanic peaks with glowing magma craters
+      g.fillStyle = '#2a0f14';
+      g.beginPath(); g.moveTo(410, GROUND_Y); g.lineTo(545, 255); g.lineTo(615, 255); g.lineTo(750, GROUND_Y); g.closePath(); g.fill();
+      g.fillStyle = '#ff6b2b';
+      g.beginPath(); g.moveTo(545, 255); g.lineTo(580, 275); g.lineTo(615, 255); g.closePath(); g.fill();
+      g.strokeStyle = '#ff7b3b'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(568, 266); g.quadraticCurveTo(590, 340, 560, 420); g.stroke();
+    } else if (key === 'sky') {
+      // Sunlit floating cloud spires in the distance
+      for (const [fx, fy, fw] of [[420, 285, 86], [760, 220, 110], [1080, 310, 74]]) {
+        g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        g.beginPath(); g.ellipse(fx, fy, fw * 0.5, 18, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(186, 230, 253, 0.85)';
+        g.beginPath(); g.moveTo(fx - fw * 0.35, fy + 8); g.lineTo(fx, fy + 48); g.lineTo(fx + fw * 0.35, fy + 8); g.closePath(); g.fill();
+      }
+    } else if (key === 'beach') {
       g.fillStyle = '#0284c7';
       g.fillRect(0, 446, WORLD_W, 42);
       g.fillStyle = 'rgba(255,255,255,0.45)';
@@ -435,7 +473,7 @@ export class SlingshotRenderer {
       ctx.fill();
     }
 
-    // Crisp outlined golden hint arc
+    // Crisp outlined golden hint arc (drawn behind blocks; tap-here star drawn on top layer below!)
     if (state.hintVisible && state.hintPoints.length > 0) {
       const pulse = 0.8 + Math.sin(state.time * 6) * 0.18;
       for (let i = 0; i < state.hintPoints.length; i += 1) {
@@ -480,6 +518,11 @@ export class SlingshotRenderer {
       }
     }
 
+    // Indestructible static terrain cliffs / shields / floating islands
+    for (const pl of state.platforms || []) {
+      this._drawPlatform(ctx, pl, theme);
+    }
+
     // Blocks & boulders
     for (const block of state.blocks) {
       if (!block.destroyed) this._drawBlock(ctx, block);
@@ -490,15 +533,16 @@ export class SlingshotRenderer {
       if (!pig.popped) this._drawPig(ctx, pig, state.time);
     }
 
-    // Waiting queue birds doing playful little hops (tight spacing so 6 birds always stay fully in frame!)
+    // Waiting queue birds doing playful little hops (even 7 birds stay comfortably inside frame!)
     const waitingCount = Math.max(1, state.queue.length - 1);
-    const birdStep = waitingCount >= 5 ? 32 : waitingCount === 4 ? 36 : 42;
+    const startOffset = waitingCount >= 6 ? 44 : 54;
+    const birdStep = waitingCount >= 6 ? 27 : waitingCount >= 5 ? 32 : waitingCount === 4 ? 36 : 42;
     for (let i = 0; i < state.queue.length; i += 1) {
       if (i === 0 && (state.phase === 'ready' || isAiming)) continue;
       const type = state.queue[i];
       const cfg = SLINGSHOT_BIRDS[type] || SLINGSHOT_BIRDS.red;
       const hop = Math.max(0, Math.sin(state.time * 4.4 + i * 1.5)) * 7;
-      const bx = SLING_X - 54 - (i - 1) * birdStep;
+      const bx = SLING_X - startOffset - (i - 1) * birdStep;
       const by = GROUND_Y - cfg.radius - hop;
       this._drawBird(ctx, bx, by, type, cfg.radius, 0, state.time + i, false, false);
     }
@@ -585,6 +629,23 @@ export class SlingshotRenderer {
       ctx.restore();
     }
 
+    // Top-layer pulsing golden tap-here ability hint marker (never occluded by terrain/blocks!)
+    if (state.hintVisible && state.hintAbilityPoint) {
+      const ap = state.hintAbilityPoint;
+      const rr = 16 + Math.sin(state.time * 8) * 3.5;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(ap.x, ap.y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(ap.x, ap.y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = '900 20px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✨', ap.x, ap.y - 24);
+      ctx.restore();
+    }
+
     // Crisp comic floating texts
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -655,6 +716,10 @@ export class SlingshotRenderer {
       } else if (kind === 'dust') {
         ctx.fillStyle = 'rgba(254, 215, 170, 0.5)';
         ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'ember') {
+        const alpha = 0.45 + 0.5 * Math.sin(t * 6 + i);
+        ctx.fillStyle = `rgba(255, 120, 40, ${alpha})`;
+        ctx.beginPath(); ctx.arc(x, y, 2.6 + (i % 2), 0, Math.PI * 2); ctx.fill();
       } else {
         const alpha = 0.35 + 0.5 * Math.sin(t * 4 + i);
         ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
@@ -726,6 +791,75 @@ export class SlingshotRenderer {
     this._roundRectPath(ctx, x - 10, y - 6, 20, 13, 5);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawPlatform(ctx, pl, theme) {
+    ctx.save();
+    ctx.translate(pl.x, pl.y);
+    ctx.rotate(pl.angle || 0);
+    const x = -pl.w * 0.5;
+    const y = -pl.h * 0.5;
+    const style = pl.style || 'grass';
+
+    if (style === 'ice') {
+      const grad = ctx.createLinearGradient(x, y, x, y + pl.h);
+      grad.addColorStop(0, '#e0f2fe');
+      grad.addColorStop(0.55, '#7dd3fc');
+      grad.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = grad;
+      this._roundRectPath(ctx, x, y, pl.w, pl.h, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      this._roundRectPath(ctx, x + 2, y + 1, pl.w - 4, Math.min(9, pl.h * 0.35), 4);
+      ctx.fill();
+    } else if (style === 'volcano') {
+      const grad = ctx.createLinearGradient(x, y, x, y + pl.h);
+      grad.addColorStop(0, '#523232');
+      grad.addColorStop(1, '#221114');
+      ctx.fillStyle = grad;
+      this._roundRectPath(ctx, x, y, pl.w, pl.h, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#12080a'; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.fillStyle = '#ff6b2b';
+      ctx.fillRect(x + 4, y + 2, pl.w - 8, 4);
+    } else if (style === 'cloud') {
+      // Fluffy sculpted sky island with lush emerald grass crown
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.2;
+      this._roundRectPath(ctx, x, y + 4, pl.w, pl.h - 2, 12);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22c55e';
+      this._roundRectPath(ctx, x - 2, y, pl.w + 4, Math.min(12, pl.h * 0.52), 6);
+      ctx.fill();
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(x + 4, y + 1, pl.w - 8, 3.5);
+    } else if (style === 'rock') {
+      const grad = ctx.createLinearGradient(x, y, x, y + pl.h);
+      grad.addColorStop(0, '#7c6a5a');
+      grad.addColorStop(1, '#473c33');
+      ctx.fillStyle = grad;
+      this._roundRectPath(ctx, x, y, pl.w, pl.h, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#29211c'; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x + 4, y + 3, pl.w - 8, 5);
+    } else {
+      // Grass-topped earthen cliff matching the active theme
+      const grad = ctx.createLinearGradient(x, y, x, y + pl.h);
+      grad.addColorStop(0, theme.soilTop);
+      grad.addColorStop(1, theme.soilBot);
+      ctx.fillStyle = grad;
+      this._roundRectPath(ctx, x, y, pl.w, pl.h, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#2f1a0d'; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = theme.turf;
+      this._roundRectPath(ctx, x - 2, y, pl.w + 4, Math.min(12, pl.h * 0.5), 6);
+      ctx.fill();
+      ctx.fillStyle = theme.turfHi;
+      ctx.fillRect(x + 4, y + 1, pl.w - 8, 3.5);
+    }
     ctx.restore();
   }
 

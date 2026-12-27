@@ -63,6 +63,33 @@ export class SlingshotEngine {
     });
     World.add(this.world, ground);
 
+    // Indestructible static terrain platforms (cliffs, canyon walls, bunker roofs, floating sky islands)
+    const platforms = [];
+    for (let i = 0; i < (level.platforms || []).length; i += 1) {
+      const pl = level.platforms[i];
+      const body = Bodies.rectangle(pl.x, pl.y, pl.w, pl.h, {
+        isStatic: true,
+        angle: pl.angle || 0,
+        friction: 0.9,
+        restitution: 0.14,
+        label: 'terrain'
+      });
+      const rec = {
+        id: `pl_${i}`,
+        x: pl.x,
+        y: pl.y,
+        w: pl.w,
+        h: pl.h,
+        style: pl.style || 'grass',
+        angle: pl.angle || 0,
+        body
+      };
+      body.__ent = rec;
+      body.__kind = 'terrain';
+      platforms.push(rec);
+      World.add(this.world, body);
+    }
+
     const blocks = [];
     for (let i = 0; i < (level.blocks || []).length; i += 1) {
       const b = level.blocks[i];
@@ -158,6 +185,7 @@ export class SlingshotEngine {
       lastTrail: [],
       activeTrail: [],
       blocks,
+      platforms,
       pigs,
       initialPigs: pigs.length,
       pullDx: 0,
@@ -165,6 +193,7 @@ export class SlingshotEngine {
       previewPoints: [],
       hintVisible: false,
       hintPoints: [],
+      hintAbilityPoint: null,
       flightTicks: 0,
       impacted: false,
       postImpactTicks: 0,
@@ -190,12 +219,27 @@ export class SlingshotEngine {
   _refreshHintPoints() {
     const s = this.state;
     if (!s || !s.level?.hintShots?.length) {
-      if (s) s.hintPoints = [];
+      if (s) {
+        s.hintPoints = [];
+        s.hintAbilityPoint = null;
+      }
       return;
     }
     const idx = Math.min(s.usedBirds, s.level.hintShots.length - 1);
     const shot = s.level.hintShots[idx];
-    s.hintPoints = shot ? this.computeTrajectory(shot.pullDx, shot.pullDy, 26) : [];
+    if (!shot) {
+      s.hintPoints = [];
+      s.hintAbilityPoint = null;
+      return;
+    }
+    const pts = this.computeTrajectory(shot.pullDx, shot.pullDy, 26);
+    s.hintPoints = pts;
+    if (shot.abilityTick != null && pts.length > 0) {
+      const markerIdx = Math.max(0, Math.min(pts.length - 1, Math.round(shot.abilityTick / 2) - 1));
+      s.hintAbilityPoint = pts[markerIdx] || null;
+    } else {
+      s.hintAbilityPoint = null;
+    }
   }
 
   _bindCollisions() {
@@ -260,7 +304,7 @@ export class SlingshotEngine {
     const { x, y } = egg.body.position;
     World.remove(this.world, egg.body);
     this._emit('tntBoom');
-    this.state.pendingExplosions.push({ x, y, radius: 175, damage: 155, force: 0.21, label: '🥚 蛋爆!' });
+    this.state.pendingExplosions.push({ x, y, radius: 136, damage: 145, force: 0.17, label: '🥚 蛋爆!' });
   }
 
   _birdVsMultiplier(birdType, target) {
@@ -301,7 +345,7 @@ export class SlingshotEngine {
 
     if (block.mat === 'tnt') {
       this._emit('tntBoom');
-      this.state.pendingExplosions.push({ x, y, radius: 185, damage: 155, force: 0.21, label: '💥 BOOM!' });
+      this.state.pendingExplosions.push({ x, y, radius: 138, damage: 145, force: 0.17, label: '💥 BOOM!' });
       return;
     }
 
@@ -677,7 +721,7 @@ export class SlingshotEngine {
       main.removed = true;
       World.remove(this.world, main.body);
       this._emit('explode');
-      this._explodeAt(x, y, 205, 165, 0.23, '💥 爆爆!');
+      this._explodeAt(x, y, 156, 160, 0.19, '💥 爆爆!');
       return true;
     }
 
