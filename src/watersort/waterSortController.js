@@ -16,6 +16,8 @@ function defaultSave() {
   };
 }
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class WaterSortController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -101,11 +103,16 @@ export class WaterSortController {
     }
   }
 
+  syncGlobalAudio() {
+    this._syncSettings();
+  }
+
   _syncSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.sfx.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
     const muteBtn = document.getElementById('btn-watersort-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔈';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔈';
     const unlock = document.getElementById('toggle-watersort-unlock');
     if (unlock) unlock.checked = !!this.saveData.parentUnlock;
     const startBtn = document.getElementById('btn-watersort-start');
@@ -180,7 +187,12 @@ export class WaterSortController {
       }
     });
     document.getElementById('btn-watersort-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettings();
     });

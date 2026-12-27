@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 const ROBOTIC_VOICE_RE = /Flo|Eddy|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
 const PREFERRED_VOICE_RE = /Tingting|Xiaoxiao|Yunxi|Google.*普通话|Meijia|Sinji/i;
 
@@ -15,7 +17,16 @@ export class VoiceGuide {
     this.speakTimer = null;
     this.fallbackTimer = null;
     this.audioEl = null;
+    this._unsubGlobal = globalAudioSettings.subscribe(() => {
+      if (this._isMuted()) {
+        this._stopAllAudio();
+      }
+    });
     this._initVoices();
+  }
+
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
   }
 
   _initVoices() {
@@ -38,7 +49,7 @@ export class VoiceGuide {
 
   setMuted(muted) {
     this.muted = !!muted;
-    if (this.muted) {
+    if (this._isMuted()) {
       this._stopAllAudio();
     }
   }
@@ -81,7 +92,7 @@ export class VoiceGuide {
   }
 
   _playClipFallback(clipKey) {
-    if (this.muted || !clipKey || typeof Audio === 'undefined') return;
+    if (this._isMuted() || !clipKey || typeof Audio === 'undefined') return;
     try {
       if (!this.audioEl) {
         this.audioEl = new Audio();
@@ -111,7 +122,7 @@ export class VoiceGuide {
     if (clipKey) this.lastClipKey = clipKey;
     this.onSubtitle(text);
 
-    if (this.muted || typeof window === 'undefined') return;
+    if (this._isMuted() || typeof window === 'undefined') return;
 
     this._stopAllAudio();
 
@@ -123,7 +134,7 @@ export class VoiceGuide {
     }
 
     this.speakTimer = setTimeout(() => {
-      if (this.muted) return;
+      if (this._isMuted()) return;
       try {
         const utter = new SpeechSynthesisUtterance(text);
         this.currentUtterance = utter;
@@ -149,7 +160,7 @@ export class VoiceGuide {
 
         if (clipKey) {
           this.fallbackTimer = setTimeout(() => {
-            if (!started && !this.muted) {
+            if (!started && !this._isMuted()) {
               try {
                 window.speechSynthesis.cancel();
               } catch {

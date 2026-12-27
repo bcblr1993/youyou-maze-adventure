@@ -7,7 +7,9 @@ import { ThunderController } from './thunder/thunderController.js';
 import { DinoController } from './dino/dinoController.js';
 import { DetectiveController } from './detective/detectiveController.js';
 import { SketchController } from './sketch/sketchController.js';
+import { SlingshotController } from './slingshot/slingshotController.js';
 import { RestGuard } from './core/restGuard.js';
+import { globalAudioSettings } from './core/audioSettings.js';
 
 const REST_TIPS = [
   '💡 护眼小贴士：看看 6 米外的绿树或蓝天，眼睛肌肉最放松！',
@@ -25,6 +27,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let dinoApp = null;
   let detectiveApp = null;
   let sketchApp = null;
+  let slingshotApp = null;
 
   const deactivateAll = () => {
     mazeApp?.deactivate();
@@ -35,6 +38,7 @@ window.addEventListener('DOMContentLoaded', () => {
     dinoApp?.deactivate();
     detectiveApp?.deactivate();
     sketchApp?.deactivate();
+    slingshotApp?.deactivate();
   };
 
   const showHub = () => {
@@ -51,6 +55,9 @@ window.addEventListener('DOMContentLoaded', () => {
   dinoApp = new DinoController({ onBackToHub: showHub });
   detectiveApp = new DetectiveController({ onBackToHub: showHub });
   sketchApp = new SketchController({ onBackToHub: showHub });
+  slingshotApp = new SlingshotController({ onBackToHub: showHub });
+
+  const allApps = [mazeApp, tankApp, parkingApp, waterSortApp, thunderApp, dinoApp, detectiveApp, sketchApp, slingshotApp];
 
   window.__mazeApp = mazeApp;
   window.__tankApp = tankApp;
@@ -60,6 +67,78 @@ window.addEventListener('DOMContentLoaded', () => {
   window.__dinoApp = dinoApp;
   window.__detectiveApp = detectiveApp;
   window.__sketchApp = sketchApp;
+  window.__slingshotApp = slingshotApp;
+  window.__globalAudio = globalAudioSettings;
+
+  const renderGlobalAudioUI = (snap = globalAudioSettings.getState()) => {
+    const pill = document.getElementById('btn-global-audio-pill');
+    const pillIcon = document.getElementById('global-audio-pill-icon');
+    const pillText = document.getElementById('global-audio-pill-text');
+    if (pill && pillIcon && pillText) {
+      pill.classList.toggle('global-audio-pill--muted', !snap.soundEnabled);
+      pill.classList.toggle('global-audio-pill--sfx-only', snap.soundEnabled && !snap.musicEnabled);
+      if (!snap.soundEnabled) {
+        pillIcon.textContent = '🔇';
+        pillText.textContent = '全部静音';
+      } else if (!snap.musicEnabled) {
+        pillIcon.textContent = '🔈';
+        pillText.textContent = '仅音效（无音乐）';
+      } else {
+        pillIcon.textContent = '🔊';
+        pillText.textContent = '声音与音乐：开启';
+      }
+    }
+
+    const soundToggle = document.getElementById('input-global-sound');
+    const musicToggle = document.getElementById('input-global-music');
+    if (soundToggle) soundToggle.checked = snap.soundEnabled;
+    if (musicToggle) musicToggle.checked = snap.musicEnabled;
+
+    const status = document.getElementById('global-audio-status');
+    if (status) {
+      if (!snap.soundEnabled) {
+        status.textContent = '当前状态：全局已静音（音效、语音和背景音乐全部关闭）';
+      } else if (!snap.musicEnabled) {
+        status.textContent = '当前状态：仅保留音效与语音，背景音乐已关闭';
+      } else {
+        status.textContent = '当前状态：声音与背景音乐已全部开启';
+      }
+    }
+
+    document.getElementById('btn-global-audio-all-on')?.classList.toggle('global-preset-btn--active', snap.soundEnabled && snap.musicEnabled);
+    document.getElementById('btn-global-audio-sfx-only')?.classList.toggle('global-preset-btn--active', snap.soundEnabled && !snap.musicEnabled);
+    document.getElementById('btn-global-audio-mute-all')?.classList.toggle('global-preset-btn--active', !snap.soundEnabled);
+  };
+
+  globalAudioSettings.subscribe((snap) => {
+    renderGlobalAudioUI(snap);
+    allApps.forEach((app) => app?.syncGlobalAudio?.());
+  });
+  renderGlobalAudioUI(globalAudioSettings.getState());
+
+  const openGlobalAudioModal = () => {
+    renderGlobalAudioUI(globalAudioSettings.getState());
+    document.getElementById('modal-global-audio')?.classList.remove('hidden');
+  };
+  document.getElementById('btn-global-audio-pill')?.addEventListener('click', openGlobalAudioModal);
+  document.getElementById('btn-global-audio-close')?.addEventListener('click', () => {
+    document.getElementById('modal-global-audio')?.classList.add('hidden');
+  });
+  document.getElementById('input-global-sound')?.addEventListener('change', (e) => {
+    globalAudioSettings.setSoundEnabled(!!e.target.checked);
+  });
+  document.getElementById('input-global-music')?.addEventListener('change', (e) => {
+    globalAudioSettings.setMusicEnabled(!!e.target.checked);
+  });
+  document.getElementById('btn-global-audio-all-on')?.addEventListener('click', () => {
+    globalAudioSettings.enableAll();
+  });
+  document.getElementById('btn-global-audio-sfx-only')?.addEventListener('click', () => {
+    globalAudioSettings.sfxOnly();
+  });
+  document.getElementById('btn-global-audio-mute-all')?.addEventListener('click', () => {
+    globalAudioSettings.muteAll();
+  });
 
   let currentChallenge = null;
 
@@ -82,6 +161,9 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (detectiveApp?.active) {
         detectiveApp.pauseForRest();
+      }
+      if (slingshotApp?.active) {
+        slingshotApp.setRestPaused(true);
       }
     } catch { /* ignore */ }
   };
@@ -187,12 +269,14 @@ window.addEventListener('DOMContentLoaded', () => {
   const syncRestState = (snap) => {
     // Timer expiry, early unlock, reset, and disable all publish a snapshot.
     sketchApp.setRestPaused(snap.status === 'resting');
+    slingshotApp.setRestPaused(snap.status === 'resting');
     renderRestUI(snap);
   };
 
   const restGuard = new RestGuard({
     onUpdate: syncRestState,
     onEarlyWarning: (remainingSec) => {
+      if (!globalAudioSettings.isSoundAllowed()) return;
       const msg = `还有 ${Math.ceil(remainingSec / 60)} 分钟就要休息小眼睛啦，先把这一小关玩完吧！`;
       [mazeApp, tankApp, parkingApp, waterSortApp, detectiveApp, sketchApp].forEach((app) => {
         if (app?.active && !app.saveData?.muted) {
@@ -202,6 +286,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onRestStart: (restDurationMin) => {
       pauseAllGamesForRest();
+      if (!globalAudioSettings.isSoundAllowed()) return;
       const activeApp = [mazeApp, tankApp, parkingApp, waterSortApp, detectiveApp, sketchApp].find((app) => app?.active);
       if (activeApp && !activeApp.saveData?.muted) {
         activeApp.voice?.speak?.(`休息时间到啦，让小眼睛休息 ${restDurationMin} 分钟吧！`, { priority: true });
@@ -327,6 +412,11 @@ window.addEventListener('DOMContentLoaded', () => {
     sketchApp.activate();
   };
 
+  const enterSlingshot = () => {
+    deactivateAll();
+    slingshotApp.activate();
+  };
+
   document.getElementById('btn-hub-maze')?.addEventListener('click', enterMaze);
   document.getElementById('btn-hub-tank')?.addEventListener('click', enterTank);
   document.getElementById('btn-hub-parking')?.addEventListener('click', enterParking);
@@ -335,11 +425,14 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-hub-dino')?.addEventListener('click', enterDino);
   document.getElementById('btn-hub-detective')?.addEventListener('click', enterDetective);
   document.getElementById('btn-hub-sketch')?.addEventListener('click', enterSketch);
+  document.getElementById('btn-hub-slingshot')?.addEventListener('click', enterSlingshot);
 
   const params = new URLSearchParams(window.location.search);
   const game = params.get('game');
   const room = params.get('room');
-  if (game === 'sketch' || game === 'draw') {
+  if (game === 'slingshot' || game === 'birds') {
+    enterSlingshot();
+  } else if (game === 'sketch' || game === 'draw') {
     enterSketch();
   } else if (game === 'detective') {
     enterDetective();

@@ -1,4 +1,5 @@
 import { VoiceGuide } from '../audio/voiceGuide.js';
+import { globalAudioSettings } from '../core/audioSettings.js';
 
 export class DetectiveAudio {
   constructor(onSubtitle = () => {}) {
@@ -7,8 +8,12 @@ export class DetectiveAudio {
     this.voice = new VoiceGuide(onSubtitle);
   }
 
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
+  }
+
   _ensureCtx() {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this._isMuted() || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -31,7 +36,7 @@ export class DetectiveAudio {
   }
 
   speak(text, opts = {}) {
-    if (this.muted || !text) return;
+    if (this._isMuted() || !text) return;
     this.voice.speak(text, opts);
   }
 

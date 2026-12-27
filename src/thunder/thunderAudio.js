@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class ThunderAudio {
   constructor() {
     this.ctx = null;
@@ -7,10 +9,21 @@ export class ThunderAudio {
     this.lastGemTs = 0;
     this.bgmTimer = null;
     this.bgmStep = 0;
+    this._unsubGlobal = globalAudioSettings.subscribe(() => {
+      if (!this._canPlayBgm()) this.stopBgm();
+    });
+  }
+
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
+  }
+
+  _canPlayBgm() {
+    return !this.muted && this.bgmEnabled && globalAudioSettings.isMusicAllowed();
   }
 
   unlock() {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     if (!this.ctx && typeof window !== 'undefined') {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
@@ -31,11 +44,14 @@ export class ThunderAudio {
   }
 
   startBgm() {
-    if (this.muted || !this.bgmEnabled || this.bgmTimer) return;
+    if (!this._canPlayBgm() || this.bgmTimer) return;
     this.unlock();
     const bassNotes = [110, 110, 130.8, 146.8, 110, 110, 164.8, 146.8];
     this.bgmTimer = setInterval(() => {
-      if (this.muted || !this.bgmEnabled || !this.ctx) return;
+      if (!this._canPlayBgm() || !this.ctx) {
+        this.stopBgm();
+        return;
+      }
       const freq = bassNotes[this.bgmStep % bassNotes.length];
       this.bgmStep += 1;
       this._tone(freq, 0.14, 'sawtooth', 0.045, freq * 0.92);
@@ -53,7 +69,7 @@ export class ThunderAudio {
   }
 
   play(name) {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     this.unlock();
     if (!this.ctx) return;
     const now = performance.now();
@@ -93,7 +109,7 @@ export class ThunderAudio {
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.05, endFreq = null) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this._isMuted()) return;
     try {
       const t = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();

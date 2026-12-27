@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class SketchAudio {
   constructor() {
     this.ctx = null;
@@ -6,8 +8,12 @@ export class SketchAudio {
     this.lastHitTs = 0;
   }
 
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
+  }
+
   unlock() {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     if (!this.ctx && typeof window !== 'undefined') {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
@@ -22,7 +28,7 @@ export class SketchAudio {
   }
 
   play(name, extra = null) {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     this.unlock();
     if (!this.ctx) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -85,7 +91,7 @@ export class SketchAudio {
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.05, endFreq = null) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this._isMuted()) return;
     try {
       const t = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();

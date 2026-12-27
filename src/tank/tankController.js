@@ -19,6 +19,8 @@ function defaultTankSave() {
   };
 }
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class TankController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -219,11 +221,16 @@ export class TankController {
     }
   }
 
+  syncGlobalAudio() {
+    this._syncSettingsUI();
+  }
+
   _syncSettingsUI() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.sfx.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
     const muteBtn = document.getElementById('btn-tank-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔈';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔈';
     const afBtn = document.getElementById('btn-tank-autofire');
     if (afBtn) {
       afBtn.textContent = this.saveData.autoFire ? '⚡连射开' : '⚡连射关';
@@ -285,7 +292,12 @@ export class TankController {
     });
 
     document.getElementById('btn-tank-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettingsUI();
     });

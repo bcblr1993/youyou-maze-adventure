@@ -19,6 +19,8 @@ function defaultDinoSave() {
   };
 }
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class DinoController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -138,10 +140,15 @@ export class DinoController {
     setTimeout(() => card.classList.remove('dino-card--shake'), 380);
   }
 
+  syncGlobalAudio() {
+    this._syncSettings();
+  }
+
   _syncSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.audio.setMuted(this.saveData.muted);
     const muteBtn = document.getElementById('btn-dino-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔊';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔊';
     const unlock = document.getElementById('toggle-dino-unlock');
     if (unlock) unlock.checked = !!this.saveData.parentUnlock;
 
@@ -311,7 +318,12 @@ export class DinoController {
     });
 
     document.getElementById('btn-dino-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettings();
     });

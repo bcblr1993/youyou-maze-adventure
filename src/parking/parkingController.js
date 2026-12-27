@@ -24,6 +24,8 @@ function defaultSave() {
   };
 }
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class ParkingController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -120,11 +122,16 @@ export class ParkingController {
     return 'classic';
   }
 
+  syncGlobalAudio() {
+    this._syncSettings();
+  }
+
   _syncSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.sfx.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
     const muteBtn = document.getElementById('btn-parking-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔈';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔈';
     const unlock = document.getElementById('toggle-parking-unlock');
     if (unlock) unlock.checked = !!this.saveData.parentUnlock;
 
@@ -262,7 +269,12 @@ export class ParkingController {
       }
     });
     document.getElementById('btn-parking-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettings();
     });

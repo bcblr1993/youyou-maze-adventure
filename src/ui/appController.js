@@ -12,6 +12,8 @@ import { renderLevelMap } from './mapView.js';
 import { LanClient } from '../net/lanClient.js';
 import { isNativeAppRuntime, resolveShareJoinUrl } from '../net/runtimeConfig.js';
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class AppController {
   constructor({ deferInitialScreen = false, onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -414,13 +416,23 @@ export class AppController {
       }
     });
     document.getElementById('btn-toggle-bgm').addEventListener('click', () => {
-      this.saveData.bgmEnabled = !this.saveData.bgmEnabled;
+      if (!globalAudioSettings.isMusicAllowed()) {
+        this.saveData.bgmEnabled = true;
+        globalAudioSettings.update({ soundEnabled: true, musicEnabled: true });
+      } else {
+        this.saveData.bgmEnabled = !this.saveData.bgmEnabled;
+      }
       this.storage.save(this.saveData);
       this._syncBgmButton();
       this._closeMoreMenu();
     });
     document.getElementById('btn-toggle-mute').addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this.storage.save(this.saveData);
       this._syncMuteButton();
     });
@@ -1209,16 +1221,25 @@ export class AppController {
     document.getElementById('toggle-parent-unlock').checked = !!this.saveData.parentUnlock;
   }
 
+  syncGlobalAudio() {
+    this._syncMuteButton();
+    this._syncBgmButton();
+  }
+
   _syncMuteButton() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.sfx.setMuted(this.saveData.muted);
     this.bgm.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
-    document.getElementById('btn-toggle-mute').textContent = this.saveData.muted ? '🔇' : '🔈';
+    const btn = document.getElementById('btn-toggle-mute');
+    if (btn) btn.textContent = effectiveMuted ? '🔇' : '🔈';
   }
 
   _syncBgmButton() {
     this.bgm.setEnabled(this.saveData.bgmEnabled);
-    document.getElementById('btn-toggle-bgm').textContent = this.saveData.bgmEnabled ? '🎵 音乐开' : '🎵 音乐关';
+    const effectiveOn = this.saveData.bgmEnabled && globalAudioSettings.isMusicAllowed();
+    const btn = document.getElementById('btn-toggle-bgm');
+    if (btn) btn.textContent = effectiveOn ? '🎵 音乐开' : '🎵 音乐关';
   }
 
   _syncLevelModeTabs() {

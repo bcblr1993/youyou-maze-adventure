@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class DinoAudio {
   constructor() {
     this.ctx = null;
@@ -5,8 +7,12 @@ export class DinoAudio {
     this.lastShotTs = 0;
   }
 
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
+  }
+
   unlock() {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     if (!this.ctx && typeof window !== 'undefined') {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
@@ -21,7 +27,7 @@ export class DinoAudio {
   }
 
   play(name) {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     this.unlock();
     if (!this.ctx) return;
     const now = performance.now();
@@ -55,7 +61,7 @@ export class DinoAudio {
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.05, endFreq = null) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this._isMuted()) return;
     try {
       const t = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();

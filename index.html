@@ -23,7 +23,12 @@
 
       <header class="home-header">
         <div class="hub-top-bar">
-          <div class="title-pill">iPad / 手机全屏纯触屏 · 八大精品齐聚乐园</div>
+          <div class="title-pill">iPad / 手机全屏纯触屏 · 九大精品齐聚乐园</div>
+          <button id="btn-global-audio-pill" class="global-audio-pill" type="button" aria-label="全局声音与音乐设置">
+            <span id="global-audio-pill-icon">🔊</span>
+            <span id="global-audio-pill-text">声音与音乐：开启</span>
+            <span class="rest-pill-gear">⚙️</span>
+          </button>
           <button id="btn-rest-guard-pill" class="rest-guard-pill" type="button" aria-label="护眼定时设置">
             <span class="rest-pill-dot"></span>
             <span id="rest-pill-text">🛡️ 护眼中 · 剩余 20:00</span>
@@ -31,10 +36,23 @@
           </button>
         </div>
         <h1 class="game-title">佑佑和爸爸<span class="title-sub">经典全明星游戏乐园</span></h1>
-        <p class="game-tagline">重磅新上线 6–8 岁物理画线闯关《神笔小工程师》！还有水彩绘本推理、恐龙机甲守卫战、雷霆战机、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
+        <p class="game-tagline">重磅新上线 30 关弹弓闯关《弹弓小鸟大冒险》与全局声音/音乐总开关！还有神笔物理画线、水彩绘本推理、恐龙塔防、雷霆战机、停车场挪车、彩虹倒水瓶、调皮迷宫与90坦克大战！</p>
       </header>
 
       <main class="hub-grid">
+        <button id="btn-hub-slingshot" class="hub-card hub-card--slingshot" type="button">
+          <div class="hub-badge hub-badge--slingshot">🐦 新上线 · 一拽啪啪发射</div>
+          <div class="hub-emoji">🐦🎯</div>
+          <h2 class="hub-card-title">弹弓小鸟大冒险 · 萌鸟拆堡</h2>
+          <p class="hub-card-desc">一拖一拽拉开弹弓，金色虚线精准瞄准，松手啪地飞出去！小红豆、闪电黄、分身蓝、爆爆黑四大萌鸟，五大梦幻风景 30 关！</p>
+          <div class="hub-tags">
+            <span>🎯 丝滑抛物线瞄准</span>
+            <span>💥 TNT连锁大爆破</span>
+            <span>🌈 5大风景 30关</span>
+          </div>
+          <span class="hub-cta hub-cta--slingshot">🐦 拉开弹弓开玩</span>
+        </button>
+
         <button id="btn-hub-sketch" class="hub-card hub-card--sketch" type="button">
           <div class="hub-badge hub-badge--sketch">✏️ 6–8岁物理画线</div>
           <div class="hub-emoji">✏️⚙️</div>
@@ -987,6 +1005,39 @@
         </div>
       </div>
     </div>
+    <!-- ================= 全局声音与音乐设置弹窗 ================= -->
+    <div id="modal-global-audio" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="global-audio-title">
+      <div class="modal-card modal-card--guide global-audio-modal">
+        <div class="modal-emoji">🎧</div>
+        <h3 id="global-audio-title" class="modal-title">全局声音与音乐设置</h3>
+        <p class="modal-desc">一键控制乐园内全部 9 款游戏的声音、语音朗读与背景音乐，实时生效并自动记住选择。</p>
+        <div id="global-audio-status" class="global-audio-status">当前状态：声音与背景音乐已全部开启</div>
+
+        <div class="global-audio-presets">
+          <button id="btn-global-audio-all-on" class="btn btn-chip global-preset-btn" type="button">🔊 全部开启</button>
+          <button id="btn-global-audio-sfx-only" class="btn btn-chip global-preset-btn" type="button">🔈 只要音效</button>
+          <button id="btn-global-audio-mute-all" class="btn btn-chip global-preset-btn" type="button">🔇 全部静音</button>
+        </div>
+
+        <div class="global-audio-switches">
+          <label class="toggle-label rest-toggle-row" for="input-global-sound">
+            <input type="checkbox" id="input-global-sound" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">🔊 全局声音总开关（音效 + 语音 + 音乐）</span>
+          </label>
+          <label class="toggle-label rest-toggle-row" for="input-global-music">
+            <input type="checkbox" id="input-global-music" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">🎵 全局背景音乐（BGM）</span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-global-audio-close" class="btn btn-hero btn-hero--youyou modal-ok-btn" type="button">✅ 完成</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ================= 雷霆战机：机库备战首页 ================= -->
     <section id="screen-thunder-home" class="screen screen--thunder" aria-label="雷霆战机无尽暴走首页">
       <header class="thunder-home-header">
@@ -1495,6 +1546,109 @@
           <button id="btn-sketch-result-replay" class="btn btn-secondary" type="button">🔄 再画一次</button>
           <button id="btn-sketch-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
           <button id="btn-sketch-result-next" class="btn btn-hero sketch-cta-btn modal-ok-btn" type="button">✏️ 下一关</button>
+        </div>
+      </div>
+    </div>
+    <!-- ================= 弹弓小鸟大冒险：首页 ================= -->
+    <section id="screen-slingshot-home" class="screen" aria-label="弹弓小鸟大冒险首页">
+      <div class="slingshot-home-bg" aria-hidden="true"></div>
+
+      <header class="home-header">
+        <div class="title-pill slingshot-title-pill">一拖一拽 · 丝滑物理弹弓闯关</div>
+        <h1 class="game-title slingshot-home-title">弹弓小鸟大冒险<span class="title-sub">萌鸟拆堡大作战</span></h1>
+        <p class="game-tagline">拉开弹弓看虚线，松手啪地飞出去！轻点空中释放闪电冲刺、分身三连击与超级大爆炸！</p>
+      </header>
+
+      <main class="home-main slingshot-home-main">
+        <div class="card slingshot-home-card">
+          <div class="slingshot-bird-showcase">
+            <div class="slingshot-bird-pill"><span>🐦</span><strong>小红豆</strong><small>撞击小能手</small></div>
+            <div class="slingshot-bird-pill"><span>⚡</span><strong>闪电黄</strong><small>空中加速冲</small></div>
+            <div class="slingshot-bird-pill"><span>❄️</span><strong>分身蓝</strong><small>一变三碎冰</small></div>
+            <div class="slingshot-bird-pill"><span>💥</span><strong>爆爆黑</strong><small>超级大爆炸</small></div>
+          </div>
+
+          <div id="slingshot-home-progress" class="slingshot-progress-pill">🐦 已通关 0/30 · ⭐ 0/90</div>
+
+          <div class="mode-buttons">
+            <button id="btn-slingshot-start" class="btn btn-hero slingshot-cta-btn" type="button">
+              <span class="btn-icon">🎯</span>
+              <span class="btn-text">
+                <strong>开始弹弓闯关（30 关五大风景）</strong>
+                <small>阳光青草坡 · 蔚蓝海风湾 · 樱花糖果镇 · 冰雪水晶谷 · 黄金落日城堡</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="home-actions-row">
+            <button id="btn-slingshot-open-levels" class="btn btn-secondary" type="button">🗺️ 选择关卡</button>
+            <button id="btn-slingshot-back-hub" class="btn btn-ghost" type="button">🎮 返回游戏乐园</button>
+          </div>
+
+          <div class="parent-bar">
+            <label class="toggle-label" for="toggle-slingshot-unlock">
+              <input type="checkbox" id="toggle-slingshot-unlock" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">家长模式：解锁全部 30 关</span>
+            </label>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================= 弹弓小鸟大冒险：主画布 ================= -->
+    <section id="screen-slingshot-game" class="screen" aria-label="弹弓小鸟大冒险游戏">
+      <header class="game-topbar slingshot-topbar">
+        <div class="topbar-left">
+          <button id="btn-slingshot-home" class="btn btn-icon-pill" type="button" title="返回主页" aria-label="返回主页">🏠</button>
+          <button id="btn-slingshot-levels-in-game" class="btn btn-icon-pill" type="button" title="选择关卡" aria-label="选择关卡">🗺️</button>
+          <div class="level-badge slingshot-level-badge" id="slingshot-hud-level">第 1/30 关</div>
+        </div>
+
+        <div class="slingshot-hud-center">
+          <div id="slingshot-hud-pigs" class="hud-chip slingshot-hud-num">🐷 1/1</div>
+          <div id="slingshot-hud-score" class="hud-chip slingshot-hud-num">🏆 0</div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="btn-slingshot-hint" class="btn btn-pill btn-sm" type="button" title="金色瞄准提示">💡 提示</button>
+          <button id="btn-slingshot-restart" class="btn btn-icon-pill" type="button" title="重玩本关" aria-label="重玩本关">🔄</button>
+          <button id="btn-slingshot-mute" class="btn btn-icon-pill" type="button" title="声音开关" aria-label="声音">🔊</button>
+          <button id="btn-slingshot-skip" class="btn btn-icon-pill" type="button" title="跳过本关" aria-label="跳过本关">⏭️</button>
+        </div>
+      </header>
+
+      <div class="slingshot-tip-strip">
+        <span id="slingshot-hud-tip">向后拉动弹弓瞄准，松手啪地发射！</span>
+      </div>
+
+      <div class="slingshot-stage">
+        <canvas id="slingshot-canvas" class="slingshot-canvas"></canvas>
+      </div>
+    </section>
+
+    <!-- ================= 弹弓小鸟大冒险：选关弹窗 ================= -->
+    <div id="modal-slingshot-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="slingshot-levels-title">
+      <div class="modal-card modal-card--guide sketch-levels-modal">
+        <div class="modal-emoji">🐦</div>
+        <h3 id="slingshot-levels-title" class="modal-title">弹弓小鸟闯关地图（30 关）</h3>
+        <div id="slingshot-levels-chapters" class="sketch-levels-chapters"></div>
+        <div class="modal-actions">
+          <button id="btn-slingshot-levels-close" class="btn btn-pill" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 弹弓小鸟大冒险：过关弹窗 ================= -->
+    <div id="modal-slingshot-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="slingshot-result-title">
+      <div class="modal-card modal-card--victory">
+        <div class="victory-stars" id="slingshot-result-stars">⭐⭐⭐</div>
+        <h3 id="slingshot-result-title" class="modal-title">太棒啦！</h3>
+        <p id="slingshot-result-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-slingshot-result-replay" class="btn btn-secondary" type="button">🔄 再玩一次</button>
+          <button id="btn-slingshot-result-levels" class="btn btn-secondary" type="button">🗺️ 选关</button>
+          <button id="btn-slingshot-result-next" class="btn btn-hero slingshot-cta-btn modal-ok-btn" type="button">🐦 下一关</button>
         </div>
       </div>
     </div>

@@ -11,6 +11,8 @@ import { SketchRenderer } from './sketchRenderer.js';
 import { SketchAudio } from './sketchAudio.js';
 import { VoiceGuide } from '../audio/voiceGuide.js';
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 function defaultSketchSave() {
   return {
     unlockedLevel: 1,
@@ -157,12 +159,17 @@ export class SketchController {
     }
   }
 
+  syncGlobalAudio() {
+    this._syncSettings();
+  }
+
   _syncSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.audio.setMuted(this.saveData.muted);
     this.voice.setMuted(this.saveData.muted);
     if (typeof document === 'undefined') return;
     const muteBtn = document.getElementById('btn-sketch-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔊';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔊';
     const parentToggle = document.getElementById('toggle-sketch-unlock');
     if (parentToggle) parentToggle.checked = !!this.saveData.parentUnlock;
   }
@@ -547,7 +554,12 @@ export class SketchController {
       this._openLevelsModal();
     });
     document.getElementById('btn-sketch-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettings();
     });

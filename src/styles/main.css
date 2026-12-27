@@ -4712,3 +4712,334 @@ body {
     font-size: 15px;
   }
 }
+
+/* ==================== 全局声音与音乐控制 ==================== */
+.global-audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(14, 165, 233, 0.45);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0c4a6e;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+@media (hover: hover) {
+  .global-audio-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(14, 165, 233, 0.22);
+  }
+}
+
+.global-audio-pill--muted {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.global-audio-pill--sfx-only {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.global-audio-modal {
+  max-width: 440px;
+}
+
+.global-audio-status {
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.global-audio-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.global-preset-btn {
+  padding: 9px 6px;
+  font-size: 13px;
+  font-weight: 800;
+  justify-content: center;
+}
+
+.global-preset-btn--active {
+  background: #0284c7;
+  color: #fff;
+  border-color: #0284c7;
+}
+
+.global-audio-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+/* ==================== 弹弓小鸟大冒险 ==================== */
+.hub-card--slingshot {
+  background: #fffdf7;
+  border-color: #fed7aa;
+  box-shadow: 0 10px 28px rgba(234, 88, 12, 0.1);
+}
+
+.hub-badge--slingshot {
+  background: #ea580c;
+}
+
+.hub-cta--slingshot {
+  background: #ea580c;
+  box-shadow: 0 4px 0 #9a3412;
+}
+
+#screen-slingshot-home {
+  width: 100%;
+  align-items: center;
+  position: relative;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 58%, #bbf7d0 100%);
+}
+
+.slingshot-home-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 82% 18%, rgba(254, 240, 138, 0.6) 0%, rgba(254, 240, 138, 0) 32%);
+}
+
+.slingshot-title-pill {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0c4a6e;
+  border: 1px solid #bae6fd;
+}
+
+.slingshot-home-title {
+  color: #0f172a;
+}
+
+.slingshot-home-main {
+  position: relative;
+  z-index: 1;
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
+}
+
+.slingshot-home-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #fde68a;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.12);
+  text-align: center;
+}
+
+.slingshot-bird-showcase {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.slingshot-bird-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #1e293b;
+}
+
+.slingshot-bird-pill span {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.slingshot-bird-pill strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.slingshot-bird-pill small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.slingshot-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.slingshot-cta-btn {
+  background: #ea580c;
+  color: #fff;
+  box-shadow: 0 5px 0 #9a3412;
+}
+
+#screen-slingshot-game {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  display: flex;
+  flex-direction: column;
+  background: #38bdf8;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#screen-slingshot-game:not(.screen--active) {
+  display: none;
+}
+
+.slingshot-topbar {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #e2e8f0;
+  gap: 8px;
+}
+
+.slingshot-level-badge {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.slingshot-hud-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slingshot-hud-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.slingshot-tip-strip {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  background: rgba(255, 251, 235, 0.96);
+  border-bottom: 1px solid #fde68a;
+  color: #78350f;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.slingshot-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+.slingshot-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.slingshot-canvas:active {
+  cursor: grabbing;
+}
+
+.slingshot-chapter-block {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fffaf5;
+  border: 1px solid #fed7aa;
+}
+
+.slingshot-chapter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: #0f172a;
+}
+
+.slingshot-chapter-head span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.slingshot-levels-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.slingshot-level-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slingshot-level-num {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.slingshot-level-stars {
+  font-size: 10px;
+}
+
+@media (max-width: 680px) {
+  .slingshot-bird-showcase {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .slingshot-levels-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .slingshot-topbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+  }
+  .slingshot-tip-strip {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .global-audio-presets {
+    grid-template-columns: 1fr;
+  }
+}

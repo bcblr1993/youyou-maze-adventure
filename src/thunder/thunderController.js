@@ -13,6 +13,8 @@ import { ThunderEngine } from './thunderEngine.js';
 import { ThunderRenderer, drawFighterPreview } from './thunderRenderer.js';
 import { ThunderAudio } from './thunderAudio.js';
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class ThunderController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -109,11 +111,23 @@ export class ThunderController {
     }
   }
 
+  syncGlobalAudio() {
+    this._syncAudioSettings();
+    if (this.active && this.screen === 'thunder-game' && !this.engine.state?.paused) {
+      if (globalAudioSettings.isMusicAllowed() && !this.saveData.muted) {
+        this.audio.startBgm();
+      } else {
+        this.audio.stopBgm();
+      }
+    }
+  }
+
   _syncAudioSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.audio.setMuted(this.saveData.muted);
     this.audio.setBgmEnabled(this.saveData.bgmEnabled);
     const muteBtn = document.getElementById('btn-thunder-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔊';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔊';
   }
 
   _renderHome() {
@@ -267,10 +281,15 @@ export class ThunderController {
     });
 
     document.getElementById('btn-thunder-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncAudioSettings();
-      if (!this.saveData.muted && this.active && this.screen === 'thunder-game' && !this.engine.state?.paused) {
+      if (!this.saveData.muted && globalAudioSettings.isMusicAllowed() && this.active && this.screen === 'thunder-game' && !this.engine.state?.paused) {
         this.audio.startBgm();
       }
     });

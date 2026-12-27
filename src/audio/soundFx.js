@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 /**
  * 温暖原声绘本风音效系统（木琴 / 钢片琴 / 竖琴 / 柔和气泡，无刺耳锯齿与方波）
  */
@@ -7,9 +9,23 @@ export class SoundFX {
     this.master = null;
     this.sfxBus = null;
     this.muted = false;
+    this._unsubGlobal = globalAudioSettings.subscribe(() => {
+      this._applyMasterGain();
+    });
+  }
+
+  _isMuted() {
+    return this.muted || !globalAudioSettings.isSoundAllowed();
+  }
+
+  _applyMasterGain() {
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this._isMuted() ? 0 : 0.85, this.ctx.currentTime, 0.02);
+    }
   }
 
   unlock() {
+    if (this._isMuted()) return null;
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -21,7 +37,7 @@ export class SoundFX {
       compressor.ratio.setValueAtTime(3.5, this.ctx.currentTime);
 
       this.master = this.ctx.createGain();
-      this.master.gain.setValueAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime);
+      this.master.gain.setValueAtTime(this._isMuted() ? 0 : 0.85, this.ctx.currentTime);
 
       // 温暖低通滤波 + 柔和回声空间，去掉刺耳高频毛刺
       const warmFilter = this.ctx.createBiquadFilter();
@@ -58,13 +74,11 @@ export class SoundFX {
 
   setMuted(muted) {
     this.muted = !!muted;
-    if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.02);
-    }
+    this._applyMasterGain();
   }
 
   _playTone({ freq = 440, endFreq = null, type = 'sine', duration = 0.16, gain = 0.28, delay = 0, harmonic = 0.2 }) {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     this.unlock();
     if (!this.ctx || !this.sfxBus) return;
 
@@ -106,7 +120,7 @@ export class SoundFX {
   }
 
   _playSoftNoise({ duration = 0.25, gain = 0.18, centerFreq = 900, q = 1.1, delay = 0 }) {
-    if (this.muted) return;
+    if (this._isMuted()) return;
     this.unlock();
     if (!this.ctx || !this.sfxBus) return;
 

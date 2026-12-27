@@ -17,6 +17,8 @@ function defaultDetectiveSave() {
   };
 }
 
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 export class DetectiveController {
   constructor({ onBackToHub = null } = {}) {
     this.onBackToHub = onBackToHub;
@@ -115,10 +117,15 @@ export class DetectiveController {
     }
   }
 
+  syncGlobalAudio() {
+    this._syncSettings();
+  }
+
   _syncSettings() {
+    const effectiveMuted = this.saveData.muted || !globalAudioSettings.isSoundAllowed();
     this.audio.setMuted(this.saveData.muted);
     const muteBtn = document.getElementById('btn-detective-mute');
-    if (muteBtn) muteBtn.textContent = this.saveData.muted ? '🔇' : '🔊';
+    if (muteBtn) muteBtn.textContent = effectiveMuted ? '🔇' : '🔊';
 
     const autoRead = this.saveData.autoReadQuestion !== false;
     const autoReadEl = document.getElementById('toggle-detective-auto-read');
@@ -229,10 +236,15 @@ export class DetectiveController {
     });
 
     document.getElementById('btn-detective-mute')?.addEventListener('click', () => {
-      this.saveData.muted = !this.saveData.muted;
+      if (!globalAudioSettings.isSoundAllowed()) {
+        this.saveData.muted = false;
+        globalAudioSettings.setSoundEnabled(true);
+      } else {
+        this.saveData.muted = !this.saveData.muted;
+      }
       this._save();
       this._syncSettings();
-      if (!this.saveData.muted && this.saveData.autoReadQuestion !== false) {
+      if (!this.saveData.muted && globalAudioSettings.isSoundAllowed() && this.saveData.autoReadQuestion !== false) {
         this.audio.unlock();
         const snap = this.engine.getSnapshot();
         if (snap) this.audio.speak(snap.currentCase.questionSpeech, { priority: true });

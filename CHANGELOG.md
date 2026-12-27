@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [6.0.0] - 2026-12-27
+
+### Added
+- **全新儿童向丝滑物理弹弓游戏《弹弓小鸟大冒险 · 萌鸟拆堡大作战》（`/?game=slingshot`）上线乐园**：
+  - 一拖一拽丝滑弹弓蓄力与抛物线瞄准虚线、金色提示弧线、轻点空中释放技能、弹性皮筋回弹与满屏粒子/冲击波/彩带庆祝（[slingshotEngine.js](src/slingshot/slingshotEngine.js)、[slingshotRenderer.js](src/slingshot/slingshotRenderer.js)、[slingshotController.js](src/slingshot/slingshotController.js)）；
+  - 四大萌鸟：`小红豆`、`闪电黄`（空中加速冲刺）、`分身蓝`（一变三碎冰）、`爆爆黑`（超级爆炸 + 撞后自动引爆）；
+  - **5 大梦幻风景章节 30 个原创关卡**（阳光青草坡、蔚蓝海风湾、樱花糖果镇、冰雪水晶谷、黄金落日城堡），全部通过静止稳定性与真实 `matter-js` 物理通关自动化测试（[slingshotConfig.js](src/slingshot/slingshotConfig.js)、[slingshot.test.js](tests/slingshot.test.js)）。
+- **全局声音与背景音乐总开关（全平台 9 款游戏实时生效）**：
+  - 新增 [audioSettings.js](src/core/audioSettings.js) 持久化总控中心，在大厅顶部新增 `声音与音乐` 快捷入口与设置弹窗，支持 `全部开启` / `只要音效` / `全部静音` 一键切换，覆盖全部 9 款游戏的音效、语音朗读、护眼语音提醒与背景音乐（[audioSettings.test.js](tests/audioSettings.test.js)）。
+  - 同步更新 iOS / iPadOS 原生离线包版本号至 `6.0.0`（Build `4`）。
+
 ## [5.10.0] - 2026-12-27
 
 ### Added

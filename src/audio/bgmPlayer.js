@@ -1,3 +1,5 @@
+import { globalAudioSettings } from '../core/audioSettings.js';
+
 /**
  * 采样级前瞻调度器的柔和木琴/卡林巴童话伴奏
  */
@@ -28,22 +30,31 @@ export class BgmPlayer {
     this.nextNoteTime = 0;
     this.timerId = null;
     this.bgmBus = null;
+    this._unsubGlobal = globalAudioSettings.subscribe(() => {
+      if (!this._canPlay()) {
+        this.stop();
+      }
+    });
+  }
+
+  _canPlay() {
+    return this.enabled && !this.muted && globalAudioSettings.isMusicAllowed();
   }
 
   setEnabled(enabled) {
     this.enabled = !!enabled;
-    if (!this.enabled) {
+    if (!this._canPlay()) {
       this.stop();
-    } else if (!this.muted) {
+    } else {
       this.start();
     }
   }
 
   setMuted(muted) {
     this.muted = !!muted;
-    if (this.muted) {
+    if (!this._canPlay()) {
       this.stop();
-    } else if (this.enabled) {
+    } else {
       this.start();
     }
   }
@@ -62,7 +73,7 @@ export class BgmPlayer {
   }
 
   start() {
-    if (!this.enabled || this.muted || this.playing || typeof window === 'undefined') return;
+    if (!this._canPlay() || this.playing || typeof window === 'undefined') return;
     const ctx = this._ensureBus();
     if (!ctx) return;
     this.playing = true;
@@ -79,7 +90,10 @@ export class BgmPlayer {
   }
 
   _tick() {
-    if (!this.playing || !this.enabled || this.muted) return;
+    if (!this.playing || !this._canPlay()) {
+      this.stop();
+      return;
+    }
     const ctx = this.sfx.ctx;
     if (ctx && ctx.state === 'running' && this.bgmBus) {
       while (this.nextNoteTime < ctx.currentTime + 0.25) {
