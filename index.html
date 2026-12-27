@@ -52,11 +52,11 @@
           <div class="hub-badge hub-badge--detective">🔍 3–6岁绘本推理</div>
           <div class="hub-emoji">🔍🐾</div>
           <h2 class="hub-card-title">佑佑小侦探 · 谁是小调皮？</h2>
-          <p class="hub-card-desc">暖系水彩绘本纯观察破案！不给线索剧透，拖动放大镜看细节、听小动物不在场证明，24 关阶梯推理挑战眼力！</p>
+          <p class="hub-card-desc">暖系水彩绘本纯观察破案！不给线索剧透，拖动放大镜看细节、点「💬 听证词」先盘问再指认，42 关阶梯推理挑战眼力！</p>
           <div class="hub-tags">
             <span>🔎 放大镜纯观察推理</span>
-            <span>🗣️ 读题语音可开关</span>
-            <span>🎨 24关四大水彩章节</span>
+            <span>💬 先听证词不扣星</span>
+            <span>🎨 42关七大水彩章节</span>
           </div>
           <span class="hub-cta hub-cta--detective">🔍 开启小侦探破案</span>
         </button>
@@ -114,10 +114,10 @@
         </button>
 
         <button id="btn-hub-maze" class="hub-card hub-card--maze" type="button">
-          <div class="hub-badge hub-badge--maze">48 关大冒险</div>
+          <div class="hub-badge hub-badge--maze">64 关大冒险</div>
           <div class="hub-emoji">🌋🧪</div>
           <h2 class="hub-card-title">调皮迷宫救爸爸</h2>
-          <p class="hub-card-desc">手机看完整全图！48关12大梦幻场景，主打星星手枪与超级电钻大闯关，支持双设备扫码联机！</p>
+          <p class="hub-card-desc">手机看完整全图！64关16大梦幻场景，主打星星手枪与超级电钻大闯关，支持双设备扫码联机！</p>
           <div class="hub-tags">
             <span>🧪 紫魔药/金钥匙</span>
             <span>🔫⚡ 手枪电钻合体</span>
@@ -211,7 +211,7 @@
             <label class="toggle-label" for="toggle-parent-unlock">
               <input type="checkbox" id="toggle-parent-unlock" />
               <span class="toggle-slider"></span>
-              <span class="toggle-text">家长模式：解锁全部 48 关大冒险</span>
+              <span class="toggle-text">家长模式：解锁全部 64 关大冒险</span>
             </label>
             <button id="btn-reset-progress" class="btn btn-text-only" type="button" title="清除本地闯关记录">重置记录</button>
           </div>
@@ -1245,21 +1245,21 @@
         <div class="card detective-home-card">
           <div class="detective-mascot-hero">
             <img src="./assets/detective/mascot-youyou.jpg" alt="佑佑小侦探" class="detective-mascot-hero-img" />
-            <div id="detective-home-rank" class="detective-rank-pill">🔎 见习小侦探 · 已破 0/24 案 · ⭐ 0/72</div>
+            <div id="detective-home-rank" class="detective-rank-pill">🔎 见习小侦探 · 已破 0/42 案 · ⭐ 0/126</div>
           </div>
 
           <div class="mode-buttons">
             <button id="btn-detective-start" class="btn btn-hero detective-cta-btn" type="button">
               <span class="btn-icon">🔍</span>
               <span class="btn-text">
-                <strong>开始绘本探案（24 关趣味推理）</strong>
-                <small>四大绘本章节 · 24 关水彩推理 · 难度层层升级</small>
+                <strong>开始绘本探案（42 关趣味推理）</strong>
+                <small>7 大绘本章节 · 42 关水彩推理 · 难度层层升级</small>
               </span>
             </button>
           </div>
 
           <div class="home-actions-row">
-            <button id="btn-detective-open-levels" class="btn btn-secondary" type="button">📖 24案绘本档案册</button>
+            <button id="btn-detective-open-levels" class="btn btn-secondary" type="button">📖 42案绘本档案册</button>
             <button id="btn-detective-back-hub" class="btn btn-ghost" type="button">🎮 返回游戏乐园</button>
           </div>
 
@@ -1272,7 +1272,7 @@
             <label class="toggle-label" for="toggle-detective-unlock">
               <input type="checkbox" id="toggle-detective-unlock" />
               <span class="toggle-slider"></span>
-              <span class="toggle-text">家长模式：解锁全部 24 个探案绘本关卡</span>
+              <span class="toggle-text">家长模式：解锁全部 42 个探案绘本关卡</span>
             </label>
           </div>
         </div>
@@ -1285,7 +1285,7 @@
         <div class="topbar-left">
           <button id="btn-detective-home" class="btn btn-icon-pill" type="button" title="返回侦探主页" aria-label="返回侦探主页">🏠</button>
           <button id="btn-detective-levels-in-game" class="btn btn-icon-pill" type="button" title="绘本档案册" aria-label="绘本档案册">📖</button>
-          <div class="level-badge detective-level-badge" id="detective-hud-level">第 1/24 案</div>
+          <div class="level-badge detective-level-badge" id="detective-hud-level">第 1/42 案</div>
           <span class="detective-diff-badge detective-diff-badge--1" id="detective-hud-diff">⭐ 入门</span>
         </div>
         <div class="topbar-controls">
@@ -1313,7 +1313,7 @@
           <div id="detective-scene-box" class="detective-scene-box">
             <img id="detective-scene-img" class="detective-scene-img" src="" alt="案发现场" draggable="false" />
             <div id="detective-loupe" class="detective-loupe hidden" aria-hidden="true"></div>
-            <div id="detective-loupe-tip" class="detective-loupe-tip">🔎 按住拖动放大镜看细节，直接点下方小调皮破案</div>
+            <div id="detective-loupe-tip" class="detective-loupe-tip">🔎 拖动放大镜看细节 · 点「💬 听证词」先盘问 · 点头像指认</div>
             <div id="detective-solved-stamp" class="detective-stamp hidden" aria-hidden="true">已破案 ✓</div>
           </div>
         </div>
@@ -1327,7 +1327,7 @@
     <div id="modal-detective-levels" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detective-levels-title">
       <div class="modal-card modal-card--guide detective-levels-modal">
         <div class="modal-emoji">📖</div>
-        <h3 id="detective-levels-title" class="modal-title">佑佑侦探档案册（24 案）</h3>
+        <h3 id="detective-levels-title" class="modal-title">佑佑侦探档案册（42 案）</h3>
         <div id="detective-levels-chapters" class="detective-levels-chapters"></div>
         <div class="modal-actions">
           <button id="btn-detective-levels-close" class="btn btn-pill" type="button">关闭</button>

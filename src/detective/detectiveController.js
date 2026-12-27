@@ -158,7 +158,7 @@ export class DetectiveController {
             : `开始绘本探案（${DETECTIVE_CASES.length} 关趣味推理）`;
       }
       if (smallEl) {
-        smallEl.textContent = `四大绘本章节 · ${DETECTIVE_CASES.length} 关水彩推理 · 难度层层升级`;
+        smallEl.textContent = `${DETECTIVE_CHAPTERS.length} 大绘本章节 · ${DETECTIVE_CASES.length} 关水彩推理 · 难度层层升级`;
       }
     }
 
@@ -458,6 +458,20 @@ export class DetectiveController {
     this._renderCaseState();
   }
 
+  _handleAskSuspect(suspectId) {
+    this.audio.unlock();
+    const res = this.engine.questionSuspect(suspectId);
+    if (!res) return;
+    this.audio.playPageFlip();
+    this.activeSpeech = {
+      suspectId: res.suspect.id,
+      text: res.testimonySpeech,
+      tone: 'testimony'
+    };
+    this.audio.speak(res.testimonySpeech, { priority: true });
+    this._renderSuspects();
+  }
+
   _handleSuspectClick(suspectId) {
     this.audio.unlock();
     const res = this.engine.chooseSuspect(suspectId);
@@ -611,10 +625,11 @@ export class DetectiveController {
       grid.innerHTML = '';
       this._renderedSuspectCaseId = c.id;
       for (const suspect of c.suspects) {
-        const card = document.createElement('button');
-        card.type = 'button';
+        const card = document.createElement('div');
         card.className = 'detective-suspect-card';
         card.dataset.suspectId = suspect.id;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
 
         const portrait = document.createElement('div');
         portrait.className = 'detective-suspect-portrait';
@@ -629,9 +644,26 @@ export class DetectiveController {
         nameEl.className = 'detective-suspect-name';
         nameEl.textContent = suspect.name;
 
+        const askBtn = document.createElement('button');
+        askBtn.type = 'button';
+        askBtn.className = 'detective-ask-btn';
+        askBtn.textContent = '💬 听证词';
+        askBtn.setAttribute('aria-label', `听${suspect.name}的证词`);
+        askBtn.addEventListener('click', (e) => {
+          e?.stopPropagation?.();
+          this._handleAskSuspect(suspect.id);
+        });
+
         card.appendChild(portrait);
         card.appendChild(nameEl);
+        card.appendChild(askBtn);
         card.addEventListener('click', () => this._handleSuspectClick(suspect.id));
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault?.();
+            this._handleSuspectClick(suspect.id);
+          }
+        });
         grid.appendChild(card);
       }
     }
@@ -684,7 +716,9 @@ export class DetectiveController {
         const expectedClass =
           speech.tone === 'confess'
             ? 'detective-speech-bubble detective-speech-bubble--confess'
-            : 'detective-speech-bubble';
+            : speech.tone === 'testimony'
+              ? 'detective-speech-bubble detective-speech-bubble--testimony'
+              : 'detective-speech-bubble';
         if (
           !existingBubble ||
           existingBubble.textContent !== speech.text ||

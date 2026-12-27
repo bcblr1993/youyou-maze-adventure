@@ -30,6 +30,24 @@ export const DETECTIVE_CHAPTERS = [
     title: '第四章：神探高阶大挑战',
     subtitle: '第 19–24 案 · ⭐⭐⭐ 烧脑双特征排除',
     badge: '👑 烧脑篇'
+  },
+  {
+    id: 'science',
+    title: '第五章：奇妙科学小侦探',
+    subtitle: '第 25–30 案 · ⭐⭐ 科学常识与趣味推理',
+    badge: '🔬 科学篇'
+  },
+  {
+    id: 'fantasy',
+    title: '第六章：奇幻秘境大神探',
+    subtitle: '第 31–36 案 · ⭐⭐⭐ 脑洞推理与言行矛盾',
+    badge: '🎩 奇幻篇'
+  },
+  {
+    id: 'world',
+    title: '第七章：环游世界传奇案',
+    subtitle: '第 37–42 案 · ⭐⭐⭐ 环球奇遇与终极推理',
+    badge: '🌍 环球篇'
   }
 ];
 
@@ -38,7 +56,10 @@ export const DETECTIVE_RANKS = [
   { minSolved: 6, icon: '🐾', title: '放大镜达人' },
   { minSolved: 12, icon: '✨', title: '观察小能手' },
   { minSolved: 18, icon: '🏅', title: '小镇智多星' },
-  { minSolved: 24, icon: '👑', title: '超级大神探' }
+  { minSolved: 24, icon: '👑', title: '超级大神探' },
+  { minSolved: 30, icon: '🌟', title: '传奇名侦探' },
+  { minSolved: 36, icon: '🏆', title: '奇幻大侦探' },
+  { minSolved: 42, icon: '🌌', title: '宇宙级神探' }
 ];
 
 export const DETECTIVE_CASES = [
@@ -91,6 +112,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c01-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '呃……我只是路过客厅看风景，手背在后面怎么啦？',
         confessSpeech: '嘻嘻……我想画画不小心碰倒了颜料罐，手掌和鼻尖都沾上蓝颜料啦！'
       },
       {
@@ -169,6 +191,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c02-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '厨房台子那么高，我这么矮怎么可能够得到呢？哼！',
         confessSpeech: '呜……草莓蛋糕太香啦！我踩着小木凳上去偷吃了一口，嘴角忘擦干净了！'
       },
       {
@@ -223,6 +246,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c03-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我刚才一直在沙发上打瞌睡，脚上凉凉的肯定只是开空调啦！',
         confessSpeech: '哈欠……我玩泡泡玩得太开心，逃跑时把另一只红星星拖鞋忘在卫生间啦！'
       },
       {
@@ -308,6 +332,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c04-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我刚洗完澡出来头发还湿漉漉的呢，绝对不是在唱歌！',
         confessSpeech: '哈哈被认出来啦！我最喜欢用长鼻子喷泡泡一边唱歌一边洗澡了！'
       }
     ],
@@ -353,6 +378,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c05-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '嘘，别看窗帘下面呀，我正认真吹口哨看天花板呢！',
         confessSpeech: '嘘……我一转身大尾巴不小心扫倒了积木，想躲在窗帘后结果尾巴太蓬松藏不住！'
       },
       {
@@ -431,6 +457,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c06-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '衣柜里又黑又窄，谁会躲在黄毯子下面偷吃呀？反正不是我！',
         confessSpeech: '嘿嘿！我本想躲进衣柜偷吃小饼干，结果长耳朵和白毛球尾巴全露出来啦！'
       },
       {
@@ -485,6 +512,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c07-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '叽叽……我一直在树上唱歌，才没有往脚底下藏什么泥巴呢！',
         confessSpeech: '对不起……我停在花盆边学唱歌不小心把它蹬倒了，小爪子全踩进泥土里啦！'
       },
       {
@@ -579,6 +607,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c08-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '啊？黑板最上面贴着金星星吗？我、我只是顺手拿了几张贴纸而已！',
         confessSpeech: '哈哈！我伸长脖子轻轻一贴就够到天花板啦，看我手里还有剩下的星星贴纸呢！'
       }
     ],
@@ -633,6 +662,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c09-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '蓝莓甜甜圈？我只是闻了闻香味，头发好像有点歪了……',
         confessSpeech: '呜……蓝莓甜甜圈太诱人了，我嘴角爪子全沾了紫果酱，连发卡也掉了一只！'
       },
       {
@@ -711,6 +741,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c10-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '嗷呜！我最怕小幽灵啦，我才不会披着白床单吓人呢！',
         confessSpeech: '嘻嘻……我本来想吓大家一跳，结果绿尾巴、绿雨靴和彩虹糖全被你看穿啦！'
       },
       {
@@ -756,6 +787,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c11-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我刚才早早关灯睡觉啦，帐篷里透出来的暖光可能是萤火虫哦！',
         confessSpeech: '嘘……外面的星星太漂亮了，我点着小马灯躲在帐篷里看绘本，被影子出卖啦！'
       },
       {
@@ -850,6 +882,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c12-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '阿嚏！今天脖子有点冷、一只手也冻凉了，但雪人真不是我堆的！',
         confessSpeech: '汪呜！我怕雪人冷把红白围巾送给它，滚雪球时又弄丢了一只橙手套，被大侦探发现啦！'
       }
     ],
@@ -896,6 +929,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c13-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '哞……我走路可轻巧了，脚底沾的黄黄的东西一定是阳光吧！',
         confessSpeech: '哞……我本来想闻闻郁金香，没留神踩翻了花束，小蹄子上全沾满黄花粉和花瓣啦！'
       },
       {
@@ -974,6 +1008,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c14-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我只在窗户边练嗓子，根本没碰钢琴，就是脖子好像空空的……',
         confessSpeech: '叽叽！我站在琴键上唱高音太兴奋了，掉了几根蓝黄羽毛，连红波点领结也忘在琴凳上啦！'
       },
       {
@@ -1052,6 +1087,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c15-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '哎呀我头顶凉飕飕的，一定是刚才风太大把什么吹走啦！',
         confessSpeech: '呜……我穿了水手服却把水手帽忘在车把上了，嘴角和胸口也全沾上了绿抹茶！'
       },
       {
@@ -1130,6 +1166,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c16-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '眯眯眼看你……我好像看不太清，不过我才没躲在书架后面呢！',
         confessSpeech: '哼哼……这本图画书太有趣啦，我忘了戴红框眼镜躲在书架后看书，结果粉卷尾巴露出来咯！'
       }
     ],
@@ -1184,6 +1221,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c17-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '（唔唔）我腮帮子鼓鼓的是因为刚才吹气球，不是藏了东西哦！',
         confessSpeech: '唔……（鼓着腮帮）盒子里的花生太香了，我手里还拿着金丝带，脚边全是花生壳，被发现啦！'
       },
       {
@@ -1226,6 +1264,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c18-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '呱呱！沙滩上好热呀，我一直在水里游泳没去过野餐垫哦！',
         confessSpeech: '呱呱……大西瓜又甜又凉快，我嘴角还粘着红西瓜汁和黑瓜籽，沙地上的绿蹼脚印也是我留下的！'
       },
       {
@@ -1292,6 +1331,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c19-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我刚才一直在甜品店门口排队，袜子少了一只是洗衣机吃掉的！',
         confessSpeech: '汪呜……光顾着吃紫马卡龙粘了满嘴紫碎屑，急着逃跑还弄丢了一只绿波点袜子！'
       },
       {
@@ -1350,6 +1390,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c20-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '衣服下摆破了个洞？那是新款透气时尚！闪粉是星星自己飞来的！',
         confessSpeech: '嘻嘻……我想用金闪粉做星星望远镜，结果红白格子马甲被三脚架挂破了一角，爪子全亮晶晶啦！'
       }
     ],
@@ -1376,6 +1417,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c21-s1.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '哎呀我只穿了一只靴子透气，背上的小碎花是春风吹过来的嘛！',
         confessSpeech: '对不起……花瓣掉在我小刺上，我一紧张跑开把一只红雨靴忘在黑泥巴里了！'
       },
       {
@@ -1434,6 +1476,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c22-s2.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '砖墙上的小鲸鱼真可爱！不过我只是帮老师收了一下粉笔盒哦！',
         confessSpeech: '嘿嘿！我觉得红砖墙空空的，就用蓝色粉笔画小鲸鱼、黄色粉笔画星星，两只手全沾色啦！'
       },
       {
@@ -1492,6 +1535,7 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c23-s3.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我的外套本来就喜欢少一颗扣子呀，红苹果是在果园外面买的！',
         confessSpeech: '呜……我爬梯子摘红苹果时，外套最下面那颗金纽扣刮掉在石头旁边啦！'
       },
       {
@@ -1550,9 +1594,928 @@ export const DETECTIVE_CASES = [
         image: './assets/detective/c24-s4.jpg',
         isCulprit: true,
         alibiSpeech: '',
+        testimonySpeech: '我口袋里装的只是小点心，别往里瞄呀，手上的颜色是我新做的手套！',
         confessSpeech: '哈哈终极考验被你破案啦！星星拼图正藏在我背带裤口袋里，手上的绿颜料也不小心碰翻啦！'
       }
     ],
     revealSummary: '城堡拼图缺的是五角星形状，桌上打翻的是翠绿颜料——只有口袋装着黄星星拼图、手和脸沾着绿颜料的小熊猫才是终极小调皮！'
+  },
+  {
+    id: 'c25',
+    caseNumber: 25,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '神奇的绿脚印',
+    sceneImage: './assets/detective/c25-scene.jpg',
+    questionParts: [
+      { text: '画室', tone: 'place' },
+      { text: '里，蓝黄颜料' },
+      { text: '混出了', tone: 'action' },
+      { text: '谁的脚印？' }
+    ],
+    questionSpeech: '第二十五案！科学小挑战！画室地上只打翻了蓝色和黄色两罐颜料，它们混在一起变成了什么颜色？快找出踩到中间水洼的小调皮！',
+    suspects: [
+      {
+        id: 'c25-s1',
+        name: '小白兔',
+        image: './assets/detective/c25-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我只踩到了左边的纯蓝色颜料，小爪子上一点绿色都没有哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c25-s2',
+        name: '小橘猫',
+        image: './assets/detective/c25-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '奇怪呀，地上明明没有绿色颜料罐，怎么会有绿脚印呢？反正不是我！',
+        confessSpeech: '喵呜……原来蓝色加黄色会变成亮绿色！我从中间走过去，把绿脚印印了一地啦！'
+      },
+      {
+        id: 'c25-s3',
+        name: '小棕熊',
+        image: './assets/detective/c25-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的小熊掌只沾到了纯黄色的颜料，没踩进中间混色的地方呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c25-s4',
+        name: '小企鹅',
+        image: './assets/detective/c25-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我画的是红太阳，脚掌上沾的是大红色颜料，和蓝黄混色没关系哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '科学小知识：蓝色 + 黄色 = 绿色！只有爪子沾着鲜亮绿色颜料的小橘猫踩过了蓝黄交汇处！'
+  },
+  {
+    id: 'c26',
+    caseNumber: 26,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '满屋飞的静电气球',
+    sceneImage: './assets/detective/c26-scene.jpg',
+    questionParts: [
+      { text: '客厅', tone: 'place' },
+      { text: '里，是谁把气球' },
+      { text: '擦出静电', tone: 'action' },
+      { text: '吸满墙？' }
+    ],
+    questionSpeech: '第二十六案！客厅的彩色气球全都自己吸到墙壁和天花板上啦！用放大镜看看谁的毛毛炸开、还有气球粘在头上？',
+    suspects: [
+      {
+        id: 'c26-s1',
+        name: '小企鹅',
+        image: './assets/detective/c26-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的羽毛滑溜溜的、领结整整齐齐，一点静电都没有摩擦出来哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c26-s2',
+        name: '小乌龟',
+        image: './assets/detective/c26-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的脑袋光光绿绿的，连一根乱翘的头发都没有，气球粘不住呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c26-s3',
+        name: '小青蛙',
+        image: './assets/detective/c26-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我一直在吹派对小喇叭呢，身上光滑干爽，没有静电火花！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c26-s4',
+        name: '小绵羊',
+        image: './assets/detective/c26-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '咩咩……今天发型有点蓬松只是睡醒没梳头，头上红红的应该不是气球吧？',
+        confessSpeech: '哈哈被看穿啦！我拿气球蹭羊毛好玩，结果产生静电把气球吸满屋，还粘在我爆炸头上啦！'
+      }
+    ],
+    revealSummary: '摩擦羊毛会产生静电吸住气球！头发炸成蒲公英、头上还粘着小红气球的小绵羊就是小调皮！'
+  },
+  {
+    id: 'c27',
+    caseNumber: 27,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '没碰断的蜘蛛网',
+    sceneImage: './assets/detective/c27-scene.jpg',
+    questionParts: [
+      { text: '储藏室', tone: 'place' },
+      { text: '门框完好，是谁' },
+      { text: '钻进去', tone: 'action' },
+      { text: '偷吃饼干？' }
+    ],
+    questionSpeech: '第二十七案！储藏室门框中间的蜘蛛网一根都没断，里面的黄油饼干却被偷吃啦！想想看，谁能从底下的矮缝隙钻过去？',
+    suspects: [
+      {
+        id: 'c27-s1',
+        name: '小刺猬',
+        image: './assets/detective/c27-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '我这么小个子，跑起来快着呢，才没注意门上有什么蜘蛛网！',
+        confessSpeech: '唔……（嚼饼干）我个子矮矮的直接从蜘蛛网底下钻进去拿了黄油饼干，没碰断网也被你猜中啦！'
+      },
+      {
+        id: 'c27-s2',
+        name: '长颈鹿',
+        image: './assets/detective/c27-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我脖子这么长，如果走进门框，蜘蛛网肯定早就挂到我脸上啦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c27-s3',
+        name: '大棕熊',
+        image: './assets/detective/c27-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我个子又高又胖，连低头都钻不过那张完整的蜘蛛网哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c27-s4',
+        name: '小梅花鹿',
+        image: './assets/detective/c27-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我头顶着高高的鹿角，要是钻进去肯定把蜘蛛网挑破啦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '蜘蛛网横在门框中上部且完好无损，只有个子矮小的小刺猬能从底部钻入，而且他手里正拿着黄油饼干！'
+  },
+  {
+    id: 'c28',
+    caseNumber: 28,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '神秘的大门牙印',
+    sceneImage: './assets/detective/c28-scene.jpg',
+    questionParts: [
+      { text: '野餐桌', tone: 'place' },
+      { text: '上的苹果，被谁用' },
+      { text: '大门牙', tone: 'action' },
+      { text: '啃了一口？' }
+    ],
+    questionSpeech: '第二十八案！放大镜照照野餐桌上的大红苹果，缺口里留着什么样的牙齿印？快找出对应的动物特征！',
+    suspects: [
+      {
+        id: 'c28-s1',
+        name: '小黄鸭',
+        image: './assets/detective/c28-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的嘴巴是扁扁圆圆的鸭嘴，一颗牙齿都没有，咬不出方形牙印哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c28-s2',
+        name: '小老虎',
+        image: './assets/detective/c28-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '你看我的嘴，都是尖尖三角形的小獠牙，不是平平宽宽的大门牙呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c28-s3',
+        name: '小河狸',
+        image: './assets/detective/c28-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '嘻嘻，我手里只是捡了片好看的树叶，可别光盯着我的大门牙笑呀！',
+        confessSpeech: '哈哈被发现了！我平时爱啃木头，门牙又宽又平，忍不住咬了大红苹果一口，牙印太明显啦！'
+      },
+      {
+        id: 'c28-s4',
+        name: '小猫头鹰',
+        image: './assets/detective/c28-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我是小鸟嘴巴弯弯尖尖的，没有门牙，根本咬不出两道方牙印！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '红苹果缺口上并排的两道宽大方牙印，正是拥有标志性扁平大门牙的小河狸留下的！'
+  },
+  {
+    id: 'c29',
+    caseNumber: 29,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '冰沙与暖手宝',
+    sceneImage: './assets/detective/c29-scene.jpg',
+    questionParts: [
+      { text: '冬日木屋', tone: 'place' },
+      { text: '里，是谁偷喝了' },
+      { text: '蓝莓冰沙', tone: 'action' },
+      { text: '冻到发抖？' }
+    ],
+    questionSpeech: '第二十九案！下雪天里，木屋桌上滚烫的热可可一口没动，旁边的蓝莓冰沙却被喝光了！快看看谁冻得直哆嗦！',
+    suspects: [
+      {
+        id: 'c29-s1',
+        name: '小棕熊',
+        image: './assets/detective/c29-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我一直在捧着冒热气的热茶暖手呢，脸颊红扑扑暖烘烘的！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c29-s2',
+        name: '小狐狸',
+        image: './assets/detective/c29-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '阿、阿嚏！我只是觉得窗外风有点大……绝对没喝冰凉凉的蓝莓冰沙！',
+        confessSpeech: '嘶……冰沙太好吃了一口喝光，结果冻得我直打哆嗦，连舌头和嘴角都染成亮蓝色啦！'
+      },
+      {
+        id: 'c29-s3',
+        name: '小熊猫',
+        image: './assets/detective/c29-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我穿着厚毛衣抱着粉色暖手宝呢，一点都不冷，嘴巴干干净净！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c29-s4',
+        name: '小白兔',
+        image: './assets/detective/c29-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我正吃着热乎乎的烤红薯，身上暖洋洋的，才没碰冷冰冰的冰沙呢！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '喝了冰冷蓝莓冰沙会身体发冷、舌头变蓝——只有冻得直打哆嗦、吐出蓝舌头的小狐狸偷喝了冰沙！'
+  },
+  {
+    id: 'c30',
+    caseNumber: 30,
+    chapterId: 'science',
+    difficulty: 2,
+    title: '悄悄修好秋千的小英雄',
+    sceneImage: './assets/detective/c30-scene.jpg',
+    questionParts: [
+      { text: '公园秋千', tone: 'place' },
+      { text: '是谁做好事' },
+      { text: '悄悄修好', tone: 'action' },
+      { text: '了？' }
+    ],
+    questionSpeech: '第三十案暖心大揭秘！这次不是抓小调皮哦！公园的破秋千被谁悄悄缠上荧光绿胶带修好了？找出这位神秘小英雄吧！',
+    suspects: [
+      {
+        id: 'c30-s1',
+        name: '小灰兔',
+        image: './assets/detective/c30-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我刚才一直在给小雏菊浇水呢，没有带工具也没有绿色条纹胶带哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c30-s2',
+        name: '小花猫',
+        image: './assets/detective/c30-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我一直在草坪上跳粉色跳绳，不会修木头秋千呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c30-s3',
+        name: '小黄狗',
+        image: './assets/detective/c30-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我只带着彩色飞盘在跑来跑去玩，没有绿色修补胶带呢！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c30-s4',
+        name: '小浣熊',
+        image: './assets/detective/c30-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '咦？秋千已经修结实啦？太好了，大家都能开心荡秋千咯！（把口袋捂紧）',
+        confessSpeech: '嘿嘿不用谢！我怕大家摔跤就悄悄修好了，没想到工具腰带和手腕上的荧光绿胶带露馅啦！'
+      }
+    ],
+    revealSummary: '原来做好事不留名的小英雄是小浣熊！他腰带口袋里的荧光绿条纹胶带和手腕残条，与秋千上的修补处一模一样！'
+  },
+  {
+    id: 'c31',
+    caseNumber: 31,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '恐龙博物馆的夜光贴纸',
+    sceneImage: './assets/detective/c31-scene.jpg',
+    questionParts: [
+      { text: '恐龙博物馆', tone: 'place' },
+      { text: '里，是谁拿走了' },
+      { text: '月亮和火箭', tone: 'action' },
+      { text: '夜光贴纸？' }
+    ],
+    questionSpeech: '第三十一案！恐龙博物馆的夜光贴纸背胶上少了两个形状！用放大镜仔细看看，到底是谁把那两张贴纸全贴在身上了？',
+    suspects: [
+      {
+        id: 'c31-s1',
+        name: '小柴犬',
+        image: './assets/detective/c31-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '汪呜，博物馆里好暗呀，我脸颊和帽子上亮闪闪的只是……只是反光啦！',
+        confessSpeech: '嘻嘻……夜光月亮和火箭贴纸太酷啦，我忍不住贴在脸颊和探险帽上，结果天一黑就发光露馅啦！'
+      },
+      {
+        id: 'c31-s2',
+        name: '小白兔',
+        image: './assets/detective/c31-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我耳朵上虽然有月亮贴纸，但背心上贴的是粉红爱心，没有火箭贴纸哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c31-s3',
+        name: '小棕熊',
+        image: './assets/detective/c31-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我身上贴的是火箭和黄太阳贴纸，少掉的弯弯月亮贴纸不在我这儿呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c31-s4',
+        name: '小企鹅',
+        image: './assets/detective/c31-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我只戴着干净的博物馆小胸章，一张发光贴纸都没有拿呢！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '背胶上正好缺了弯月亮和火箭两张形状，只有脸上贴着弯月亮、帽子贴着火箭的小柴犬完全匹配！'
+  },
+  {
+    id: 'c32',
+    caseNumber: 32,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '太空舱失踪的星星饼干',
+    sceneImage: './assets/detective/c32-scene.jpg',
+    questionParts: [
+      { text: '太空舱', tone: 'place' },
+      { text: '里，是谁偷吃了' },
+      { text: '星星饼干', tone: 'action' },
+      { text: '还撞掉了天线球？' }
+    ],
+    questionSpeech: '第三十二案！失重太空舱里飘着星星饼干渣和一颗蓝弹簧球，舷窗玻璃上还印着神秘鼻子印！快找出小宇航员里的贪吃鬼！',
+    suspects: [
+      {
+        id: 'c32-s1',
+        name: '小白猫',
+        image: './assets/detective/c32-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的头箍上两颗蓝色弹簧球都好好的，脸上也干干净净的哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c32-s2',
+        name: '小狐狸',
+        image: './assets/detective/c32-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我掉了一颗蓝弹簧球，但我的鼻子尖尖长长的，玻璃上的圆圆猪鼻子印可不是我！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c32-s3',
+        name: '小粉猪',
+        image: './assets/detective/c32-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '哼哼……太空里飘来飘去太晕了，头顶少了什么零件我都没发现！',
+        confessSpeech: '呜……星星饼干飘到嘴边太香啦，我凑窗边偷看星星还印下了圆鼻子印，弹簧球也飞掉咯！'
+      },
+      {
+        id: 'c32-s4',
+        name: '小棕熊',
+        image: './assets/detective/c32-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我戴的是完好无损的红色弹簧球头箍，不是蓝色的哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小粉猪同时符合「掉了一颗蓝色弹簧球」「圆圆双孔猪鼻子印」和「嘴角星星饼干渣」三大铁证！'
+  },
+  {
+    id: 'c33',
+    caseNumber: 33,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '海底水族馆的水洼倒影',
+    sceneImage: './assets/detective/c33-scene.jpg',
+    questionParts: [
+      { text: '水族馆', tone: 'place' },
+      { text: '水洼倒影里的' },
+      { text: '小丑鱼帽', tone: 'action' },
+      { text: '是谁落下的？' }
+    ],
+    questionSpeech: '第三十三案！海底隧道地上的水洼映出了上面挂着的帽子倒影，旁边还掉了一条紫贝壳手链！仔细观察是谁少了这两样东西？',
+    suspects: [
+      {
+        id: 'c33-s1',
+        name: '小水獭',
+        image: './assets/detective/c33-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '我刚在看大海龟呢，头顶凉凉的、手腕空空的，只是……只是喜欢透透气！',
+        confessSpeech: '嘿嘿！我凑近水洼学小鱼吐泡泡，结果把橙色小丑鱼帽和紫贝壳手链都忘在隧道里啦！'
+      },
+      {
+        id: 'c33-s2',
+        name: '小企鹅',
+        image: './assets/detective/c33-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的橙色小丑鱼帽好好戴在头上呢，一只也没有丢哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c33-s3',
+        name: '小海豹',
+        image: './assets/detective/c33-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '你看我两只手腕上都戴着紫贝壳手链，两条都在，没有少掉呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c33-s4',
+        name: '小青蛙',
+        image: './assets/detective/c33-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我戴着自己的绿色蛙眼帽拍照呢，可不是橙色小丑鱼帽！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '水洼倒影揭示了橙色小丑鱼帽，地上还有紫贝壳手链——光着头、戴着配套紫贝壳项链却光着手腕的小水獭就是失主！'
+  },
+  {
+    id: 'c34',
+    caseNumber: 34,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '蒸汽小火车的“漏嘴乘客”',
+    sceneImage: './assets/detective/c34-scene.jpg',
+    questionParts: [
+      { text: '小火车', tone: 'place' },
+      { text: '上，是谁打翻' },
+      { text: '蓝莓汁', tone: 'action' },
+      { text: '又在说假话？' }
+    ],
+    questionSpeech: '第三十四案！先点「听证词」听听乘客怎么说！窗外正飘着大雪，桌上打翻了深紫蓝莓汁，还有一张三角孔车票！谁露馅了？',
+    suspects: [
+      {
+        id: 'c34-s1',
+        name: '小白兔',
+        image: './assets/detective/c34-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我拿的是圆孔车票，毛衣干干净净，一点蓝莓汁都没溅到哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c34-s2',
+        name: '小考拉',
+        image: './assets/detective/c34-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '哈！我一路上都在海边晒太阳呢，外面的大雪跟我没关系，袖子紫紫的才不是蓝莓汁！',
+        confessSpeech: '呜……我戴着墨镜不小心说漏嘴啦！其实我坐着三角孔车票车厢，还把蓝莓汁打翻在袖子上咯！'
+      },
+      {
+        id: 'c34-s3',
+        name: '小棕熊',
+        image: './assets/detective/c34-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我也是三角孔车票，但我一直在啃脆苹果，背心干干净净没有蓝莓汁！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c34-s4',
+        name: '小橘猫',
+        image: './assets/detective/c34-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我溅到的是亮橙色橙汁，车票还是星星孔的，和桌上完全不一样！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小考拉不仅撒谎说“在海边晒太阳”（窗外正下雪），袖子还沾着紫蓝莓汁、手里拿着三角孔车票，彻底露馅！'
+  },
+  {
+    id: 'c35',
+    caseNumber: 35,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '魔法厨房的喷火蛋糕',
+    sceneImage: './assets/detective/c35-scene.jpg',
+    questionParts: [
+      { text: '魔法厨房', tone: 'place' },
+      { text: '里，是谁加错了' },
+      { text: '柠檬和辣椒', tone: 'action' },
+      { text: '？' }
+    ],
+    questionSpeech: '第三十五案！蛋糕竟然咕噜咕噜喷出小火苗啦！仔细看看碗旁边掉着什么奇怪调料，谁的围裙口袋藏着它们？',
+    suspects: [
+      {
+        id: 'c35-s1',
+        name: '小绵羊',
+        image: './assets/detective/c35-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我严格按照食谱准备了红草莓和绿薄荷，小脸干干净净哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c35-s2',
+        name: '小狐狸',
+        image: './assets/detective/c35-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我口袋里虽然有黄柠檬，但我没有拿红辣椒，脸上也没有被熏黑呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c35-s3',
+        name: '小恐龙',
+        image: './assets/detective/c35-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '咳咳！蛋糕喷火肯定是因为烤箱太热情了，我脸上黑黑的只是时尚腮红！',
+        confessSpeech: '嗷呜对不起！我把红辣椒当成红草莓、黄柠檬当成奶油加进去啦，结果把自己的脸也熏黑咯！'
+      },
+      {
+        id: 'c35-s4',
+        name: '小花猫',
+        image: './assets/detective/c35-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我只是凑太近闻香味鼻尖沾了点灰，口袋里装的是樱桃和裱花袋呢！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小恐龙脸上沾着黑烟灰，围裙口袋同时装着黄柠檬和红辣椒，完美还原“喷火蛋糕”现场！'
+  },
+  {
+    id: 'c36',
+    caseNumber: 36,
+    chapterId: 'fantasy',
+    difficulty: 3,
+    title: '童话树屋的秘密大派对',
+    sceneImage: './assets/detective/c36-scene.jpg',
+    questionParts: [
+      { text: '童话树屋', tone: 'place' },
+      { text: '里，是谁在' },
+      { text: '偷偷准备', tone: 'action' },
+      { text: '惊喜大派对？' }
+    ],
+    questionSpeech: '第三十六案三特征终极考验！看看彩旗按规律缺了什么颜色？蜡笔盒少了哪支？木地板上又是谁的泥脚印？',
+    suspects: [
+      {
+        id: 'c36-s1',
+        name: '小灰兔',
+        image: './assets/detective/c36-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我手里拿的是紫蜡笔，但彩旗是红色的，而且我的小兔脚白白净净哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c36-s2',
+        name: '小狐狸',
+        image: './assets/detective/c36-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我拿了蓝彩旗和泥脚印，但我拿着的是绿蜡笔，不是盒子里缺的紫蜡笔呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c36-s3',
+        name: '小黄鸭',
+        image: './assets/detective/c36-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我拿着紫蜡笔和蓝彩旗，但我的脚掌是扁扁鸭蹼，踩不出圆熊掌印！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c36-s4',
+        name: '小熊猫',
+        image: './assets/detective/c36-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '嘿嘿保密保密！我只是偷偷画了一张贺卡……别看我口袋里的蓝三角旗呀！',
+        confessSpeech: '惊喜大揭秘！我想给所有好朋友开树屋派对，拿了紫蜡笔、补上蓝彩旗，还留下了圆熊泥脚印！'
+      }
+    ],
+    revealSummary: '彩旗按「红-黄-蓝」缺蓝色、蜡笔盒缺紫色、地板上是圆熊掌泥印——只有小熊猫集齐全部三大特征！'
+  },
+  {
+    id: 'c37',
+    caseNumber: 37,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '极地冰屋的彩虹围巾',
+    sceneImage: './assets/detective/c37-scene.jpg',
+    questionParts: [
+      { text: '极地冰屋', tone: 'place' },
+      { text: '外，是谁滑雪' },
+      { text: '滑丢了', tone: 'action' },
+      { text: '毛球和雪镜？' }
+    ],
+    questionSpeech: '第三十七案环游世界第一站！北极极光下的冰屋滑道上掉了黄色毛线球和橙色护目镜！是谁把这两样东西全丢啦？',
+    suspects: [
+      {
+        id: 'c37-s1',
+        name: '小北极熊',
+        image: './assets/detective/c37-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的彩虹围巾两颗黄毛球都在呢，头上戴的也是蓝色雪镜哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c37-s2',
+        name: '小企鹅',
+        image: './assets/detective/c37-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '阿嚏！滑雪滑太快风好大呀，我围巾少了个毛球怎么自己都不知道？',
+        confessSpeech: '嘿嘿滑冰滑得太开心，彩虹围巾的黄毛球掉了，橙色护目镜也忘在冰块上啦！'
+      },
+      {
+        id: 'c37-s3',
+        name: '小雪豹',
+        image: './assets/detective/c37-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我围巾少了一颗球，但我戴的是纯绿色围巾，不是彩虹围巾哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c37-s4',
+        name: '小海豹',
+        image: './assets/detective/c37-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的彩虹围巾确实少了个毛球，但橙色护目镜好好戴在我头上呢！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小企鹅戴着少了一颗黄毛球的彩虹围巾，而且额头光光的没有橙色护目镜，双特征精准锁定！'
+  },
+  {
+    id: 'c38',
+    caseNumber: 38,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '热气球嘉年华的飞走地图',
+    sceneImage: './assets/detective/c38-scene.jpg',
+    questionParts: [
+      { text: '热气球', tone: 'place' },
+      { text: '篮筐里，是谁落下了' },
+      { text: '缺角地图', tone: 'action' },
+      { text: '和橡果壳？' }
+    ],
+    questionSpeech: '第三十八案！热气球竹篮里留着一角撕破的金色地图、红星星望远镜断绳和棕色橡果壳！快找齐三项特征的主人！',
+    suspects: [
+      {
+        id: 'c38-s1',
+        name: '小猫头鹰',
+        image: './assets/detective/c38-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的地图四个角完完整整，手里拿的也是普通双筒望远镜哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c38-s2',
+        name: '小狐狸',
+        image: './assets/detective/c38-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我拿的是蓝月亮望远镜和甜葡萄，没有橡果壳，也不是红星星望远镜！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c38-s3',
+        name: '小松鼠',
+        image: './assets/detective/c38-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '唔……在天上看云朵太激动了，尾巴上粘的东西肯定是小树叶吧！',
+        confessSpeech: '嘻嘻我坐热气球啃橡果太兴奋，把地图撕掉一角、红星望远镜绳也扯断在篮筐里啦！'
+      },
+      {
+        id: 'c38-s4',
+        name: '小棕熊',
+        image: './assets/detective/c38-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我的红星望远镜挂绳好好的，手里拿的是蜂蜜三明治，没有带地图哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小松鼠同时拥有缺角金色地图、断绳红星望远镜，蓬松尾巴上还沾着棕色橡果壳！'
+  },
+  {
+    id: 'c39',
+    caseNumber: 39,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '樱花茶屋的抹茶大福',
+    sceneImage: './assets/detective/c39-scene.jpg',
+    questionParts: [
+      { text: '樱花茶屋', tone: 'place' },
+      { text: '里，是谁偷咬了' },
+      { text: '抹茶大福', tone: 'action' },
+      { text: '还掉了发卡？' }
+    ],
+    questionSpeech: '第三十九案！樱花树下的矮桌上，裹着白米粉的抹茶大福被咬了一口，旁边还掉了一朵粉色樱花发卡！是谁呀？',
+    suspects: [
+      {
+        id: 'c39-s1',
+        name: '小三花猫',
+        image: './assets/detective/c39-s1.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '喵……今天樱花风真大呀，我胡子上白白的肯定不是大福糯米粉！',
+        confessSpeech: '喵呜对不起！抹茶大福软乎乎太好吃了，胡子沾满白米粉，连右耳朵的樱花发卡也掉啦！'
+      },
+      {
+        id: 'c39-s2',
+        name: '小柴犬',
+        image: './assets/detective/c39-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我鼻尖沾了白面粉，但我戴的是蓝色发带，没有粉樱花发卡哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c39-s3',
+        name: '小白兔',
+        image: './assets/detective/c39-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我两边耳朵上的两朵樱花发卡都戴得好好的，胡子也干净极了！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c39-s4',
+        name: '小熊猫',
+        image: './assets/detective/c39-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我嘴角沾的是棕色巧克力碎，不是白白的糯米粉哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小三花猫胡子和鼻尖沾着白糯米粉，而且头顶刚好少了一朵粉色樱花发卡，双证吻合！'
+  },
+  {
+    id: 'c40',
+    caseNumber: 40,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '金字塔探险的太阳徽章',
+    sceneImage: './assets/detective/c40-scene.jpg',
+    questionParts: [
+      { text: '金字塔', tone: 'place' },
+      { text: '庭院里，是谁带走了' },
+      { text: '太阳徽章', tone: 'action' },
+      { text: '还拖了尾巴印？' }
+    ],
+    questionSpeech: '第四十案！古老金字塔石台上少了一枚金色太阳徽章，沙地上留着一道又宽又长的拖尾巴痕迹！是谁拿走的？',
+    suspects: [
+      {
+        id: 'c40-s1',
+        name: '小骆驼',
+        image: './assets/detective/c40-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我背包上别的是银色月亮徽章，我的小尾巴短短的拖不出宽尾巴印！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c40-s2',
+        name: '小梅花鹿',
+        image: './assets/detective/c40-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我拿着一枚金色太阳贴徽章，但我的尾巴又小又短，根本拖不出沙沟呀！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c40-s3',
+        name: '小狐狸',
+        image: './assets/detective/c40-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我背包上是蓝色星星徽章，爪子上没有金色沙子，也没有太阳徽章！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c40-s4',
+        name: '小鳄鱼',
+        image: './assets/detective/c40-s4.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '呃……我口袋里金光闪闪的是小饼干，尾巴沾沙子只是顺路扫地！',
+        confessSpeech: '哈哈被大侦探看穿啦！我想借太阳徽章拍张探险照，结果又粗又长的大尾巴把沙地拖出印记啦！'
+      }
+    ],
+    revealSummary: '小鳄鱼胸前口袋露出了金色太阳徽章，又粗又长的绿色鳞片尾巴上沾满金黄沙子，与沙地拖尾痕完全一致！'
+  },
+  {
+    id: 'c41',
+    caseNumber: 41,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '珊瑚沉船的珍珠宝箱',
+    sceneImage: './assets/detective/c41-scene.jpg',
+    questionParts: [
+      { text: '珊瑚宝箱', tone: 'place' },
+      { text: '里，是谁拿了' },
+      { text: '粉珍珠', tone: 'action' },
+      { text: '还蹭了紫墨水？' }
+    ],
+    questionSpeech: '第四十一案！海底珍珠宝箱里的粉红珍珠少了一颗，锁扣旁边还溅了一大滩紫色墨汁！是谁潜水太调皮啦？',
+    suspects: [
+      {
+        id: 'c41-s1',
+        name: '小水獭',
+        image: './assets/detective/c41-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我脚蹼沾了紫墨水，但我捡到的是一枚大金币，不是粉红珍珠哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c41-s2',
+        name: '小河狸',
+        image: './assets/detective/c41-s2.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '咕噜咕噜……海底章鱼喷墨真好玩，我手里闪粉光的只是贝壳糖果啦！',
+        confessSpeech: '呜……我打开宝箱惊动了小章鱼被喷了一身紫墨水，那颗亮晶晶的粉珍珠我马上放回去！'
+      },
+      {
+        id: 'c41-s3',
+        name: '小青蛙',
+        image: './assets/detective/c41-s3.jpg',
+        isCulprit: false,
+        alibiSpeech: '我确实拿着一颗粉珍珠，但我的亮黄泳衣干干净净，一点紫墨水都没有！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c41-s4',
+        name: '小企鹅',
+        image: './assets/detective/c41-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '我一直在和海藻玩耍，既没有粉珍珠也没有紫墨水哦！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小河狸同时符合「手持亮晶晶粉珍珠」和「背心与脸颊溅满紫墨水」，精准破案！'
+  },
+  {
+    id: 'c42',
+    caseNumber: 42,
+    chapterId: 'world',
+    difficulty: 3,
+    title: '星空马戏团的终极大魔术',
+    sceneImage: './assets/detective/c42-scene.jpg',
+    questionParts: [
+      { text: '星空马戏团', tone: 'place' },
+      { text: '里，是谁藏起' },
+      { text: '三大道具', tone: 'action' },
+      { text: '准备压轴魔术？' }
+    ],
+    questionSpeech: '第四十二案大结局终极考验！魔法帽少了红星星胸针、魔术箱勾住了彩虹丝巾、舞台上洒满金星星亮片！谁是压轴大魔术师？',
+    suspects: [
+      {
+        id: 'c42-s1',
+        name: '小棕熊',
+        image: './assets/detective/c42-s1.jpg',
+        isCulprit: false,
+        alibiSpeech: '我有红星胸针和金亮片，但我拿的是纯蓝色丝巾，不是彩虹丝巾哦！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c42-s2',
+        name: '小橘猫',
+        image: './assets/detective/c42-s2.jpg',
+        isCulprit: false,
+        alibiSpeech: '我拿了彩虹丝巾也沾了金亮片，但我戴的是黄色弯月亮胸针，不是红星星！',
+        confessSpeech: ''
+      },
+      {
+        id: 'c42-s3',
+        name: '小白兔',
+        image: './assets/detective/c42-s3.jpg',
+        isCulprit: true,
+        alibiSpeech: '',
+        testimonySpeech: '叮叮当当！压轴魔术马上开场啦，猜猜神奇大兔子把宝贝藏在哪里？',
+        confessSpeech: '哇！恭喜你通关全部 42 案荣登「宇宙级神探」！红星胸针、彩虹丝巾和金星星亮片全都在我这里，为你变一场大烟花吧！'
+      },
+      {
+        id: 'c42-s4',
+        name: '小柴犬',
+        image: './assets/detective/c42-s4.jpg',
+        isCulprit: false,
+        alibiSpeech: '虽然我有红星胸针和彩虹丝巾，但我的皮鞋和毛毛干干净净，一粒金亮片都没有！',
+        confessSpeech: ''
+      }
+    ],
+    revealSummary: '小白兔集齐「红星星胸针」「彩虹魔术丝巾」与「金色星星亮片」三大终极证据，圆满解锁宇宙级神探！'
   }
 ];

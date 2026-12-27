@@ -1,0 +1,11 @@
+{
+  "appId": "xin.baizhiedu.youyougames",
+  "appName": "佑佑游戏乐园",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#dff4ff",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  }
+}

@@ -70,6 +70,21 @@ export class DetectiveEngine {
     };
   }
 
+  questionSuspect(suspectId) {
+    if (!this.state) return null;
+    const suspect = this.state.currentCase.suspects.find((s) => s.id === suspectId);
+    if (!suspect) return null;
+    const testimonySpeech =
+      this.state.solved && suspect.isCulprit
+        ? suspect.confessSpeech
+        : suspect.testimonySpeech || suspect.alibiSpeech || '我才不是小调皮呢，你仔细看看我的样子吧！';
+    return {
+      suspect,
+      testimonySpeech,
+      alreadyEliminated: this.state.eliminatedSuspectIds.includes(suspectId)
+    };
+  }
+
   requestHint() {
     if (!this.state || this.state.solved) return null;
     this.state.hintCount += 1;

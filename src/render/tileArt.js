@@ -230,6 +230,36 @@ export const THEME_PALETTES = {
     wallSide: '#581c87',
     wallHighlight: '#e9d5ff',
     wallOutline: '#3b0764'
+  },
+  bamboo: {
+    floorA: '#f0fdf4',
+    floorB: '#dcfce7',
+    floorSpeck: '#86efac',
+    wallTopA: '#4ade80',
+    wallTopB: '#16a34a',
+    wallSide: '#14532d',
+    wallHighlight: '#bbf7d0',
+    wallOutline: '#052e16'
+  },
+  cloud: {
+    floorA: '#f0f9ff',
+    floorB: '#e0f2fe',
+    floorSpeck: '#93c5fd',
+    wallTopA: '#7dd3fc',
+    wallTopB: '#38bdf8',
+    wallSide: '#0369a1',
+    wallHighlight: '#ffffff',
+    wallOutline: '#0c4a6e'
+  },
+  aurora: {
+    floorA: '#ecfeff',
+    floorB: '#e0e7ff',
+    floorSpeck: '#67e8f9',
+    wallTopA: '#2dd4bf',
+    wallTopB: '#6366f1',
+    wallSide: '#312e81',
+    wallHighlight: '#a5f3fc',
+    wallOutline: '#1e1b4b'
   }
 };
 
@@ -285,6 +315,23 @@ export function drawFloorDetail(ctx, x, y, ts, r, c, theme, palette) {
       ctx.lineTo(x + ts * 0.65, y + ts * 0.7);
       ctx.closePath();
       ctx.fill();
+    } else if (theme === 'bamboo') {
+      ctx.fillStyle = n > 0.8 ? '#22c55e' : '#15803d';
+      ctx.beginPath();
+      ctx.ellipse(x + ts * 0.32, y + ts * 0.68, ts * 0.068, ts * 0.026, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x + ts * 0.42, y + ts * 0.72, ts * 0.056, ts * 0.022, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === 'cloud') {
+      ctx.fillStyle = n > 0.83 ? '#fef08a' : 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(x + ts * 0.68, y + ts * 0.68, ts * 0.048, 0, Math.PI * 2);
+      ctx.arc(x + ts * 0.74, y + ts * 0.7, ts * 0.036, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === 'aurora') {
+      ctx.fillStyle = n > 0.84 ? '#2dd4bf' : '#818cf8';
+      drawStarShape(ctx, x + ts * 0.68, y + ts * 0.68, ts * 0.052, ts * 0.024, 4, 0.3);
     } else {
       ctx.beginPath();
       ctx.ellipse(x + ts * 0.7, y + ts * 0.74, ts * 0.065, ts * 0.04, 0.25, 0, Math.PI * 2);
@@ -622,6 +669,48 @@ export function drawConnectedWall(ctx, state, r, c, x, y, ts, palette, theme, ti
       ctx.lineTo(cx, cy + ts * 0.02);
       ctx.closePath();
       ctx.fill();
+    }
+  } else if (theme === 'bamboo') {
+    // 翠绿竹节与竹叶
+    ctx.strokeStyle = 'rgba(20, 83, 45, 0.42)';
+    ctx.lineWidth = Math.max(1.2, ts * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(x + ts * 0.18, y + ts * 0.36);
+    ctx.lineTo(x + ts * 0.82, y + ts * 0.36);
+    ctx.moveTo(x + ts * 0.18, y + ts * 0.64);
+    ctx.lineTo(x + ts * 0.82, y + ts * 0.64);
+    ctx.stroke();
+    if (seed > 0.58) {
+      ctx.fillStyle = '#bbf7d0';
+      ctx.beginPath();
+      ctx.ellipse(cx - ts * 0.12, cy - ts * 0.1, ts * 0.13, ts * 0.048, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + ts * 0.12, cy - ts * 0.08, ts * 0.11, ts * 0.042, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (theme === 'cloud') {
+    // 蓬松白云波浪与金星
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+    ctx.beginPath();
+    ctx.arc(cx - ts * 0.14, cy + ts * 0.04, ts * 0.13, 0, Math.PI * 2);
+    ctx.arc(cx, cy - ts * 0.06, ts * 0.16, 0, Math.PI * 2);
+    ctx.arc(cx + ts * 0.15, cy + ts * 0.04, ts * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    if (seed > 0.72) {
+      ctx.fillStyle = '#fde047';
+      drawStarShape(ctx, cx, cy - ts * 0.05, ts * 0.09, ts * 0.04, 4, 0.15);
+    }
+  } else if (theme === 'aurora') {
+    // 极光流带与星芒
+    ctx.strokeStyle = seed > 0.5 ? 'rgba(103, 232, 249, 0.55)' : 'rgba(196, 181, 253, 0.52)';
+    ctx.lineWidth = Math.max(2, ts * 0.08);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + ts * 0.16, y + ts * 0.62);
+    ctx.quadraticCurveTo(cx, y + ts * 0.24, x + ts * 0.84, y + ts * 0.46);
+    ctx.stroke();
+    if (seed > 0.65) {
+      ctx.fillStyle = '#fef08a';
+      drawStarShape(ctx, cx, cy - ts * 0.12, ts * 0.095, ts * 0.042, 4, 0);
     }
   }
 }

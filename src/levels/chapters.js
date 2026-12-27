@@ -181,11 +181,75 @@ export const CHAPTERS = [
     banner: 'starlight',
     islandColor: '#f3e8ff',
     accentColor: '#9333ea',
-    desc: '紫水晶与星辉闪耀的 48 关终极殿堂！父亲与宝宝携手通关赢得至高皇冠！',
+    desc: '紫水晶与星辉闪耀的水晶迷宫殿！父子携手通关迈向冰雪极地与星河神殿！',
     tutorial: {
       emoji: '💎🏆',
       title: '奇幻水晶总冠军殿堂！',
-      desc: '最后四座晶石大迷宫汇集了魔法药水、双开关、2秒传送门与超级电钻终极配合，冲向总冠军吧！'
+      desc: '四座晶石大迷宫汇集了魔法药水、双开关、2秒传送门与超级电钻配合，继续冲向全新冰雪岛吧！'
+    }
+  },
+  {
+    id: 13,
+    title: '第13章 · 冰雪极光极地岛',
+    shortTitle: '极地冰雪岛',
+    emoji: '❄️',
+    theme: 'ice',
+    banner: 'starlight',
+    islandColor: '#e0f2fe',
+    accentColor: '#0284c7',
+    desc: '晶莹剔透的极地冰川迷宫！跨越冰窟水洼，用超级电钻击碎冰封金刚岩！',
+    tutorial: {
+      emoji: '❄️🧊',
+      title: '冰雪极光极地岛开启！',
+      desc: '全新的冰雪蓝晶主题来啦！绕过尖刺开关、善用 2 秒传送门和双道具合体，带爸爸冲出极地冰堡！'
+    }
+  },
+  {
+    id: 14,
+    title: '第14章 · 熊猫竹林云雾谷',
+    shortTitle: '熊猫竹林谷',
+    emoji: '🎋',
+    theme: 'bamboo',
+    banner: 'garden',
+    islandColor: '#dcfce7',
+    accentColor: '#16a34a',
+    desc: '清风徐徐的翠绿竹林藏着层层机关与竹桥秘道，和爸爸一起钻破青石寻宝吧！',
+    tutorial: {
+      emoji: '🎋🐼',
+      title: '熊猫竹林云雾谷解锁！',
+      desc: '翠绿竹节墙后面藏着多条迂回秘道！先收齐三颗星升满星星手枪，再一举突破竹林怪兽阵！'
+    }
+  },
+  {
+    id: 15,
+    title: '第15章 · 天空彩虹云朵城',
+    shortTitle: '天空云朵城',
+    emoji: '☁️',
+    theme: 'cloud',
+    banner: 'starlight',
+    islandColor: '#e0f2fe',
+    accentColor: '#0ea5e9',
+    desc: '软绵绵的云朵浮岛漂浮在蓝天之上！穿梭彩虹传送门，收集星星解救云端爸爸！',
+    tutorial: {
+      emoji: '☁️🌈',
+      title: '天空彩虹云朵城启航！',
+      desc: '云端迷宫采用全新对称浮岛结构！先拿魔药浇灭浮空小火山，再合体超级电钻打通天桥！'
+    }
+  },
+  {
+    id: 16,
+    title: '第16章 · 星河极光终极神殿',
+    shortTitle: '极光神殿',
+    emoji: '🌌',
+    theme: 'aurora',
+    banner: 'volcano',
+    islandColor: '#e0e7ff',
+    accentColor: '#6366f1',
+    desc: '64 关宇宙极光终极大挑战！紫魔药、满级手枪、超级电钻与传送门完美合奏！',
+    tutorial: {
+      emoji: '🌌👑',
+      title: '星河极光终极神殿！',
+      desc: '最后四座极光圣殿凝聚了全部机关智慧！和爸爸默契协作拿下 64 关至高星河皇冠吧！'
     }
   }
 ];

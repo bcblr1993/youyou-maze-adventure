@@ -10,6 +10,7 @@ import { VoiceGuide } from '../audio/voiceGuide.js';
 import { MazeRenderer, drawCharacterPreview } from '../render/mazeRenderer.js';
 import { renderLevelMap } from './mapView.js';
 import { LanClient } from '../net/lanClient.js';
+import { isNativeAppRuntime, resolveShareJoinUrl } from '../net/runtimeConfig.js';
 
 export class AppController {
   constructor({ deferInitialScreen = false, onBackToHub = null } = {}) {
@@ -918,17 +919,11 @@ export class AppController {
     document.getElementById('lan-created-box').classList.remove('hidden');
     document.getElementById('lan-room-code').textContent = code;
 
-    const isLocalLoopback = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-    let joinUrl;
-    if (!isLocalLoopback) {
-      joinUrl = `${window.location.origin}/?game=maze&room=${code}`;
-    } else {
-      const info = await this.lan.fetchLanInfo();
-      const hostIp = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
-      const port = info?.port || window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
-      const portPart = port && port !== '80' && port !== '443' ? `:${port}` : '';
-      joinUrl = `${window.location.protocol}//${hostIp}${portPart}/?game=maze&room=${code}`;
-    }
+    const isLocalLoopback =
+      !isNativeAppRuntime() &&
+      ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+    const lanInfo = isLocalLoopback ? await this.lan.fetchLanInfo() : null;
+    const joinUrl = resolveShareJoinUrl({ game: 'maze', code, lanInfo });
     document.getElementById('lan-join-url').textContent = joinUrl;
 
     try {

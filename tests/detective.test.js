@@ -20,9 +20,9 @@ function resolvePublicAsset(relUrl) {
   return path.join(PUBLIC_DIR, clean);
 }
 
-test('all 24 detective cases, 4 chapters, and 121 asset files are valid, progressive, and balanced', () => {
-  assert.equal(DETECTIVE_CASES.length, 24);
-  assert.equal(DETECTIVE_CHAPTERS.length, 4);
+test('all 42 detective cases, 7 chapters, and 211 asset files are valid, progressive, and balanced', () => {
+  assert.equal(DETECTIVE_CASES.length, 42);
+  assert.equal(DETECTIVE_CHAPTERS.length, 7);
 
   const mascotPath = resolvePublicAsset('./assets/detective/mascot-youyou.jpg');
   assert.ok(fs.existsSync(mascotPath), 'Missing mascot-youyou.jpg');
@@ -30,7 +30,15 @@ test('all 24 detective cases, 4 chapters, and 121 asset files are valid, progres
 
   const ids = new Set();
   const culpritCounts = [0, 0, 0, 0];
-  const expectedDiffByChapter = { home: 1, outdoor: 2, town: 2, master: 3 };
+  const expectedDiffByChapter = {
+    home: 1,
+    outdoor: 2,
+    town: 2,
+    master: 3,
+    science: 2,
+    fantasy: 3,
+    world: 3
+  };
 
   for (let i = 0; i < DETECTIVE_CASES.length; i++) {
     const c = DETECTIVE_CASES[i];
@@ -61,14 +69,16 @@ test('all 24 detective cases, 4 chapters, and 121 asset files are valid, progres
       if (s.isCulprit) {
         culpritCounts[idx] += 1;
         assert.ok(s.confessSpeech.length > 5, `Culprit ${s.id} missing confessSpeech`);
+        assert.ok(s.testimonySpeech && s.testimonySpeech.length > 5, `Culprit ${s.id} missing testimonySpeech`);
       } else {
         assert.ok(s.alibiSpeech.length > 5, `Distractor ${s.id} missing alibiSpeech`);
       }
     });
   }
 
-  // Ensure culprit is evenly spread across all 4 positions (6 each across 24 cases)
-  assert.deepEqual(culpritCounts, [6, 6, 6, 6]);
+  // Ensure culprit is evenly spread across all 4 positions (10 or 11 each across 42 cases)
+  assert.equal(culpritCounts.reduce((a, b) => a + b, 0), 42);
+  assert.ok(Math.max(...culpritCounts) - Math.min(...culpritCounts) <= 1, `Unbalanced culpritCounts: ${culpritCounts}`);
 });
 
 test('DetectiveEngine pure observation flow: direct distractor hints, elimination, stars, and rank', () => {
@@ -112,12 +122,31 @@ test('DetectiveEngine pure observation flow: direct distractor hints, eliminatio
   const win3 = engine.chooseSuspect(c24Culprit.id);
   assert.equal(win3.stars, 3);
 
-  // Rank progression across 24 cases
+  // Questioning suspects on Case 34 & Case 42 never penalizes stars or eliminates anyone
+  for (const idx of [29, 33, 41]) {
+    engine.loadCase(idx);
+    const snap = engine.getSnapshot();
+    const innocent = snap.currentCase.suspects.find((s) => !s.isCulprit);
+    const culprit = snap.currentCase.suspects.find((s) => s.isCulprit);
+    const q1 = engine.questionSuspect(innocent.id);
+    const q2 = engine.questionSuspect(culprit.id);
+    assert.equal(q1.testimonySpeech, innocent.alibiSpeech);
+    assert.equal(q2.testimonySpeech, culprit.testimonySpeech);
+    assert.equal(engine.getSnapshot().wrongAttempts, 0);
+    assert.equal(engine.getSnapshot().eliminatedSuspectIds.length, 0);
+    assert.equal(engine.getSnapshot().solved, false);
+    assert.equal(engine.chooseSuspect(culprit.id).stars, 3);
+  }
+
+  // Rank progression across 42 cases
   assert.equal(getDetectiveRank(0).current.title, '见习小侦探');
   assert.equal(getDetectiveRank(6).current.title, '放大镜达人');
   assert.equal(getDetectiveRank(12).current.title, '观察小能手');
   assert.equal(getDetectiveRank(18).current.title, '小镇智多星');
   assert.equal(getDetectiveRank(24).current.title, '超级大神探');
+  assert.equal(getDetectiveRank(30).current.title, '传奇名侦探');
+  assert.equal(getDetectiveRank(36).current.title, '奇幻大侦探');
+  assert.equal(getDetectiveRank(42).current.title, '宇宙级神探');
 });
 
 function createMockElement(tagName = 'div', id = '') {
@@ -346,6 +375,24 @@ test('DetectiveController supports pure rAF loupe, no clue pins, difficulty badg
     for (let i = 0; i < 4; i += 1) {
       assert.equal(afterDragImgs[i], initialPortraitImgs[i]);
     }
+
+    // Clicking the testimony button speaks without eliminating the suspect or replacing portrait <img>
+    const culpritIdx = DETECTIVE_CASES[0].suspects.findIndex((s) => s.isCulprit);
+    const culpritCard = grid.children[culpritIdx];
+    const askBtn = culpritCard.children.find((c) => c.classList.contains('detective-ask-btn'));
+    assert.ok(askBtn, 'Missing testimony ask button');
+    const spokenBeforeAsk = spokenTexts.length;
+    let stoppedProp = false;
+    askBtn.dispatch('click', { stopPropagation() { stoppedProp = true; } });
+    assert.equal(stoppedProp, true);
+    assert.equal(spokenTexts.length, spokenBeforeAsk + 1);
+    assert.equal(spokenTexts[spokenTexts.length - 1], DETECTIVE_CASES[0].suspects[culpritIdx].testimonySpeech);
+    assert.equal(ctrl.engine.getSnapshot().solved, false);
+    assert.equal(ctrl.engine.getSnapshot().wrongAttempts, 0);
+    assert.ok(
+      culpritCard.children.some((c) => c.classList.contains('detective-speech-bubble--testimony')),
+      'Missing testimony bubble class'
+    );
 
     // Wrong suspect click adds speech bubble & badge in place without replacing portrait <img>
     const wrongSuspect = DETECTIVE_CASES[0].suspects.find((s) => !s.isCulprit);

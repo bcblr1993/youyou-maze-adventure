@@ -6,6 +6,7 @@ import { TankRenderer } from './tankRenderer.js';
 import { SoundFX } from '../audio/soundFx.js';
 import { VoiceGuide } from '../audio/voiceGuide.js';
 import { LanClient } from '../net/lanClient.js';
+import { isNativeAppRuntime, resolveShareJoinUrl } from '../net/runtimeConfig.js';
 import { resolveVirtualJoystick, getDirectionKnobOffset } from './tankInput.js';
 
 function defaultTankSave() {
@@ -731,14 +732,16 @@ export class TankController {
   async _populateLanHost(code) {
     document.getElementById('tank-lan-created-box').classList.remove('hidden');
     document.getElementById('tank-lan-room-code').textContent = code;
-    const isLocalLoopback = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-    let url = `${window.location.origin}/?game=tank&room=${code}`;
-    if (isLocalLoopback) {
-      const info = await this.lan.fetchLanInfo();
-      const ip = info?.ips?.[0] || window.location.hostname || '127.0.0.1';
-      const port = info?.port || window.location.port || '4173';
-      url = `${window.location.protocol}//${ip}:${port}/?game=tank&room=${code}`;
-    }
+    const isLocalLoopback =
+      !isNativeAppRuntime() &&
+      ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+    const lanInfo = isLocalLoopback ? await this.lan.fetchLanInfo() : null;
+    const url = resolveShareJoinUrl({
+      game: 'tank',
+      code,
+      lanInfo,
+      defaultPort: '4173'
+    });
     document.getElementById('tank-lan-join-url').textContent = url;
     try {
       document.getElementById('tank-lan-qr-img').src = await QRCode.toDataURL(url, { width: 172, margin: 1 });

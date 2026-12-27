@@ -217,9 +217,9 @@ function simulatePlaythrough(level, mode) {
   return { ok: false, reason: 'Max steps exceeded' };
 }
 
-test('all 48 handcrafted levels exist across 12 chapters and pass strict 1P/2P solvability validation', () => {
-  assert.equal(CHAPTERS.length, 12);
-  assert.equal(LEVELS.length, 48);
+test('all 64 handcrafted levels exist across 16 chapters and pass strict 1P/2P solvability validation', () => {
+  assert.equal(CHAPTERS.length, 16);
+  assert.equal(LEVELS.length, 64);
   for (const level of LEVELS) {
     assert.ok(level.grid[0].length <= 13, `Level ${level.id} cols=${level.grid[0].length} > 13`);
     assert.ok(level.grid.length <= 15, `Level ${level.id} rows=${level.grid.length} > 15`);
@@ -271,18 +271,22 @@ test('every level uses pure core mechanics, covers all 9 expanded themes, and ha
     'sakura',
     'carnival',
     'autumn',
-    'crystal'
+    'crystal',
+    'ice',
+    'bamboo',
+    'cloud',
+    'aurora'
   ]) {
-    assert.ok(newThemes.has(expectedTheme), `Expected theme '${expectedTheme}' in levels 21-48`);
+    assert.ok(newThemes.has(expectedTheme), `Expected theme '${expectedTheme}' in levels 21-64`);
   }
 
   assert.ok(
     spawnSignatures.size >= 6,
-    `Expected diverse spawn placements in levels 21-48, got ${spawnSignatures.size}`
+    `Expected diverse spawn placements in levels 21-64, got ${spawnSignatures.size}`
   );
 
   const uniqueLayouts = new Set(LEVELS.map((l) => l.grid.join('|')));
-  assert.equal(uniqueLayouts.size, 48, 'All 48 levels should have distinct handcrafted layouts');
+  assert.equal(uniqueLayouts.size, 64, 'All 64 levels should have distinct handcrafted layouts');
 
   for (const l of LEVELS.filter((x) => x.chapter === 2 || x.id >= 11)) {
     assert.ok(l.grid.join('').includes('C'), `Level ${l.id} in Ch.${l.chapter} should feature dirt walls C`);
@@ -295,7 +299,7 @@ test('every level uses pure core mechanics, covers all 9 expanded themes, and ha
   }
 });
 
-test('all 48 levels complete real-engine 1P & 2P playthroughs with active monster patrol and initial smart hint', () => {
+test('all 64 levels complete real-engine 1P & 2P playthroughs with active monster patrol and initial smart hint', () => {
   for (const level of LEVELS) {
     const hintEngine = new GameEngine();
     hintEngine.loadLevel(level, { mode: '1p' });

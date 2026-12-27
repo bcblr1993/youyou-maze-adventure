@@ -2,6 +2,21 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [5.9.0] - 2026-12-27
+
+### Added
+- **《佑佑救爸爸 · 调皮迷宫大冒险》重磅扩充至 16 大章节 64 个全独立手工关卡**：
+  - 新增 **4 大全新章节 16 关（第 49–64 关）**：第 13 章 `❄️ 冰雪极光极地岛`、第 14 章 `🎋 熊猫竹林云雾谷`、第 15 章 `☁️ 天空彩虹云朵城`、第 16 章 `🌌 星河极光终极神殿`；
+  - 新增 3 套定制手绘主题皮肤 `bamboo`（竹节与竹叶）、`cloud`（蓬松云朵与金星）、`aurora`（极光流带与星芒），补齐 `ice` 等新主题环境光粒（[tileArt.js](src/render/tileArt.js)、[mazeRenderer.js](src/render/mazeRenderer.js)、[chapters.js](src/levels/chapters.js)、[levels.js](src/levels/levels.js)）；
+  - 全部 64 关均通过 `validator.js` 严格可达性校验与真实 `GameEngine` 1P / 2P 全程通关模拟测试。
+- **《佑佑小侦探 · 谁是小调皮？》扩充至 7 大章节 42 关并新增「💬 听证词」玩法**：
+  - 新增第五章《奇妙科学小侦探》（25–30 案）、第六章《奇幻秘境大神探》（31–36 案）、第七章《环游世界传奇案》（37–42 案），共 **90 张全新水彩插画**（总计 211 张），新增 3 档侦探头衔直至 `🌌 宇宙级神探`；
+  - 嫌疑人卡片新增 **「💬 听证词」** 不扣星盘问按钮与蓝色证词气泡，支持言行矛盾推理（[detectiveConfig.js](src/detective/detectiveConfig.js)、[detectiveEngine.js](src/detective/detectiveEngine.js)、[detectiveController.js](src/detective/detectiveController.js)）。
+- **Capacitor 9 iOS / iPadOS 离线原生 App 工程上线**：
+  - 新增 [runtimeConfig.js](src/net/runtimeConfig.js) 自动解耦原生 App 联机地址与分享链接，支持 100% 离线游玩全部 8 款游戏；
+  - 新增静音键外放（`AVAudioSession`）、游玩防熄屏、1024×1024 图标与 iPhone / iPad 通用签名工程（`ios/`）；
+  - 修复手机竖屏大厅 `.hub-grid` 单列排版被覆盖及角标微碰图标的 CSS 问题（[main.css](src/styles/main.css)）。
+
 ## [5.8.1] - 2026-12-14
 
 ### Fixed

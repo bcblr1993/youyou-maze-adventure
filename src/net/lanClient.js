@@ -1,3 +1,5 @@
+import { isNativeAppRuntime, resolveRelayWsUrl } from './runtimeConfig.js';
+
 const CLIENT_ID_KEY = 'youyou_lan_client_id_v2';
 const SESSION_KEY = 'youyou_lan_session_v2';
 const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -211,6 +213,7 @@ export class LanClient {
   }
 
   async fetchLanInfo() {
+    if (isNativeAppRuntime()) return null;
     try {
       const res = await fetch('./api/lan-info');
       if (!res.ok) return null;
@@ -231,8 +234,7 @@ export class LanClient {
       });
     }
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws`;
+    const wsUrl = resolveRelayWsUrl();
 
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(wsUrl);

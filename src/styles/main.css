@@ -1233,10 +1233,6 @@ body {
     font-size: 12px;
   }
 
-  .hub-grid {
-    grid-template-columns: 1fr;
-  }
-
   .tank-levels-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1453,6 +1449,32 @@ body {
 .hub-cta--watersort {
   background: linear-gradient(135deg, #22d3ee, #0284c7);
   box-shadow: 0 4px 0 #0369a1;
+}
+
+@media (max-width: 680px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .hub-card {
+    padding: 42px 16px 18px;
+    border-radius: 24px;
+  }
+
+  .hub-emoji {
+    font-size: 46px;
+  }
+
+  .hub-card-title {
+    font-size: 20px;
+  }
+
+  .hub-cta {
+    padding: 10px 20px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
 }
 
 .tank-home-main {
@@ -3869,6 +3891,35 @@ body {
   color: #4a3321;
 }
 
+.detective-ask-btn {
+  margin-top: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #93c5fd;
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  color: #1d4ed8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(59, 130, 246, 0.22);
+  transition: transform 0.12s ease, background 0.15s ease;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .detective-ask-btn:hover {
+    background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%);
+  }
+}
+
+.detective-ask-btn:active {
+  transform: scale(0.95);
+}
+
 .detective-suspect-tag {
   position: absolute;
   right: 4px;
@@ -3905,7 +3956,7 @@ body {
   position: absolute;
   left: 6px;
   right: 6px;
-  bottom: 32px;
+  bottom: 62px;
   padding: 6px 8px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.96);
@@ -3920,6 +3971,12 @@ body {
   pointer-events: none;
   transform-origin: center bottom;
   animation: detectiveBubblePopIn 0.28s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.detective-speech-bubble--testimony {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  color: #1e3a8a;
 }
 
 .detective-speech-bubble--confess {
