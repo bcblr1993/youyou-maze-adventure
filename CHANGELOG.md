@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录版本迭代。
 
+## [6.1.0] - 2026-12-27
+
+### Added & Redesigned
+- **《弹弓小鸟大冒险》经典《愤怒的小鸟》画风全面精修 & 扩充至 8 大主题 48 关**：
+  - **画风全面升级**：8 套四段天空渐变与层次丘陵（阳光青草坡、蔚蓝海风湾、樱花糖果镇、冰雪水晶谷、奇趣滚石峡谷、黄金落日城堡、暮光幽林要塞、星夜魔王皇宫）、立体三色积雨云、木栅栏与草坡弹弓土堆、扇形草皮三层土壤、粗细随蓄力变化的弹弓皮筋、经典大小交替飞行轨迹圆点、卡通 `POOF!` 烟团以及带黑眼圈/创可贴战损表情的绿猪（[slingshotRenderer.js](src/slingshot/slingshotRenderer.js)）；
+  - **新角色与新机关**：新增第 5 只经典萌鸟 **`下蛋大白`（高空投爆裂金蛋并向上弹射）**、**`胡子工头猪`（`mustache`）** 与 **滚动巨石（`boulder`）**（[slingshotConfig.js](src/slingshot/slingshotConfig.js)、[slingshotEngine.js](src/slingshot/slingshotEngine.js)、[slingshotAudio.js](src/slingshot/slingshotAudio.js)）；
+  - **关卡扩充至 8 大章节 48 关**：从单层木屋逐级递进到双子塔、三层摩天堡与星夜三翼魔王皇宫，全部 **48 / 48 静止稳定不自倒且真实 `matter-js` 物理模拟通关**；顶部 HUD 新增 **实时三星进度条**（[slingshotController.js](src/slingshot/slingshotController.js)、[slingshot.test.js](tests/slingshot.test.js)）；
+  - 同步更新 iOS / iPadOS 原生离线包版本号至 `6.1.0`（Build `5`）。
+
 ## [6.0.0] - 2026-12-27
 
 ### Added

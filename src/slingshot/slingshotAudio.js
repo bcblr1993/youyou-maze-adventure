@@ -16,9 +16,7 @@ export class SlingshotAudio {
     this.lastHitTs = 0;
     this.lastStretchTs = 0;
     this._unsubGlobal = globalAudioSettings.subscribe(() => {
-      if (!this._canPlayBgm()) {
-        this.stopBgm();
-      }
+      if (!this._canPlayBgm()) this.stopBgm();
     });
   }
 
@@ -57,9 +55,7 @@ export class SlingshotAudio {
       }
       const freq = MELODY[this.bgmStep % MELODY.length];
       this.bgmStep = (this.bgmStep + 1) % MELODY.length;
-      if (freq > 0) {
-        this._tone(freq, 0.24, 'triangle', 0.024);
-      }
+      if (freq > 0) this._tone(freq, 0.24, 'triangle', 0.022);
     }, 340);
   }
 
@@ -83,7 +79,7 @@ export class SlingshotAudio {
     } else if (name === 'launch') {
       this._tone(210, 0.14, 'triangle', 0.08, 560);
       setTimeout(() => {
-        const pitch = extra === 'blue' ? 920 : extra === 'yellow' ? 760 : extra === 'bomb' ? 320 : 620;
+        const pitch = extra === 'blue' ? 920 : extra === 'yellow' ? 760 : extra === 'bomb' ? 320 : extra === 'white' ? 680 : 620;
         this._tone(pitch, 0.12, 'sine', 0.06, pitch * 1.35);
       }, 45);
     } else if (name === 'ability') {
@@ -91,6 +87,9 @@ export class SlingshotAudio {
         this._tone(520, 0.16, 'triangle', 0.085, 1180);
       } else if (extra === 'split') {
         [680, 920, 1160].forEach((f, i) => setTimeout(() => this._tone(f, 0.09, 'sine', 0.06), i * 32));
+      } else if (extra === 'eggDrop') {
+        this._tone(880, 0.09, 'sine', 0.07, 420);
+        setTimeout(() => this._tone(520, 0.12, 'triangle', 0.07, 1080), 55);
       } else {
         this._tone(240, 0.2, 'sawtooth', 0.08, 65);
       }
@@ -107,7 +106,7 @@ export class SlingshotAudio {
     } else if (name === 'stoneHit') {
       if (now - this.lastHitTs < 75) return;
       this.lastHitTs = now;
-      this._tone(125, 0.07, 'triangle', 0.045, 72);
+      this._tone(115, 0.08, 'triangle', 0.05, 62);
     } else if (name === 'pigPop') {
       this._tone(360, 0.07, 'sine', 0.075, 880);
       setTimeout(() => this._tone(640, 0.12, 'triangle', 0.065, 1080), 40);

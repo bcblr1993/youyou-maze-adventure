@@ -173,7 +173,7 @@ export class SlingshotController {
       const next = Math.min(SLINGSHOT_LEVELS.length, Math.max(1, this.saveData.unlockedLevel || 1));
       strong.textContent = next > 1 || cleared > 0
         ? `继续第 ${next} 关弹弓闯关（共 ${SLINGSHOT_LEVELS.length} 关）`
-        : `开始弹弓闯关（${SLINGSHOT_LEVELS.length} 关五大风景）`;
+        : `开始弹弓闯关（${SLINGSHOT_LEVELS.length} 关八大主题）`;
     }
   }
 
@@ -272,9 +272,22 @@ export class SlingshotController {
       if (el) el.textContent = val;
     };
     const alivePigs = s.pigs.filter((p) => !p.popped).length;
-    set('slingshot-hud-level', `第 ${s.level.id}/${SLINGSHOT_LEVELS.length} 关`);
+    set('slingshot-hud-level', `第 ${s.level.id}/${SLINGSHOT_LEVELS.length} 关 · ${s.level.title}`);
     set('slingshot-hud-pigs', `🐷 ${alivePigs}/${s.initialPigs}`);
     set('slingshot-hud-score', `🏆 ${s.score}`);
+
+    // Live 3-star progress bar update
+    const thresholds = s.starThresholds || [5000, 15000, 25000];
+    const maxScore = Math.max(1, thresholds[2]);
+    const pct = Math.max(0, Math.min(100, Math.round((s.score / maxScore) * 100)));
+    const fill = document.getElementById('slingshot-star-fill');
+    if (fill) fill.style.width = `${pct}%`;
+    const starIcons = document.getElementById('slingshot-star-icons');
+    if (starIcons) {
+      const liveStars = s.score >= thresholds[2] ? 3 : s.score >= thresholds[1] ? 2 : s.score >= thresholds[0] ? 1 : 0;
+      const txt = '⭐'.repeat(liveStars) + '☆'.repeat(3 - liveStars);
+      if (starIcons.textContent !== txt) starIcons.textContent = txt;
+    }
 
     const tipEl = document.getElementById('slingshot-hud-tip');
     if (tipEl) {

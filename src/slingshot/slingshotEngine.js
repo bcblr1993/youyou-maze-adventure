@@ -16,8 +16,8 @@ const { Engine, World, Bodies, Body, Events } = Matter;
 
 export const FIXED_DT = 1 / 60;
 const SETTLE_GRACE_TICKS = 38;
-const GRAVITY_Y_STEP = 1.0 * 0.001 * ((1000 / 60) * (1000 / 60)); // ~0.2778 px/step^2 matching matter-js
-const AIR_DAMP = 0.99; // matches frictionAir = 0.01
+const GRAVITY_Y_STEP = 1.0 * 0.001 * ((1000 / 60) * (1000 / 60));
+const AIR_DAMP = 0.99;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -55,8 +55,7 @@ export class SlingshotEngine {
     this.matterEngine.gravity.y = 1.0;
     this.world = this.matterEngine.world;
 
-    // Ground surface sits strictly at y = GROUND_Y
-    const ground = Bodies.rectangle(WORLD_W * 0.5, GROUND_Y + 40, 2800, 80, {
+    const ground = Bodies.rectangle(WORLD_W * 0.5, GROUND_Y + 40, 3200, 80, {
       isStatic: true,
       friction: 0.92,
       restitution: 0.12,
@@ -68,20 +67,31 @@ export class SlingshotEngine {
     for (let i = 0; i < (level.blocks || []).length; i += 1) {
       const b = level.blocks[i];
       const mat = SLINGSHOT_MATERIALS[b.mat] || SLINGSHOT_MATERIALS.wood;
-      const body = Bodies.rectangle(b.x, b.y, b.w, b.h, {
-        angle: b.angle || 0,
-        density: mat.density,
-        friction: mat.friction,
-        frictionStatic: 0.85,
-        frictionAir: 0.01,
-        restitution: mat.restitution,
-        label: 'block'
-      });
+      const isCircle = b.shape === 'circle' || b.mat === 'boulder';
+      const body = isCircle
+        ? Bodies.circle(b.x, b.y, b.r || 22, {
+            density: mat.density,
+            friction: mat.friction,
+            frictionAir: 0.008,
+            restitution: mat.restitution,
+            label: 'block'
+          })
+        : Bodies.rectangle(b.x, b.y, b.w, b.h, {
+            angle: b.angle || 0,
+            density: mat.density,
+            friction: mat.friction,
+            frictionStatic: 0.85,
+            frictionAir: 0.01,
+            restitution: mat.restitution,
+            label: 'block'
+          });
       const rec = {
         id: `b_${i}`,
         mat: b.mat,
-        w: b.w,
-        h: b.h,
+        shape: isCircle ? 'circle' : 'rect',
+        r: b.r || 22,
+        w: b.w || (b.r || 22) * 2,
+        h: b.h || (b.r || 22) * 2,
         hp: mat.hp,
         maxHp: mat.hp,
         score: mat.score,
@@ -124,19 +134,27 @@ export class SlingshotEngine {
     }
 
     const queue = (level.birds || ['red', 'red', 'red']).slice();
+    const basePigScore = pigs.reduce((acc, p) => acc + p.score, 0);
+    const starThresholds = level.starThresholds || [
+      Math.round(basePigScore * 0.9),
+      Math.round(basePigScore + 12000),
+      Math.round(basePigScore + 22000)
+    ];
 
     this.state = {
       level,
-      phase: 'ready', // 'ready' | 'aiming' | 'flying' | 'settling' | 'won' | 'lost'
+      phase: 'ready',
       tick: 0,
       time: 0,
       score: 0,
       stars: 0,
+      starThresholds,
       bonusAwarded: false,
       queue,
       totalBirds: queue.length,
       usedBirds: 0,
       activeBirds: [],
+      eggs: [],
       lastTrail: [],
       activeTrail: [],
       blocks,
@@ -146,9 +164,7 @@ export class SlingshotEngine {
       pullDy: 0,
       previewPoints: [],
       hintVisible: false,
-      hintPoints: level.hintShots?.[0]
-        ? this.computeTrajectory(level.hintShots[0].pullDx, level.hintShots[0].pullDy, 26)
-        : [],
+      hintPoints: [],
       flightTicks: 0,
       impacted: false,
       postImpactTicks: 0,
@@ -159,14 +175,27 @@ export class SlingshotEngine {
       shakeTime: 0,
       shakeMag: 0,
       particles: [],
+      poofs: [],
       shockwaves: [],
       floatingTexts: [],
       pendingExplosions: []
     };
 
+    this._refreshHintPoints();
     this.accum = 0;
     this._bindCollisions();
     return this.state;
+  }
+
+  _refreshHintPoints() {
+    const s = this.state;
+    if (!s || !s.level?.hintShots?.length) {
+      if (s) s.hintPoints = [];
+      return;
+    }
+    const idx = Math.min(s.usedBirds, s.level.hintShots.length - 1);
+    const shot = s.level.hintShots[idx];
+    s.hintPoints = shot ? this.computeTrajectory(shot.pullDx, shot.pullDy, 26) : [];
   }
 
   _bindCollisions() {
@@ -176,26 +205,37 @@ export class SlingshotEngine {
       for (const pair of event.pairs) {
         const a = pair.bodyA;
         const b = pair.bodyB;
+        const kindA = a.__kind;
+        const kindB = b.__kind;
+
+        // Exploding Matilda egg on first contact!
+        if (kindA === 'egg' && a.__ent && !a.__ent.exploded) {
+          this._triggerEggExplosion(a.__ent);
+          continue;
+        }
+        if (kindB === 'egg' && b.__ent && !b.__ent.exploded) {
+          this._triggerEggExplosion(b.__ent);
+          continue;
+        }
+
         const rvx = a.velocity.x - b.velocity.x;
         const rvy = a.velocity.y - b.velocity.y;
         const speed = Math.hypot(rvx, rvy);
         if (speed < 1.35) continue;
-
-        const kindA = a.__kind;
-        const kindB = b.__kind;
 
         if ((kindA === 'bird' && !a.__ent?.impacted) || (kindB === 'bird' && !b.__ent?.impacted)) {
           const birdRec = kindA === 'bird' ? a.__ent : b.__ent;
           if (birdRec) {
             birdRec.impacted = true;
             birdRec.impactTick = s.tick;
+            birdRec.dazedTimer = 1.4;
           }
           s.impacted = true;
           this._spawnFeathers(
             birdRec?.body.position.x || SLING_X,
             birdRec?.body.position.y || SLING_Y,
-            birdRec?.color || '#ef4444',
-            5
+            birdRec?.color || '#e52521',
+            7
           );
         }
 
@@ -203,15 +243,24 @@ export class SlingshotEngine {
         const rawDmg = speed * (1.55 + massFactor * 0.42);
 
         if (kindA === 'block' || kindA === 'pig') {
-          const bonus = kindB === 'bird' ? this._birdVsMultiplier(b.__ent?.type, a.__ent) : 1;
+          const bonus = kindB === 'bird' ? this._birdVsMultiplier(b.__ent?.type, a.__ent) : (b.__ent?.mat === 'boulder' ? 1.8 : 1);
           this._damageEntity(kindA, a.__ent, rawDmg * bonus, speed);
         }
         if (kindB === 'block' || kindB === 'pig') {
-          const bonus = kindA === 'bird' ? this._birdVsMultiplier(a.__ent?.type, b.__ent) : 1;
+          const bonus = kindA === 'bird' ? this._birdVsMultiplier(a.__ent?.type, b.__ent) : (a.__ent?.mat === 'boulder' ? 1.8 : 1);
           this._damageEntity(kindB, b.__ent, rawDmg * bonus, speed);
         }
       }
     });
+  }
+
+  _triggerEggExplosion(egg) {
+    if (egg.exploded || !this.state) return;
+    egg.exploded = true;
+    const { x, y } = egg.body.position;
+    World.remove(this.world, egg.body);
+    this._emit('tntBoom');
+    this.state.pendingExplosions.push({ x, y, radius: 175, damage: 155, force: 0.21, label: '🥚 蛋爆!' });
   }
 
   _birdVsMultiplier(birdType, target) {
@@ -230,12 +279,12 @@ export class SlingshotEngine {
       if (ent.hp <= 0) {
         this._destroyBlock(ent);
       } else if (speed > 3.2) {
-        this._emit(ent.mat === 'stone' ? 'stoneHit' : 'woodHit');
+        this._emit(ent.mat === 'stone' || ent.mat === 'boulder' ? 'stoneHit' : 'woodHit');
       }
     } else if (kind === 'pig') {
       if (ent.popped || dmg < 3.0) return;
       ent.hp -= dmg;
-      ent.hurtTimer = 0.45;
+      ent.hurtTimer = 0.5;
       if (ent.hp <= 0) {
         this._popPig(ent);
       }
@@ -259,10 +308,11 @@ export class SlingshotEngine {
     const colorMap = {
       wood: ['#d97706', '#b45309', '#f59e0b'],
       ice: ['#bae6fd', '#38bdf8', '#e0f2fe'],
-      stone: ['#94a3b8', '#64748b', '#cbd5e1']
+      stone: ['#94a3b8', '#64748b', '#cbd5e1'],
+      boulder: ['#64748b', '#475569', '#94a3b8']
     };
     const palette = colorMap[block.mat] || colorMap.wood;
-    this._spawnDebris(x, y, palette, block.mat === 'ice' ? 11 : 8);
+    this._spawnDebris(x, y, palette, block.mat === 'ice' ? 12 : 9, block.mat === 'boulder');
     this._emit(block.mat === 'ice' ? 'iceBreak' : 'woodBreak');
     if (block.score >= 500) {
       this._addText(x, y - 6, `+${block.score}`, '#fef3c7', 16);
@@ -277,17 +327,19 @@ export class SlingshotEngine {
     World.remove(this.world, pig.body);
     this.state.score += pig.score;
     this._emit('pigPop');
-    this._addText(x, y - 14, `+${pig.score}`, '#bef264', 22);
+    this._addText(x, y - 16, `+${pig.score}`, '#bef264', 24);
+    this.state.poofs.push({ x, y, r: pig.r * 1.1, life: 0.42, maxLife: 0.42 });
     this._spawnDebris(x, y, ['#86efac', '#4ade80', '#ffffff', '#fde047'], 16, true);
-    this.state.shockwaves.push({ x, y, r: 8, maxR: 54, life: 0.28, maxLife: 0.28, color: '#a3e635' });
+    this.state.shockwaves.push({ x, y, r: 8, maxR: 56, life: 0.28, maxLife: 0.28, color: '#a3e635' });
   }
 
   _explodeAt(x, y, radius = 185, damage = 155, force = 0.21, label = '💥 BOOM!') {
     const s = this.state;
     if (!s) return;
-    s.shakeTime = 0.34;
-    s.shakeMag = 9;
-    s.shockwaves.push({ x, y, r: 12, maxR: radius, life: 0.38, maxLife: 0.38, color: '#fb923c' });
+    s.shakeTime = 0.36;
+    s.shakeMag = 9.5;
+    s.poofs.push({ x, y, r: 46, life: 0.48, maxLife: 0.48 });
+    s.shockwaves.push({ x, y, r: 12, maxR: radius, life: 0.4, maxLife: 0.4, color: '#fb923c' });
     this._spawnExplosionParticles(x, y);
     if (label) this._addText(x, y - 24, label, '#fed7aa', 26);
 
@@ -329,40 +381,38 @@ export class SlingshotEngine {
   _spawnDebris(x, y, palette, count = 8, round = false) {
     for (let i = 0; i < count; i += 1) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
-      const spd = 70 + Math.random() * 190;
+      const spd = 75 + Math.random() * 195;
       this.state.particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 65,
-        size: round ? 6 + Math.random() * 7 : 5 + Math.random() * 6,
+        size: round ? 6 + Math.random() * 7 : 5 + Math.random() * 7,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 9,
-        life: 0.45 + Math.random() * 0.35,
-        maxLife: 0.8,
+        life: 0.48 + Math.random() * 0.38,
+        maxLife: 0.86,
         color: palette[i % palette.length],
-        gravity: round ? 90 : 380,
+        gravity: round ? 95 : 380,
         round
       });
     }
   }
 
-  _spawnFeathers(x, y, color, count = 6) {
+  _spawnFeathers(x, y, color, count = 7) {
     for (let i = 0; i < count; i += 1) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 110;
+      const spd = 45 + Math.random() * 120;
       this.state.particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 35,
-        size: 5 + Math.random() * 4,
+        size: 6 + Math.random() * 4,
         rot: Math.random() * Math.PI,
         vrot: (Math.random() - 0.5) * 6,
-        life: 0.45 + Math.random() * 0.3,
-        maxLife: 0.75,
+        life: 0.5 + Math.random() * 0.32,
+        maxLife: 0.82,
         color: i % 2 === 0 ? color : '#fff7ed',
-        gravity: 110,
+        gravity: 105,
         round: true
       });
     }
@@ -370,19 +420,18 @@ export class SlingshotEngine {
 
   _spawnExplosionParticles(x, y) {
     const colors = ['#fef08a', '#fb923c', '#ef4444', '#ffffff', '#64748b'];
-    for (let i = 0; i < 26; i += 1) {
+    for (let i = 0; i < 28; i += 1) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 90 + Math.random() * 320;
+      const spd = 90 + Math.random() * 340;
       this.state.particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 50,
-        size: 7 + Math.random() * 10,
+        size: 7 + Math.random() * 11,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 8,
-        life: 0.42 + Math.random() * 0.38,
-        maxLife: 0.8,
+        life: 0.44 + Math.random() * 0.38,
+        maxLife: 0.82,
         color: colors[i % colors.length],
         gravity: i % 3 === 0 ? 180 : -20,
         round: true
@@ -391,18 +440,18 @@ export class SlingshotEngine {
   }
 
   _spawnConfetti() {
-    const colors = ['#ef4444', '#facc15', '#38bdf8', '#4ade80', '#f472b6', '#fb923c'];
-    for (let i = 0; i < 42; i += 1) {
+    const colors = ['#e52521', '#fbd000', '#2eb5f0', '#4ade80', '#f472b6', '#fb923c'];
+    for (let i = 0; i < 48; i += 1) {
       this.state.particles.push({
-        x: 260 + Math.random() * 680,
+        x: 240 + Math.random() * 840,
         y: 60 + Math.random() * 140,
-        vx: (Math.random() - 0.5) * 240,
+        vx: (Math.random() - 0.5) * 260,
         vy: -80 - Math.random() * 180,
         size: 6 + Math.random() * 6,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 12,
-        life: 1.6 + Math.random() * 1.1,
-        maxLife: 2.7,
+        life: 1.7 + Math.random() * 1.1,
+        maxLife: 2.8,
         color: colors[i % colors.length],
         gravity: 220,
         round: false
@@ -414,7 +463,7 @@ export class SlingshotEngine {
     this.state.floatingTexts.push({ x, y, text, color, size, life: 1.05, maxLife: 1.05 });
   }
 
-  computeTrajectory(pullDx, pullDy, steps = 22) {
+  computeTrajectory(pullDx, pullDy, steps = 24) {
     let x = SLING_X + pullDx;
     let y = SLING_Y + pullDy;
     let vx = -pullDx * LAUNCH_SPEED_SCALE;
@@ -434,6 +483,7 @@ export class SlingshotEngine {
   toggleHint() {
     if (!this.state) return false;
     this.state.hintVisible = !this.state.hintVisible;
+    if (this.state.hintVisible) this._refreshHintPoints();
     return this.state.hintVisible;
   }
 
@@ -441,7 +491,7 @@ export class SlingshotEngine {
     const s = this.state;
     if (!s || s.phase !== 'ready' || s.queue.length === 0) return false;
     const dist = Math.hypot(wx - SLING_X, wy - SLING_Y);
-    if (dist > 110) return false;
+    if (dist > 115) return false;
     s.phase = 'aiming';
     this.updateAim(wx, wy);
     return true;
@@ -458,16 +508,11 @@ export class SlingshotEngine {
       dx *= k;
       dy *= k;
     }
-    // Keep bird above ground while pulling down
-    if (SLING_Y + dy > GROUND_Y - 22) {
-      dy = GROUND_Y - 22 - SLING_Y;
-    }
+    if (SLING_Y + dy > GROUND_Y - 22) dy = GROUND_Y - 22 - SLING_Y;
     s.pullDx = dx;
     s.pullDy = dy;
-    s.previewPoints = dist > 16 ? this.computeTrajectory(dx, dy, 22) : [];
-    if (dist > 24) {
-      this._emit('stretch', Math.min(1, dist / MAX_PULL));
-    }
+    s.previewPoints = dist > 16 ? this.computeTrajectory(dx, dy, 24) : [];
+    if (dist > 24) this._emit('stretch', Math.min(1, dist / MAX_PULL));
     return true;
   }
 
@@ -483,17 +528,13 @@ export class SlingshotEngine {
   releaseAim() {
     const s = this.state;
     if (!s || s.phase !== 'aiming') return false;
-    const dist = Math.hypot(s.pullDx, s.pullDy);
-    if (dist < 18) {
+    if (Math.hypot(s.pullDx, s.pullDy) < 18) {
       this.cancelAim();
       return false;
     }
     return this.launchWithPull(s.pullDx, s.pullDy);
   }
 
-  /**
-   * Direct launch helper used by both user release and deterministic playthrough tests.
-   */
   launchWithPull(rawPullDx, rawPullDy) {
     const s = this.state;
     if (!s || (s.phase !== 'ready' && s.phase !== 'aiming') || s.queue.length === 0) return false;
@@ -515,10 +556,7 @@ export class SlingshotEngine {
       restitution: 0.38,
       label: 'bird'
     });
-    Body.setVelocity(body, {
-      x: -dx * LAUNCH_SPEED_SCALE,
-      y: -dy * LAUNCH_SPEED_SCALE
-    });
+    Body.setVelocity(body, { x: -dx * LAUNCH_SPEED_SCALE, y: -dy * LAUNCH_SPEED_SCALE });
     const rec = {
       id: `bird_${s.usedBirds}`,
       type,
@@ -528,6 +566,7 @@ export class SlingshotEngine {
       abilityUsed: false,
       impacted: false,
       impactTick: 0,
+      dazedTimer: 0,
       removed: false,
       body
     };
@@ -570,7 +609,7 @@ export class SlingshotEngine {
       const ny = vy / spd;
       const boost = Math.max(24, spd * 1.9);
       Body.setVelocity(main.body, { x: nx * boost, y: ny * boost });
-      s.shockwaves.push({ x, y, r: 8, maxR: 52, life: 0.26, maxLife: 0.26, color: '#facc15' });
+      s.shockwaves.push({ x, y, r: 8, maxR: 54, life: 0.26, maxLife: 0.26, color: '#fbd000' });
       this._spawnFeathers(x, y, '#fde047', 10);
       this._emit('ability', 'dash');
       return true;
@@ -593,11 +632,12 @@ export class SlingshotEngine {
           id: `${main.id}_s${idx}`,
           type: 'blue',
           radius: 14,
-          color: '#38bdf8',
+          color: '#2eb5f0',
           ability: null,
           abilityUsed: true,
           impacted: false,
           impactTick: 0,
+          dazedTimer: 0,
           removed: false,
           body: cloneBody
         };
@@ -606,8 +646,30 @@ export class SlingshotEngine {
         World.add(this.world, cloneBody);
         s.activeBirds.push(rec);
       });
-      this._spawnFeathers(x, y, '#38bdf8', 12);
+      this._spawnFeathers(x, y, '#2eb5f0', 12);
       this._emit('ability', 'split');
+      return true;
+    }
+
+    if (main.ability === 'eggDrop') {
+      const eggBody = Bodies.circle(x, y + main.radius + 8, 13, {
+        density: 0.005,
+        friction: 0.2,
+        frictionAir: 0.004,
+        restitution: 0.1,
+        label: 'egg'
+      });
+      Body.setVelocity(eggBody, { x: 0.6, y: 14.5 });
+      const eggRec = { id: `egg_${s.tick}`, body: eggBody, exploded: false, r: 13 };
+      eggBody.__ent = eggRec;
+      eggBody.__kind = 'egg';
+      World.add(this.world, eggBody);
+      s.eggs.push(eggRec);
+
+      // Classic upward-right Matilda recoil boost!
+      Body.setVelocity(main.body, { x: Math.max(8, vx * 1.05 + 5), y: -12.5 });
+      this._spawnFeathers(x, y, '#ffffff', 12);
+      this._emit('ability', 'eggDrop');
       return true;
     }
 
@@ -624,9 +686,7 @@ export class SlingshotEngine {
 
   _clearActiveBirds() {
     const s = this.state;
-    if (s.activeTrail.length > 0) {
-      s.lastTrail = s.activeTrail.slice(-28);
-    }
+    if (s.activeTrail.length > 0) s.lastTrail = s.activeTrail.slice(-30);
     for (const b of s.activeBirds) {
       if (!b.removed) {
         b.removed = true;
@@ -635,6 +695,7 @@ export class SlingshotEngine {
     }
     s.activeBirds = [];
     s.activeTrail = [];
+    this._refreshHintPoints();
   }
 
   step(dt) {
@@ -653,10 +714,8 @@ export class SlingshotEngine {
     s.tick += 1;
     s.time += dt;
 
-    // Step Matter physics
     Engine.update(this.matterEngine, dt * 1000);
 
-    // Process queued TNT chain explosions safely outside collision callback
     if (s.pendingExplosions.length > 0) {
       const queue = s.pendingExplosions.splice(0, s.pendingExplosions.length);
       for (const ex of queue) {
@@ -664,70 +723,74 @@ export class SlingshotEngine {
       }
     }
 
-    // Spring-damper snapback for slingshot pouch
     if (Math.abs(s.slingBounce) > 0.001 || Math.abs(s.slingBounceVel) > 0.001) {
       const force = -180 * s.slingBounce - 14 * s.slingBounceVel;
       s.slingBounceVel += force * dt;
       s.slingBounce += s.slingBounceVel * dt;
     }
 
-    // Camera shake decay
     if (s.shakeTime > 0) s.shakeTime = Math.max(0, s.shakeTime - dt);
 
-    // Pig timers + out-of-bounds cleanup
+    // Clean out-of-bounds eggs
+    for (let i = s.eggs.length - 1; i >= 0; i -= 1) {
+      const eg = s.eggs[i];
+      if (eg.exploded) {
+        s.eggs.splice(i, 1);
+      } else if (eg.body.position.y > WORLD_H + 60) {
+        eg.exploded = true;
+        World.remove(this.world, eg.body);
+        s.eggs.splice(i, 1);
+      }
+    }
+
     let alivePigs = 0;
     for (const pig of s.pigs) {
       if (pig.popped) continue;
       if (pig.hurtTimer > 0) pig.hurtTimer = Math.max(0, pig.hurtTimer - dt);
       const px = pig.body.position.x;
       const py = pig.body.position.y;
-      if (px > WORLD_W + 80 || px < -80 || py > WORLD_H + 60) {
+      if (px > WORLD_W + 90 || px < -90 || py > WORLD_H + 60) {
         this._popPig(pig);
       } else {
         alivePigs += 1;
       }
     }
 
-    // Auto-explode bomb bird after impact for extra kid-friendly feel
+    for (const bird of s.activeBirds) {
+      if (bird.dazedTimer > 0) bird.dazedTimer = Math.max(0, bird.dazedTimer - dt);
+    }
+
     if (s.phase === 'flying') {
       s.flightTicks += 1;
       if (s.impacted) s.postImpactTicks += 1;
 
       for (const bird of s.activeBirds) {
         if (bird.removed) continue;
-        if (bird.type === 'bomb' && bird.impacted && !bird.abilityUsed && s.tick - bird.impactTick >= 60) {
+        if (bird.type === 'bomb' && bird.impacted && !bird.abilityUsed && s.tick - bird.impactTick >= 58) {
           this.triggerAbility();
         }
       }
 
-      // Record trail dots from first alive active bird
       const lead = s.activeBirds.find((b) => !b.removed);
       if (lead && !lead.impacted && s.flightTicks % 3 === 0) {
         s.activeTrail.push({ x: lead.body.position.x, y: lead.body.position.y });
-        if (s.activeTrail.length > 36) s.activeTrail.shift();
+        if (s.activeTrail.length > 38) s.activeTrail.shift();
       }
 
-      // Check if turn is finished
-      let anyMoving = false;
+      let anyMoving = s.eggs.length > 0;
       for (const bird of s.activeBirds) {
         if (bird.removed) continue;
         const { x, y } = bird.body.position;
-        if (x > WORLD_W + 140 || x < -140 || y > WORLD_H + 120) {
+        if (x > WORLD_W + 150 || x < -150 || y > WORLD_H + 120) {
           bird.removed = true;
           World.remove(this.world, bird.body);
           continue;
         }
-        const spd = Math.hypot(bird.body.velocity.x, bird.body.velocity.y);
-        if (spd > 0.42) anyMoving = true;
+        if (Math.hypot(bird.body.velocity.x, bird.body.velocity.y) > 0.42) anyMoving = true;
       }
-      const anyLeft = s.activeBirds.some((b) => !b.removed);
+      const anyLeft = s.activeBirds.some((b) => !b.removed) || s.eggs.length > 0;
 
-      if (
-        !anyLeft ||
-        (!anyMoving && s.flightTicks > 48) ||
-        s.postImpactTicks > 240 ||
-        s.flightTicks > 390
-      ) {
+      if (!anyLeft || (!anyMoving && s.flightTicks > 48) || s.postImpactTicks > 240 || s.flightTicks > 390) {
         this._clearActiveBirds();
         if (alivePigs === 0) {
           s.phase = 'settling';
@@ -741,7 +804,6 @@ export class SlingshotEngine {
       }
     }
 
-    // Immediate win check even while flying
     if (alivePigs === 0 && (s.phase === 'flying' || s.phase === 'ready' || s.phase === 'settling')) {
       if (s.phase !== 'settling') {
         s.phase = 'settling';
@@ -757,8 +819,8 @@ export class SlingshotEngine {
             this._addText(SLING_X - 45 - i * 36, GROUND_Y - 56, '+10000', '#fde047', 18);
           }
           if (remaining > 0) this._emit('bonus');
-          const ratio = s.totalBirds > 0 ? remaining / s.totalBirds : 0;
-          s.stars = ratio >= 0.45 ? 3 : ratio >= 0.2 ? 2 : 1;
+          const [t1, t2, t3] = s.starThresholds;
+          s.stars = s.score >= t3 ? 3 : s.score >= t2 ? 2 : s.score >= t1 ? 1 : 1;
           this._spawnConfetti();
         }
         s.phase = 'won';
@@ -776,32 +838,28 @@ export class SlingshotEngine {
     for (let i = s.particles.length - 1; i >= 0; i -= 1) {
       const p = s.particles[i];
       p.life -= dt;
-      if (p.life <= 0) {
-        s.particles.splice(i, 1);
-        continue;
-      }
+      if (p.life <= 0) { s.particles.splice(i, 1); continue; }
       p.vy += p.gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rot += p.vrot * dt;
     }
+    for (let i = s.poofs.length - 1; i >= 0; i -= 1) {
+      const pf = s.poofs[i];
+      pf.life -= dt;
+      if (pf.life <= 0) s.poofs.splice(i, 1);
+    }
     for (let i = s.shockwaves.length - 1; i >= 0; i -= 1) {
       const sw = s.shockwaves[i];
       sw.life -= dt;
-      if (sw.life <= 0) {
-        s.shockwaves.splice(i, 1);
-        continue;
-      }
+      if (sw.life <= 0) { s.shockwaves.splice(i, 1); continue; }
       const t = 1 - sw.life / sw.maxLife;
       sw.r = sw.maxR * (0.15 + 0.85 * Math.pow(t, 0.65));
     }
     for (let i = s.floatingTexts.length - 1; i >= 0; i -= 1) {
       const ft = s.floatingTexts[i];
       ft.life -= dt;
-      if (ft.life <= 0) {
-        s.floatingTexts.splice(i, 1);
-        continue;
-      }
+      if (ft.life <= 0) { s.floatingTexts.splice(i, 1); continue; }
       ft.y -= 36 * dt;
     }
   }

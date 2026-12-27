@@ -4849,7 +4849,7 @@ body {
 
 .slingshot-bird-showcase {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -4945,6 +4945,37 @@ body {
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   color: #0f172a;
+}
+
+.slingshot-star-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+
+.slingshot-star-icons {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.slingshot-star-track {
+  width: 64px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fed7aa;
+  overflow: hidden;
+}
+
+.slingshot-star-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+  transition: width 0.2s ease;
 }
 
 .slingshot-tip-strip {
