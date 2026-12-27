@@ -68,6 +68,13 @@ export const SKETCH_CHAPTERS = [
     emoji: '👨‍👦',
     range: '第 25–30 关',
     subtitle: '佑佑与爸爸双球重逢 · 脑洞大挑战'
+  },
+  {
+    id: 'master',
+    name: '星际机关大师赛',
+    emoji: '🚀',
+    range: '第 31–36 关',
+    subtitle: '三笔联协 · 弹球翘板传送门终极秀'
   }
 ];
 
@@ -1007,6 +1014,227 @@ export const SKETCH_LEVELS = [
     hintStrokes: [
       { pen: 'wood', points: [[275, 222], [385, 242]] },
       { pen: 'wood', points: [[565, 312], [650, 388], [715, 424]] }
+    ]
+  },
+
+  // ==================== 第 6 章：星际机关大师赛 (31-36) ====================
+  {
+    id: 31,
+    chapter: 'master',
+    title: '巨石跃火坑',
+    tip: '先画气球云把挡路巨石吊走，再用果冻蹦床飞跃熔岩！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 380,
+    maxInk: 1800,
+    winMode: 'goal',
+    heroes: [{ id: 'youyou', x: 130, y: 265 }],
+    goal: { x: 815, y: 325, r: 34 },
+    stars: [
+      { x: 350, y: 325 },
+      { x: 610, y: 295 },
+      { x: 725, y: 290 }
+    ],
+    platforms: [
+      { x: 170, y: 335, w: 210, h: 24, angle: 0.16 },
+      { x: 410, y: 375, w: 250, h: 26, angle: 0.08 },
+      { x: 605, y: 508, w: 230, h: 26, angle: 0 },
+      { x: 790, y: 375, w: 260, h: 26, angle: 0.02 },
+      { x: 920, y: 280, w: 24, h: 200, angle: 0 }
+    ],
+    boulders: [
+      { x: 430, y: 300, r: 34 }
+    ],
+    hazards: [
+      { kind: 'lava', x: 605, y: 486, w: 200, h: 18 }
+    ],
+    hintStrokes: [
+      { pen: 'balloon', points: [[385, 345], [430, 352], [475, 345]] },
+      { pen: 'jelly', points: [[555, 420], [645, 442]] }
+    ]
+  },
+  {
+    id: 32,
+    chapter: 'master',
+    title: '双风车高空滑翔',
+    tip: '画条果冻弹板跳进上升气流，让两台大风扇接力送佑佑飞上终点！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 320,
+    maxInk: 1700,
+    winMode: 'goal',
+    heroes: [{ id: 'youyou', x: 115, y: 295 }],
+    goal: { x: 835, y: 205, r: 34 },
+    stars: [
+      { x: 295, y: 325 },
+      { x: 485, y: 145 },
+      { x: 705, y: 115 }
+    ],
+    platforms: [
+      { x: 140, y: 360, w: 150, h: 24, angle: 0.14 },
+      { x: 480, y: 505, w: 480, h: 26, angle: 0 },
+      { x: 810, y: 255, w: 220, h: 24, angle: 0.03 },
+      { x: 920, y: 165, w: 24, h: 220, angle: 0 },
+      { x: 600, y: 45, w: 680, h: 22, angle: 0 }
+    ],
+    hazards: [
+      { kind: 'spike', x: 480, y: 482, w: 450, h: 22 }
+    ],
+    fans: [
+      { x: 425, y: 330, w: 280, h: 250, dirX: 0.85, dirY: -0.82, power: 0.0016 },
+      { x: 655, y: 190, w: 290, h: 170, dirX: 1.15, dirY: -0.25, power: 0.0018 }
+    ],
+    hintStrokes: [
+      { pen: 'jelly', points: [[195, 415], [315, 448]] }
+    ]
+  },
+  {
+    id: 33,
+    chapter: 'master',
+    title: '弹球果冻连环秀',
+    tip: '画条果冻弹板把佑佑弹向红色碰碰球，连续弹跳飞越熔岩！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 340,
+    maxInk: 1700,
+    winMode: 'goal',
+    heroes: [{ id: 'youyou', x: 135, y: 140 }],
+    goal: { x: 830, y: 325, r: 34 },
+    stars: [
+      { x: 325, y: 295 },
+      { x: 555, y: 210 },
+      { x: 750, y: 245 }
+    ],
+    platforms: [
+      { x: 165, y: 210, w: 190, h: 24, angle: 0.2 },
+      { x: 515, y: 508, w: 480, h: 26, angle: 0 },
+      { x: 800, y: 372, w: 250, h: 26, angle: 0.03 },
+      { x: 922, y: 280, w: 24, h: 200, angle: 0 }
+    ],
+    bumpers: [
+      { x: 475, y: 345, r: 26, impulse: 10.5 },
+      { x: 635, y: 370, r: 24, impulse: 9.5 }
+    ],
+    hazards: [
+      { kind: 'lava', x: 515, y: 486, w: 450, h: 18 }
+    ],
+    hintStrokes: [
+      { pen: 'jelly', points: [[265, 330], [385, 370]] }
+    ]
+  },
+  {
+    id: 34,
+    chapter: 'master',
+    title: '跷跷板时空门',
+    tip: '画重木块压翘跷板把佑佑送进蓝门，再从橙门接桥滚到终点！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 480,
+    maxInk: 1800,
+    winMode: 'goal',
+    heroes: [{ id: 'youyou', x: 255, y: 270 }],
+    goal: { x: 830, y: 375, r: 34 },
+    stars: [
+      { x: 415, y: 290 },
+      { x: 645, y: 235 },
+      { x: 750, y: 350 }
+    ],
+    platforms: [
+      { x: 195, y: 348, w: 60, h: 18, angle: 0 },
+      { x: 170, y: 280, w: 20, h: 115, angle: 0 },
+      { x: 445, y: 392, w: 32, h: 16, angle: 0 },
+      { x: 525, y: 405, w: 120, h: 20, angle: 0 },
+      { x: 645, y: 280, w: 110, h: 20, angle: 0.2 },
+      { x: 805, y: 422, w: 230, h: 26, angle: 0.02 },
+      { x: 515, y: 510, w: 300, h: 24, angle: 0 }
+    ],
+    seesaws: [
+      { x: 340, y: 310, len: 290, thickness: 14, angle: -0.08 }
+    ],
+    portals: [
+      { id: 'p34a', x: 525, y: 368, r: 26, targetX: 645, targetY: 180, color: '#2563EB' },
+      { id: 'p34b', x: 645, y: 180, r: 26, targetX: 525, targetY: 368, color: '#EA580C' }
+    ],
+    hazards: [
+      { kind: 'spike', x: 515, y: 488, w: 270, h: 20 }
+    ],
+    hintStrokes: [
+      { pen: 'wood', points: [[430, 125], [470, 125], [470, 165], [430, 165], [430, 125]] },
+      { pen: 'wood', points: [[665, 282], [755, 365]] }
+    ]
+  },
+  {
+    id: 35,
+    chapter: 'master',
+    title: '天空开关救爸爸',
+    tip: '爸爸在深坑里等着呢！一朵气球云顶开关开门，另一朵接爸爸升空团圆！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 520,
+    maxInk: 1900,
+    winMode: 'reunite',
+    heroes: [
+      { id: 'youyou', x: 155, y: 310 },
+      { id: 'baba', x: 785, y: 430 }
+    ],
+    stars: [
+      { x: 340, y: 380 },
+      { x: 540, y: 375 },
+      { x: 690, y: 215 }
+    ],
+    platforms: [
+      { x: 420, y: 415, w: 620, h: 28, angle: 0.01 },
+      { x: 185, y: 350, w: 190, h: 24, angle: 0.16 },
+      { x: 785, y: 490, w: 170, h: 26, angle: 0 },
+      { x: 710, y: 380, w: 24, h: 200, angle: 0 },
+      { x: 870, y: 380, w: 24, h: 200, angle: 0 },
+      { x: 775, y: 205, w: 190, h: 22, angle: 0.36 },
+      { x: 635, y: 280, w: 160, h: 20, angle: -0.22 },
+      { x: 360, y: 125, w: 150, h: 22, angle: 0 }
+    ],
+    switches: [
+      { id: 'sw35', x: 360, y: 150, w: 62, h: 16, targetGateId: 'g35' }
+    ],
+    gates: [
+      { id: 'g35', x: 480, y: 345, w: 22, h: 120 }
+    ],
+    hintStrokes: [
+      { pen: 'balloon', points: [[315, 200], [360, 205], [405, 200]] },
+      { pen: 'balloon', points: [[735, 448], [785, 458], [835, 448]] }
+    ]
+  },
+  {
+    id: 36,
+    chapter: 'master',
+    title: '三笔大师终极团圆',
+    tip: '终极三笔大合体！气球托佑佑、木桥通蓝门、果冻弹爸爸飞越火坑！',
+    pens: ['wood', 'jelly', 'balloon'],
+    parInk: 560,
+    maxInk: 2000,
+    winMode: 'reunite',
+    heroes: [
+      { id: 'youyou', x: 155, y: 400 },
+      { id: 'baba', x: 830, y: 205 }
+    ],
+    stars: [
+      { x: 185, y: 295 },
+      { x: 365, y: 220 },
+      { x: 660, y: 265 }
+    ],
+    platforms: [
+      { x: 155, y: 460, w: 170, h: 26, angle: 0 },
+      { x: 230, y: 350, w: 24, h: 205, angle: 0 },
+      { x: 315, y: 245, w: 155, h: 20, angle: 0.16 },
+      { x: 485, y: 325, w: 210, h: 26, angle: 0 },
+      { x: 805, y: 275, w: 190, h: 24, angle: -0.18 },
+      { x: 695, y: 508, w: 260, h: 26, angle: 0 }
+    ],
+    hazards: [
+      { kind: 'lava', x: 695, y: 486, w: 230, h: 18 }
+    ],
+    portals: [
+      { id: 'p36a', x: 425, y: 240, r: 26, targetX: 485, targetY: 165, color: '#2563EB' },
+      { id: 'p36b', x: 485, y: 165, r: 26, targetX: 425, targetY: 240, color: '#EA580C' }
+    ],
+    hintStrokes: [
+      { pen: 'balloon', points: [[105, 415], [155, 428], [205, 438]] },
+      { pen: 'wood', points: [[325, 240], [435, 270]] },
+      { pen: 'jelly', points: [[645, 360], [740, 330]] }
     ]
   }
 ];

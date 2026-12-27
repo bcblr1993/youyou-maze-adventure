@@ -11,9 +11,9 @@ import { SketchEngine } from '../src/sketch/sketchEngine.js';
 import { SketchRenderer } from '../src/sketch/sketchRenderer.js';
 import { SketchController } from '../src/sketch/sketchController.js';
 
-test('all 30 Sketch levels span 5 chapters cleanly with valid geometry, stars, gates, and pen unlocks', () => {
-  assert.equal(SKETCH_LEVELS.length, 30);
-  assert.equal(SKETCH_CHAPTERS.length, 5);
+test('all 36 Sketch levels span 6 chapters cleanly with valid geometry, stars, gates, and pen unlocks', () => {
+  assert.equal(SKETCH_LEVELS.length, 36);
+  assert.equal(SKETCH_CHAPTERS.length, 6);
 
   const chapterCounts = {};
   for (let i = 0; i < SKETCH_LEVELS.length; i += 1) {
@@ -52,9 +52,23 @@ test('all 30 Sketch levels span 5 chapters cleanly with valid geometry, stars, g
   }
 });
 
-test('all 30 Sketch levels pass real matter-js physics playthroughs via hintStrokes', () => {
+test('all 36 Sketch levels pass real matter-js physics playthroughs via hintStrokes', () => {
   const engine = new SketchEngine();
   for (const lvl of SKETCH_LEVELS) {
+    if (lvl.id >= 31) {
+      engine.loadLevel(lvl);
+      assert.equal(engine.startRun(), true);
+      for (let tick = 0; tick < 720; tick += 1) {
+        engine.step(1 / 60);
+        if (engine.state.phase === 'won' || engine.state.phase === 'lost') break;
+      }
+      assert.notEqual(
+        engine.state.phase,
+        'won',
+        `Level ${lvl.id} (${lvl.title}) should not auto-win without strokes`
+      );
+    }
+
     engine.loadLevel(lvl);
     for (const hs of lvl.hintStrokes) {
       const added = engine.addCompleteStroke(hs.pen, hs.points);
