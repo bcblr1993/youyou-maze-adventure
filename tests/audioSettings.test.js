@@ -11,6 +11,9 @@ import { VoiceGuide } from '../src/audio/voiceGuide.js';
 import { ThunderAudio } from '../src/thunder/thunderAudio.js';
 import { SketchAudio } from '../src/sketch/sketchAudio.js';
 import { SlingshotAudio } from '../src/slingshot/slingshotAudio.js';
+import { RopeAudio } from '../src/rope/ropeAudio.js';
+import { BubbleAudio } from '../src/bubble/bubbleAudio.js';
+import { BrickAudio } from '../src/brick/brickAudio.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -71,6 +74,9 @@ test('all audio engines strictly respect globalAudioSettings master sound and mu
   const thunder = new ThunderAudio();
   const sketch = new SketchAudio();
   const sling = new SlingshotAudio();
+  const rope = new RopeAudio();
+  const bubble = new BubbleAudio();
+  const brick = new BrickAudio();
 
   try {
     globalAudioSettings.enableAll();
@@ -82,6 +88,12 @@ test('all audio engines strictly respect globalAudioSettings master sound and mu
     assert.equal(sketch._isMuted(), false);
     assert.equal(sling._isMuted(), false);
     assert.equal(sling._canPlayBgm(), true);
+    assert.equal(rope._isMuted(), false);
+    assert.equal(rope._canPlayBgm(), true);
+    assert.equal(bubble._isMuted(), false);
+    assert.equal(bubble._canPlayBgm(), true);
+    assert.equal(brick._isMuted(), false);
+    assert.equal(brick._canPlayBgm(), true);
 
     globalAudioSettings.sfxOnly();
     assert.equal(sfx._isMuted(), false);
@@ -92,6 +104,12 @@ test('all audio engines strictly respect globalAudioSettings master sound and mu
     assert.equal(sketch._isMuted(), false);
     assert.equal(sling._isMuted(), false);
     assert.equal(sling._canPlayBgm(), false);
+    assert.equal(rope._isMuted(), false);
+    assert.equal(rope._canPlayBgm(), false);
+    assert.equal(bubble._isMuted(), false);
+    assert.equal(bubble._canPlayBgm(), false);
+    assert.equal(brick._isMuted(), false);
+    assert.equal(brick._canPlayBgm(), false);
 
     globalAudioSettings.muteAll();
     assert.equal(sfx._isMuted(), true);
@@ -102,6 +120,12 @@ test('all audio engines strictly respect globalAudioSettings master sound and mu
     assert.equal(sketch._isMuted(), true);
     assert.equal(sling._isMuted(), true);
     assert.equal(sling._canPlayBgm(), false);
+    assert.equal(rope._isMuted(), true);
+    assert.equal(rope._canPlayBgm(), false);
+    assert.equal(bubble._isMuted(), true);
+    assert.equal(bubble._canPlayBgm(), false);
+    assert.equal(brick._isMuted(), true);
+    assert.equal(brick._canPlayBgm(), false);
   } finally {
     globalAudioSettings.enableAll();
   }

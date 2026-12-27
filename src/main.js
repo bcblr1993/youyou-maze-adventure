@@ -8,6 +8,9 @@ import { DinoController } from './dino/dinoController.js';
 import { DetectiveController } from './detective/detectiveController.js';
 import { SketchController } from './sketch/sketchController.js';
 import { SlingshotController } from './slingshot/slingshotController.js';
+import { RopeController } from './rope/ropeController.js';
+import { BubbleController } from './bubble/bubbleController.js';
+import { BrickController } from './brick/brickController.js';
 import { RestGuard } from './core/restGuard.js';
 import { globalAudioSettings } from './core/audioSettings.js';
 
@@ -28,6 +31,9 @@ window.addEventListener('DOMContentLoaded', () => {
   let detectiveApp = null;
   let sketchApp = null;
   let slingshotApp = null;
+  let ropeApp = null;
+  let bubbleApp = null;
+  let brickApp = null;
 
   const deactivateAll = () => {
     mazeApp?.deactivate();
@@ -39,6 +45,9 @@ window.addEventListener('DOMContentLoaded', () => {
     detectiveApp?.deactivate();
     sketchApp?.deactivate();
     slingshotApp?.deactivate();
+    ropeApp?.deactivate();
+    bubbleApp?.deactivate();
+    brickApp?.deactivate();
   };
 
   const showHub = () => {
@@ -56,8 +65,11 @@ window.addEventListener('DOMContentLoaded', () => {
   detectiveApp = new DetectiveController({ onBackToHub: showHub });
   sketchApp = new SketchController({ onBackToHub: showHub });
   slingshotApp = new SlingshotController({ onBackToHub: showHub });
+  ropeApp = new RopeController({ onBackToHub: showHub });
+  bubbleApp = new BubbleController({ onBackToHub: showHub });
+  brickApp = new BrickController({ onBackToHub: showHub });
 
-  const allApps = [mazeApp, tankApp, parkingApp, waterSortApp, thunderApp, dinoApp, detectiveApp, sketchApp, slingshotApp];
+  const allApps = [mazeApp, tankApp, parkingApp, waterSortApp, thunderApp, dinoApp, detectiveApp, sketchApp, slingshotApp, ropeApp, bubbleApp, brickApp];
 
   window.__mazeApp = mazeApp;
   window.__tankApp = tankApp;
@@ -68,6 +80,9 @@ window.addEventListener('DOMContentLoaded', () => {
   window.__detectiveApp = detectiveApp;
   window.__sketchApp = sketchApp;
   window.__slingshotApp = slingshotApp;
+  window.__ropeApp = ropeApp;
+  window.__bubbleApp = bubbleApp;
+  window.__brickApp = brickApp;
   window.__globalAudio = globalAudioSettings;
 
   const renderGlobalAudioUI = (snap = globalAudioSettings.getState()) => {
@@ -164,6 +179,15 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (slingshotApp?.active) {
         slingshotApp.setRestPaused(true);
+      }
+      if (ropeApp?.active) {
+        ropeApp.setRestPaused(true);
+      }
+      if (bubbleApp?.active) {
+        bubbleApp.setRestPaused(true);
+      }
+      if (brickApp?.active) {
+        brickApp.setRestPaused(true);
       }
     } catch { /* ignore */ }
   };
@@ -270,6 +294,9 @@ window.addEventListener('DOMContentLoaded', () => {
     // Timer expiry, early unlock, reset, and disable all publish a snapshot.
     sketchApp.setRestPaused(snap.status === 'resting');
     slingshotApp.setRestPaused(snap.status === 'resting');
+    ropeApp.setRestPaused(snap.status === 'resting');
+    bubbleApp.setRestPaused(snap.status === 'resting');
+    brickApp.setRestPaused(snap.status === 'resting');
     renderRestUI(snap);
   };
 
@@ -417,6 +444,21 @@ window.addEventListener('DOMContentLoaded', () => {
     slingshotApp.activate();
   };
 
+  const enterRope = () => {
+    deactivateAll();
+    ropeApp.activate();
+  };
+
+  const enterBubble = () => {
+    deactivateAll();
+    bubbleApp.activate();
+  };
+
+  const enterBrick = () => {
+    deactivateAll();
+    brickApp.activate();
+  };
+
   document.getElementById('btn-hub-maze')?.addEventListener('click', enterMaze);
   document.getElementById('btn-hub-tank')?.addEventListener('click', enterTank);
   document.getElementById('btn-hub-parking')?.addEventListener('click', enterParking);
@@ -426,11 +468,20 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-hub-detective')?.addEventListener('click', enterDetective);
   document.getElementById('btn-hub-sketch')?.addEventListener('click', enterSketch);
   document.getElementById('btn-hub-slingshot')?.addEventListener('click', enterSlingshot);
+  document.getElementById('btn-hub-rope')?.addEventListener('click', enterRope);
+  document.getElementById('btn-hub-bubble')?.addEventListener('click', enterBubble);
+  document.getElementById('btn-hub-brick')?.addEventListener('click', enterBrick);
 
   const params = new URLSearchParams(window.location.search);
   const game = params.get('game');
   const room = params.get('room');
-  if (game === 'slingshot' || game === 'birds') {
+  if (game === 'rope' || game === 'cuttherope') {
+    enterRope();
+  } else if (game === 'bubble' || game === 'bubbles') {
+    enterBubble();
+  } else if (game === 'brick' || game === 'breaker' || game === 'arkanoid') {
+    enterBrick();
+  } else if (game === 'slingshot' || game === 'birds') {
     enterSlingshot();
   } else if (game === 'sketch' || game === 'draw') {
     enterSketch();
